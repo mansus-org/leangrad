@@ -194,6 +194,20 @@ expert that every token uses). All 35B weights must sit in memory, but each
 token uses only about 3B, so it computes like a 3B model and knows like a much
 bigger one.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-22).
+
+- **P1.** The next token has probabilities 0.5, 0.2, 0.15, 0.1 and 0.05. Which
+  tokens does top-k keep with k = 2, and top-p with p = 0.8? What are the
+  probabilities afterwards?
+- **P2.** A model has 24 blocks, and each token leaves a key and a value of 1,024
+  fp16 numbers in each block. How large is the cache after 4,096 tokens?
+- **P3.** Weights are stored in blocks of 32: 4 bits each, plus one fp16 scale per
+  block. How many bits is that per weight? How large is a model of 8 billion?
+- **I1.** The logits are (2, 1, 0). Compute the probabilities at temperatures 0.5, 1
+  and 2. What do they become as the temperature approaches 0?
+
 ## Exercises
 
 1. Build the unfused decoder: the same steps as separate dispatches

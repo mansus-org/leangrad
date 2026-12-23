@@ -49,6 +49,9 @@ border that carries meaning at least 6.5:1 against the page.
 - Scale: body 1.125rem with 1.6 line height; h2 1.75rem; h3 1.3rem; small
   0.9rem. Measure about 65 characters.
 
+The PDF and the EPUB embed the same two families, and DejaVu Sans for
+mathematical signs they lack. The website leaves those signs to the system.
+
 ## Layout
 
 - One column, about 42rem wide, with 16px gutters on phones. Rhythm 1: every

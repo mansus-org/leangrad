@@ -147,6 +147,19 @@ line that builds a tiny tape around it:
 and gets two tests for that line: its gradient against central differences, and
 the GPU against the CPU. In the next chapter you add a line.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-6).
+
+- **P1.** float32 keeps 24 significant binary digits. What is the first positive
+  whole number it can't hold? How far apart are neighbouring float32 values just
+  above 1, and near 1,000?
+- **I1.** Predict `True` or `False`: `0.5 + 0.25 == 0.75` and `0.1 + 0.2 == 0.3`.
+- **I2.** Let `big = np.float32(1e8)`. Predict `big + 1 - big` and
+  `big - big + 1`.
+- **I3.** Compute the softmax of (1000, 1001) as e^z / Σe^z. What goes wrong?
+  Subtract the largest z first and try again.
+
 ## Exercises
 
 1. Extend the sweep to every power of ten from 1e-1 to 1e-12 and plot the error

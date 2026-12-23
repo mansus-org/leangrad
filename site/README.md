@@ -16,8 +16,9 @@ What `site/public/` holds:
 
 | path | what |
 |---|---|
-| `index.html` | one page, one view at a time: the contents, the 30 chapters and the glossary (`#contents`, `#ch-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
+| `index.html` | one page, one view at a time: the contents, the 30 chapters, the answers to the warm-ups and the glossary (`#contents`, `#ch-3`, `#answers-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
 | `code/<path>.html` | every source file, highlighted, with line numbers (`#L-42`) and the chapters that explain it |
+| `leangrad.pdf`, `leangrad.epub` | the book to read offline, without the code pages |
 | `style.css`, `app.js` | the look and the little script there is |
 
 The sources here:
@@ -26,6 +27,9 @@ The sources here:
 |---|---|
 | `DESIGN.md` | the look, and the reason for each choice |
 | `build.py` | the generator: turns each chapter into a view, renders Markdown (markdown-it-py) and code (Pygments), links file names to code pages and chapter numbers to their views, places the figures |
+| `ebook.py` | the PDF (WeasyPrint) and the EPUB, from the sections `build.py` renders |
+| `book.css`, `print.css` | the styles of both, and those of paper only |
+| `fonts/` | the fonts both embed, from google/fonts and dejavu-fonts, with their licences |
 | `style.css` | the styles; colours are tokens on `:root`, redefined for the dark theme |
 | `app.js` | the theme switch, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
 | `figures/make.py` | draws the data figures from measurements and real outputs |
@@ -41,6 +45,10 @@ How it works, in brief:
   becomes a link to its code page, and "chapter 3" a link to its view. Each code page lists the views that mention it.
 - **Figures follow the theme.** The SVGs are inlined and drawn with CSS
   classes instead of fixed colours, so the dark theme recolours them.
+- **One text, three formats.** The PDF and the EPUB come from the same Markdown
+  in the same build, so they can't fall behind. The build stops if the text has a
+  character that none of the embedded fonts can draw. Check a changed EPUB with
+  `nix-shell -p epubcheck --run 'epubcheck site/public/leangrad.epub'`.
 - **Honest numbers.** Data figures come from measured values or are computed
   from real code and models; `docs/verification.md` (the "How this book was
   checked" view) records how every claim was checked.

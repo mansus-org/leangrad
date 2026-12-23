@@ -54,6 +54,19 @@ LLM decoding is in the same regime: every weight is read once per token. So
 is most of training's non-GEMM work (norms, activations, optimizers). GEMMs
 are the main compute-bound exception (chapter 16).
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-8).
+
+- **P1.** An invented machine moves 200 GB/s and computes 2,000 GFLOP/s. A kernel
+  reads 400 MB and does 0.2 GFLOP. What is the least time it can take? What if it
+  does 8 GFLOP on the same data? At how many FLOP per byte does the limit change?
+- **P2.** X has a million rows of 256 float32 numbers. How long does one read
+  take at 200 GB/s? And in fp16?
+- **I1.** Measure your own memory: make 100 million float32 values with `np.ones`,
+  time `x.sum()` with `time.perf_counter()` a few times, and divide the bytes by
+  the best time. How far is it from the bandwidth your machine is sold with?
+
 ## Exercises
 
 1. Look up the memory bandwidth and the float32 peak of a machine you use.

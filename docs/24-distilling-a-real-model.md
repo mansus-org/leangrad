@@ -424,6 +424,20 @@ steps are more data and epochs, a learning-rate sweep, and an evaluation that
 checks what the model writes, on hundreds of tasks. The next chapter starts from
 such an evaluation.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-24).
+
+- **P1.** A chat is these seven tokens: `<user>` `2` `+` `2` `<assistant>` `4`
+  `<end>`. Each position predicts the next token, and only the answer and its
+  `<end>` count. Which positions have a loss?
+- **P2.** The teacher gives its two best tokens 0.6 and 0.3, and the other tokens
+  0.1 together. The student gives 0.5, 0.25 and 0.25. Compute the KL divergence with
+  that one tail bucket.
+- **I1.** The tail was in fact two tokens: 0.05 and 0.05 for the teacher, 0.2 and 0.05
+  for the student. Compute the KL again without the bucket. What did the bucket
+  hide?
+
 ## Exercises
 
 1. **Both at once.** Hinton's paper adds the two losses. Run `distill.py --kl 1

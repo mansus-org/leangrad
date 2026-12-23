@@ -20,6 +20,10 @@ in December 2026, with two kinds of evidence:
   them print what the book prints, except the timings of `speed.py`, which
   vary as chapter 14 describes.
 
+- **The answers to the warm-ups** (`docs/answers.md`): worked out by hand, then
+  compared with the interpreter sessions printed next to them, which
+  `python/tests/test_answers.py` runs. An answer in words has no such check.
+
 Textbook mathematics (definitions, the chain rule, Brent's bound, Amdahl's law)
 is the exception. We derived it or computed examples of it, and the books and
 papers under *Further reading* cover it, but we didn't look up every such

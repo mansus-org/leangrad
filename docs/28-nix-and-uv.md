@@ -47,6 +47,14 @@ Your hashes will differ from ours, because your nixpkgs does. That is the point
 made above: the recipe is exact, but `<nixpkgs>` is an input too, and this
 repository doesn't pin it.
 
+## Warm-ups
+
+In the Python interpreter. [Answers](answers.md#chapter-28).
+
+- **I1.** Nix names a path after a hash of everything that went into it. Compare the
+  first characters of `hashlib.sha256(b"hello").hexdigest()` with those for
+  `b"hello "`. Why is that useful for a build tool?
+
 ## Exercises
 
 1. Run `nix-store --query --requisites` on one of the paths above. What does a

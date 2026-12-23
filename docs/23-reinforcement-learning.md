@@ -175,6 +175,19 @@ repeated words, or 1 if all brackets are balanced. Before you run it, write
 down how *you* would cheat. The model will usually find that and sometimes
 something better. Designing rewards is mostly this exercise.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-23).
+
+- **P1.** A group of four answers earns the rewards 3, 1, 0 and 0. Compute the four
+  advantages (r − mean) / std.
+- **P2.** The pretrained model picks A or B with probability ½ each. A earns 1 and
+  B earns 0, and β = 1 / ln 3. What does the formula p ∝ p_ref · e^(r/β) give?
+  Compare reward − β · KL for that answer, for always choosing A, and for the
+  pretrained model.
+- **I1.** Check P2 without the formula: try p = 0.001, 0.002, … 0.999 and keep the
+  best.
+
 ## Exercises
 
 1. Derive the formula: maximize Σ p_i r_i − β Σ p_i log(p_i / p_ref,i) subject

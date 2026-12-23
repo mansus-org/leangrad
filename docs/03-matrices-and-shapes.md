@@ -118,6 +118,19 @@ product that fits is Xᵀ·G. The same reasoning gives G·Wᵀ for X. Shapes
 don't *prove* these formulas, but they catch nearly every way of writing them
 wrong.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-3).
+
+- **P1.** A has the rows (1, 2), (3, 4), (5, 6), and x = (10, 1). Compute A·x
+  twice: as three dot products with the rows, and as a sum of the two columns.
+- **P2.** A and B are 1,000 × 1,000 and x has 1,000 entries. How many
+  multiplications does (A·B)·x take, and how many does A·(B·x)?
+- **P3.** A `[64, 3]` matrix is stored row by row. At which position is entry
+  (10, 2)? Which entry is at position 100? (Everything counts from 0.)
+- **I1.** Let `A = np.arange(6).reshape(2, 3)`. Predict `A.T` and
+  `A.reshape(3, 2)`. Both have shape `[3, 2]`. Are they equal?
+
 ## Exercises
 
 1. Without running it: what are the shapes of `X.T @ (X @ w)`, `np.outer(w, w)`

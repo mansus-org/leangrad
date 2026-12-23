@@ -125,6 +125,16 @@ float code must either give up such rules or, like fast-math options, accept
 different answers. Proofs about our engine will have to say "in real numbers",
 and treat rounding separately.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27).
+
+- **P1.** Differentiate x·x + 3·x with the rules of `diff`, writing down every term,
+  zeros and ones included. Then apply the rules of `simplify`. What is left, and what
+  is it at x = 2?
+- **I1.** Write `diff` in Python for formulas such as `("add", ("mul", "x", "x"), 3)`.
+  What does Lean check here that Python doesn't?
+
 ## Exercises
 
 1. Add a case `sub` to `Expr`, with its value, its derivative and the rule

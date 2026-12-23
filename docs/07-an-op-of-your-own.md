@@ -196,6 +196,19 @@ Part III is this chapter with more operations and more data. What it can't
 do yet is go fast: `cpu.py` is one processor working through one node at a time.
 Part II fixes that.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-7).
+
+- **P1.** Let step(z) be 1 if z > 0 and 0 otherwise. Build XOR from two hidden
+  neurons that both compute step(x₁ + x₂ + b), each with its own b, and one output
+  neuron. Fill in the table for all four inputs.
+- **P2.** Show that one neuron, step(w₁x₁ + w₂x₂ + b), can't do it. Write the
+  four conditions and add up two pairs of them.
+- **P3.** The derivative of tanh is 1 − tanh². What is the slope where the output
+  is 0? And where it is 0.9?
+- **I1.** Check your network from P1 on all four inputs.
+
 ## Exercises
 
 1. Train with 1, 2, 3 and 4 hidden neurons and several seeds. How often does

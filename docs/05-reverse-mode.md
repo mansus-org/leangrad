@@ -173,6 +173,18 @@ chain rule, and forgetting it is a classic bug.
   In LLM training these **activations** dominate memory. Chapter 24 trades them
   for recomputation (activation checkpointing).
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-5).
+
+- **P1.** Take chapter 4's tape of (a·b + a)² with a = 2, b = 3. Start with 1 at
+  the last node and walk backwards by hand to the gradients of a and b. Which
+  node receives two contributions?
+- **P2.** y = A·x with A `[64, 3]`, and the gradient ȳ arrives. Using shapes
+  alone, which products can give x̄ and Ā?
+- **I1.** Check P1 by nudging: compute (f(a + h) − f(a − h)) / 2h with
+  h = 10⁻⁵, then the same for b.
+
 ## Exercises
 
 1. Break your `grad` on purpose: make `give` overwrite instead of add. By what

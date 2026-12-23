@@ -28,7 +28,7 @@ It is 0 when every prediction is exact and grows with every mistake.
 **Training** (or **learning**) means changing w and b to make L small. That is
 the whole idea. Everything in machine learning is a variation on "pick a model,
 pick a loss, make the loss small", including language models, which only differ
-in
+in the function (much bigger) and the loss (chapter 17).
 
 The example generates its data from a hidden "teacher" perceptron with known
 weights, so we know a perfect answer exists, and can check that training finds
@@ -82,6 +82,21 @@ untrained: 0.091368   teacher: 0.000000
 With all weights at zero, every prediction is σ(0) = 0.5, whatever the
 input. The rest of Part I is about getting from the first number to the second
 without peeking at `w_true`.
+
+## Warm-ups
+
+P for pen and paper, I for the Python interpreter (`uv run python` in the
+`python/` folder). Each takes a few minutes, and every chapter's have
+[answers](answers.md#chapter-1).
+
+- **P1.** A neuron has w = (2, −1) and b = 0.5. Compute z and σ(z) for
+  x = (1, 2). Keep x₁ = 1: for which x₂ is the answer exactly ½?
+- **P2.** Three predictions are 0.5, 1 and 0. All three targets are 1. What is
+  the mean squared error? If you could correct one prediction, which one, and
+  what would the loss become?
+- **P3.** Show that σ(−z) = 1 − σ(z).
+- **I1.** Mathematically, σ(z) never reaches 1. In Python, find the smallest whole
+  z for which `1 / (1 + math.exp(-z)) == 1` is `True`. Guess first.
 
 ## Exercises
 

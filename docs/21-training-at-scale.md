@@ -128,6 +128,17 @@ Keep a third set if you use the second to choose settings. After a hundred
 experiments judged on the same held-out text, you have fitted your *choices* to
 it.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-21).
+
+- **P1.** Adam's first step, with both bias corrections: how far does a weight move
+  if its gradient is 0.001? And if it is 1,000?
+- **P2.** A gradient is (3, 4), and clipping allows a length of 1. What is left? What
+  did clipping keep?
+- **I1.** Write Adam for one weight in a few lines and feed it the gradient 5 three
+  times, with lr = 0.1. Then feed it 5, −5, 5. What does the change of sign do?
+
 ## Exercises
 
 1. In `adam.py`, set `b1 = 0`, then `b2 = 0`. What is left of Adam in each case?

@@ -110,6 +110,18 @@ computed in one kernel (`cross_entropy.comp`).
 
 <!-- figure: lm | From text to a loss. Characters become token ids, ids become embedding rows, the model turns them into one logit per vocabulary entry, softmax makes probabilities, and the loss is −log of the probability given to the right next character. -->
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-18).
+
+- **P1.** Run two rounds of pair merging by hand on `abababc`, starting from
+  characters. Merge from left to right. Which tokens are left?
+- **P2.** A model has a loss of 2.43 nats per character. What is its perplexity,
+  and how many bits does it need per character? What would uniform guessing among
+  164 characters score?
+- **I1.** Predict `len("héllo")` and `len("héllo".encode())`. Then do the same for
+  an emoji.
+
 ## Exercises
 
 1. Learn merges from a text file of your own, with 200 rounds. Which tokens

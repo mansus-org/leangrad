@@ -75,6 +75,18 @@ are buffers, and `pc.n` is a small argument sent with the launch. Threads i and
 i + 1 touch neighbouring addresses, so rule 1 holds without any effort. Other
 kernels have to work for it.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-10).
+
+- **P1.** A kernel handles 1,000,000 entries in workgroups of 256. How many
+  workgroups does it need? How many lanes of the last one have nothing to do?
+- **P2.** One side of an `if` costs 10 instructions, the other 30. How many does a
+  subgroup spend if all its lanes take the short side? If one lane takes the long
+  one?
+- **I1.** Compare `n // 256 + 1` with `(n + 255) // 256` for n = 511, 512 and 513.
+  Which one is wrong, and when?
+
 ## Exercises
 
 1. If the kernel read `a[i * 1024 % n]` instead of `a[i]`, it would read just as

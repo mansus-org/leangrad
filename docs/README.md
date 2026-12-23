@@ -91,3 +91,7 @@ glslc, the Vulkan loader, Kompute, llama.cpp with Vulkan, and uv with the
 right Python. The Python commands in this book run from the `python/` folder,
 the `lake` ones from the root. Part I needs no GPU. See the
 [readme](../readme.md) for the commands.
+
+Most chapters end with **warm-ups**, for pen and paper or for a few lines in the
+Python interpreter, with [answers](answers.md), and then with open-ended
+**exercises**, which have none.

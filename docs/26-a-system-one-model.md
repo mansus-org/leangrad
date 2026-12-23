@@ -259,6 +259,19 @@ and shared by all the questions. TypeSafe's documentation describes reading the
 state once and evaluating questions in parallel. We haven't built it: see
 exercise 3.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-26).
+
+- **P1.** A model answers ten questions. On five it says 90% and gets four right. On
+  the other five it says 60% and gets two right. What is its ECE?
+- **P2.** The levels 0, 1, 2 and 3 get the probabilities 0.1, 0.2, 0.4 and 0.3. What
+  is the likeliest level, and what is the average level?
+- **P3.** Two options have the logits 2 and 0. How sure is the model? How sure is it
+  after dividing by a temperature of 2? Can this change the answer?
+- **I1.** Compute P1 in the interpreter. Then change one number so that the ECE drops
+  to 0.05 and the accuracy rises.
+
 ## Exercises
 
 1. **Your own decision.** Load `work/system_one`, write a `Decision` for a

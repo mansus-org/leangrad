@@ -119,6 +119,19 @@ a model with a million parameters, per step. `gradient` costs about as much as
 one or two evaluations however many parameters there are. That gap is why the
 next chapters exist.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-2).
+
+- **P1.** Minimize L(w) = (w − 3)² + 1 by hand. Start at w = 0 with learning rate
+  0.1 and take three steps. By what factor does each step shrink the distance
+  to 3?
+- **P2.** Same L. Which learning rate arrives in one step? From which one on
+  does training never arrive?
+- **I1.** Predict where w is after 20 steps with learning rates 0.1, 0.5, 0.9,
+  1.0 and 1.1. Then write the loop and check. Two of the five end in the same
+  place: why?
+
 ## Exercises
 
 1. Train for 200 steps with lr = 0.1, 1, 4, 16, 64 and 256. We measured

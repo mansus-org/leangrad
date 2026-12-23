@@ -89,7 +89,7 @@ button:active { background: var(--rule); }
 
 /* Views: show the one the address names (#ch-3), else the contents */
 .view { display: none; }
-.view:target, main:not(:has(.view:target)) #contents { display: block; }
+.view:target, .view:has(:target), main:not(:has(:target)) #contents { display: block; }
 .view { scroll-margin-top: 1rem; }
 .missing { background: var(--code-bg); padding: 0.7rem 1rem; border-radius: 4px; }
 .part { color: var(--muted); margin: 0; font-size: 1rem; }
@@ -180,7 +180,7 @@ a > code { color: var(--link); }
 .hltable td.linenos a:hover { color: var(--ink); }
 /* Syntax colours, from the palette: comments muted, keywords bold, strings in the link colour */
 .hl .c, .hl .c1, .hl .cm, .hl .cs, .hl .ch, .hl .cd { color: var(--muted); font-style: italic; }
-.hl .cp, .hl .cpf { color: var(--muted); }
+.hl .cp, .hl .cpf, .hl .gp { color: var(--muted); }
 .hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .kt, .hl .ow { font-weight: 700; }
 .hl .s, .hl .s1, .hl .s2, .hl .sb, .hl .sc, .hl .sd, .hl .se, .hl .sh, .hl .si, .hl .sx, .hl .sr,
 .hl .ss, .hl .dl, .hl .sa { color: var(--link); }

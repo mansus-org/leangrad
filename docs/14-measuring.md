@@ -123,6 +123,17 @@ What to take from it:
   and both languages drive the same C runtime and kernels. On the small
   problem the backends differ (chapter 11); here they don't.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-14).
+
+- **P1.** Five runs take 2.1, 2.0, 2.2, 2.1 and 9.6 ms. Compute the mean and the
+  median. Which one describes the kernel?
+- **P2.** A kernel takes 80% of a step. You make it 4 times as fast. How much
+  faster is the step?
+- **I1.** Replace 9.6 by 96 in P1. Predict what happens to the mean and the
+  median, then check with the `statistics` module.
+
 ## Exercises
 
 1. Run the bench at `--features 256` and `--features 4096` (fusion needs

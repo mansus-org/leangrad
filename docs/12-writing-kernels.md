@@ -101,6 +101,17 @@ This is the complete path of an operation: a builder, a rule, a reference
 value, a test, a kernel. Every operation of the transformer in Part III was
 added the same way.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-12).
+
+- **P1.** Each pass of a reduction turns every 256 numbers into one. How many
+  passes does it take to sum a million numbers, and how many numbers are left after
+  each?
+- **I1.** A tree is not only faster. Let `x = np.full(10_000_000, 0.1, np.float32)`.
+  Compare `np.cumsum(x)[-1]`, which adds one number at a time, with `x.sum()`,
+  which adds in a tree. The true sum is 1,000,000. Why is one so far off?
+
 ## Exercises
 
 1. **Speed of light.** Write `stream`, a kernel that only reads X and sums it

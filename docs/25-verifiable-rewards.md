@@ -186,6 +186,18 @@ looks. That is formatting, not maths. By step 100 the second column has risen
 too, by 7 points. With 500 problems each figure has a standard error of about 2
 points, so that is encouraging rather than settled, and it is one run.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-25).
+
+- **P1.** A group teaches something only if it has both right and wrong answers.
+  How likely is that when the model is right half the time and G = 4? When it is
+  right 10% of the time and G = 8?
+- **P2.** Six of eight attempts are right. What are the advantages of the right and
+  the wrong ones? Which attempts push hardest on the model?
+- **I1.** The model is right 5% of the time. How large must a group be for at least
+  half of the groups to teach something?
+
 ## Exercises
 
 1. **A better verifier?** Give 0.2 for an `Answer:` line with a wrong number and

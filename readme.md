@@ -17,7 +17,8 @@ programmed before, and checked by tests you can rerun after changing it.
 **Start here:**
 - [the book](docs/README.md): 30 chapters, from "what is a gradient" to GPUs and
   transformers. You write code all the way through, and each chapter has the
-  theory, the files to read, the numbers to expect, and exercises;
+  theory, the files to read, the numbers to expect, warm-ups with
+  [answers](docs/answers.md), and exercises;
 - [the book's website](https://leangrad.mansus.org): the same book with 20
   figures, generated from `docs/` (how: [site/README.md](site/README.md)).
 
@@ -72,7 +73,7 @@ Every directory has a README saying what's inside and in what order to read it.
 
 | path | what |
 |---|---|
-| `docs/` | the book: `README.md` (start here), chapters `01` to `28`, the glossary, and how it was checked |
+| `docs/` | the book: `README.md` (start here), chapters `01` to `30`, the answers to the warm-ups, the glossary, and how it was checked |
 | `LeanGrad/` | the engine in Lean: tape, autodiff, CPU reference, gradient check, GPU planner, fusion, backends |
 | `Examples/` | `Perceptron.lean` (the pipeline end to end) and `Check.lean` (every op, checked) |
 | `gpu/` | the Vulkan runtime (`tape_vk.c`), the Lean FFI glue, and every kernel (`kernels/`) |
@@ -80,6 +81,6 @@ Every directory has a README saying what's inside and in what order to read it.
 | `python/tests/`, `python/examples/`, `python/bench/` | checks, examples, benchmarks against PyTorch |
 | `python/llm/` | distilling Qwen3.6-35B-A3B into Qwen3.5-0.8B (PyTorch, llama.cpp) |
 | `lakefile.lean` | the build: Lean library, kernels (GLSL → SPIR-V), C runtime, executables |
-| `site/` | the book as a website: generator, figures, styles |
+| `site/` | the book as a website, a PDF and an EPUB: generators, figures, styles, fonts |
 | `Dockerfile`, `.k3s/`, `.github/` | deploy the website on the mansus.org k3s cluster ([site/README.md](site/README.md)) |
 | `shell.nix`, `nix/` | the development environment |

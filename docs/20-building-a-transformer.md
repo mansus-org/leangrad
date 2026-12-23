@@ -355,6 +355,18 @@ punctuation, no meaning yet.
 
     -- Tach prot leation. For the mone the net on a a = thing i p
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-20).
+
+- **P1.** A schedule warms up in a straight line from 0 to 0.003 in 100 steps, then
+  follows half a cosine down to 0.0003 at step 1,100. What is the learning rate at
+  steps 50, 100 and 600?
+- **P2.** What does a model that knows nothing lose per character with 164
+  characters? A new model starts far above that. What would you suspect?
+- **I1.** Write the schedule as a function. Check your answers, and find the rate
+  at step 350. Is it closer to the top or to the bottom?
+
 ## Exercises
 
 1. Add a learned gain to RMSNorm (Qwen has one): a [d] parameter multiplied

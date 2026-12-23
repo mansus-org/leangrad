@@ -63,13 +63,15 @@
     var now = moved(location.hash.slice(1));
     if (now) { location.replace("#" + now); return; } // comes back here through hashchange
     var id = location.hash.slice(1);
-    var view = id ? document.getElementById(id) : null;
-    var known = view && view.classList.contains("view");
-    missing.hidden = !id || !!known || id === "main";
+    var target = id ? document.getElementById(id) : null;
+    var view = target && target.closest(".view"); // the target may be a section of a view: #code-gpu, #answers-5
+    var known = !!view;
+    missing.hidden = !id || known || id === "main";
     var heading = known ? view.querySelector("h2") : null;
     document.title = heading && id !== "contents" ? heading.textContent + " · The LeanGrad Book" : "The LeanGrad Book";
-    window.scrollTo(0, 0);
-    if (event && heading) heading.focus({ preventScroll: true });
+    if (known && view !== target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+    if (event && heading && view === target) heading.focus({ preventScroll: true });
     markScrollable();
   }
 

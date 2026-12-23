@@ -150,6 +150,20 @@ You also just wrote a scheduler. Everything on one line can run at the same
 time, and the GPU has to wait only between lines, 8 times. Chapter 13's planner
 finds exactly these levels.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-9).
+
+- **P1.** You add 8 numbers in a tree: pairs first, then pairs of sums. What are
+  the work and the span? And for 1,024 numbers?
+- **P2.** 5% of a program is sequential. What speedup do 64 lanes give? And
+  infinitely many?
+- **P3.** Memory answers after 300 ns, and you want 500 GB/s. How many bytes must
+  be on their way at any moment? How many 64-byte cache lines is that?
+- **I1.** `needs = {"a": [], "b": [], "c": ["a", "b"], "d": ["c"], "e": ["a"],
+  "f": ["d", "e"]}` says what each task waits for. Find the levels by hand, then
+  write a loop that finds them. What are the work and the span?
+
 ## Exercises
 
 1. Change `span.py` to use `fuse=True`. What are the work and the span now, and

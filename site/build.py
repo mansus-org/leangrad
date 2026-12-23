@@ -11,10 +11,11 @@ Writes site/public/, which the Dockerfile serves as it is:
   code/<path>.html    every source file of the repository, highlighted, with
                       line numbers, and links back to the chapters that explain
                       it
+  leangrad.pdf, .epub the book to read offline (site/ebook.py)
   style.css, app.js   the look (site/DESIGN.md) and the little script there is
 
 The text comes from docs/ (README.md for the introduction and the parts,
-NN-*.md for the chapters, glossary.md, verification.md) and the code from the
+NN-*.md for the chapters, answers.md, glossary.md, verification.md) and the code from the
 repository itself, so the site matches both: rebuild after changing either.
 Inside the text, a file name in `backticks` links to its code page, "chapter 3"
 links to its view, and a figure marker
@@ -38,6 +39,8 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 
+import ebook
+
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
 DOCS = REPO / "docs"
@@ -50,7 +53,7 @@ FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
 
 def highlight_block(code: str, language: str, _attrs: str) -> str:
     """Colour a ``` block that names its language; "" leaves it plain."""
-    lexer = {"python": "python", "lean": "lean4", "glsl": "glsl", "nix": "nix", "c": "c"}.get(language)
+    lexer = {"python": "python", "pycon": "pycon", "lean": "lean4", "glsl": "glsl", "nix": "nix", "c": "c"}.get(language)
     if lexer is None:
         return ""
     spans = highlight(code, get_lexer_by_name(lexer, stripnl=False), HtmlFormatter(nowrap=True))
@@ -192,7 +195,7 @@ def link_numbers(text: str) -> str:
     return "".join(parts)
 
 
-DOC_TARGETS = {"README.md": "#contents", "glossary.md": "#glossary", "verification.md": "#checked"}
+DOC_TARGETS = {"README.md": "#contents", "glossary.md": "#glossary", "verification.md": "#checked", "answers.md": "#answers"}
 
 
 def doc_anchor(path: str) -> str | None:
@@ -225,6 +228,8 @@ def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = 
             return m.group(0)
         name = url.split("#")[0]
         if anchor := doc_anchor(normalize(f"{base}/{name}")):
+            if m2 := re.search(r"answers\.md#chapter-(\d+)$", url):  # GitHub's name for that heading
+                anchor = f"#answers-{m2.group(1)}"
             return f'<a href="{anchor}">{label}</a>'
         target = site.find(name, base)
         if target is None:
@@ -293,7 +298,8 @@ def load_chapters(parts: dict[int, str]) -> list[View]:
     return found
 
 
-def view_html(v: View, site: Site, prev: View | None, next_: View | None, up: tuple[str, str]) -> str:
+def chapter_html(v: View, site: Site) -> str:
+    """A chapter's text, with its figures in place."""
     pieces, count, last = [], 0, 0
     for m in FIGURE.finditer(v.body):
         count += 1
@@ -301,6 +307,10 @@ def view_html(v: View, site: Site, prev: View | None, next_: View | None, up: tu
         pieces.append(figure(m.group(1), m.group(2), f"Figure {v.number}.{count}", site, (v.id, v.label)))
         last = m.end()
     pieces.append(render(v.body[last:], site, (v.id, v.label)))
+    return "".join(pieces)
+
+
+def view_html(v: View, body_html: str, prev: View | None, next_: View | None, up: tuple[str, str]) -> str:
     pager = []
     if prev:
         pager.append(f'<a class="prev" href="#{prev.id}"><span>Previous</span> {html.escape(prev.title)}</a>')
@@ -309,7 +319,7 @@ def view_html(v: View, site: Site, prev: View | None, next_: View | None, up: tu
         pager.append(f'<a class="next" href="#{next_.id}"><span>Next</span> {html.escape(next_.title)}</a>')
     return (f'<section class="view" id="{v.id}" aria-labelledby="{v.id}-title">\n'
             f'<p class="part">{html.escape(v.part)}</p>\n'
-            f'<h2 id="{v.id}-title" tabindex="-1">{html.escape(v.title)}</h2>\n' + "".join(pieces) +
+            f'<h2 id="{v.id}-title" tabindex="-1">{html.escape(v.title)}</h2>\n' + body_html +
             f'<nav class="pager" aria-label="Previous and next">{"".join(pager)}</nav>\n</section>\n')
 
 
@@ -332,8 +342,12 @@ def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> s
     out.append("</ol>")
     out.append('<h3>Also on this site</h3>\n<ul class="toc">'
                '<li><a href="#code">The code</a>: every source file, with links to where the text explains it</li>'
+               '<li><a href="#answers">Answers to the warm-ups</a></li>'
                '<li><a href="#glossary">Glossary</a></li>'
                '<li><a href="#checked">How this book was checked</a></li></ul>')
+    out.append('<h3>Read it offline</h3>\n<ul class="toc">'
+               '<li><a href="leangrad.pdf">The book as a PDF</a></li>'
+               '<li><a href="leangrad.epub">The book as an EPUB</a>, for e-readers</li></ul>')
     out.append(render(after, site, None))
     return ('<section class="view" id="contents" aria-labelledby="contents-title">\n'
             '<h2 id="contents-title" tabindex="-1">Contents</h2>\n' + "\n".join(out) + "\n</section>\n")
@@ -343,7 +357,14 @@ def glossary_html(glossary: str) -> str:
     entries = re.findall(r"^- \*\*(.+?)\*\*: (.+?)(?=\n- \*\*|\Z)", glossary, re.MULTILINE | re.DOTALL)
     items = "\n".join(f"<dt>{md.renderInline(term)}</dt><dd>{md.renderInline(' '.join(text.split()))}</dd>"
                       for term, text in entries)
-    return simple_view("glossary", "Glossary", f'<dl class="glossary">\n{items}\n</dl>\n')
+    return f'<dl class="glossary">\n{items}\n</dl>\n'
+
+
+def answers_html(text: str, site: Site) -> str:
+    """The answers. Each "Chapter 5" heading links to its chapter, and gets an
+    id, because the chapter's warm-ups link to it."""
+    body = render(re.sub(r"\A# .*\n", "", text), site, None)
+    return re.sub(r'<h2>(<a href="#ch-(\d+)">)', r'<h2 id="answers-\2">\1', body)
 
 
 def code_index_html(site: Site) -> str:
@@ -469,12 +490,20 @@ def main() -> int:
     intro, after, parts = introduction()
     chapters = load_chapters(parts)
     views = [contents_html(intro, after, chapters, site)]
+    # The PDF and the EPUB hold the same sections as the site, without the code.
+    book = [ebook.Section("about", "About this book", render(f"{intro}\n\n{after}", site, None))]
     for i, ch in enumerate(chapters):
-        views.append(view_html(ch, site, chapters[i - 1] if i else None,
+        body = chapter_html(ch, site)
+        book.append(ebook.Section(ch.id, ch.title, body, ch.part))
+        views.append(view_html(ch, body, chapters[i - 1] if i else None,
                                chapters[i + 1] if i + 1 < len(chapters) else None, ("contents", "Contents")))
-    views.append(glossary_html((DOCS / "glossary.md").read_text()))
     checked = re.sub(r"\A# .*\n", "", (DOCS / "verification.md").read_text())
-    views.append(simple_view("checked", "How this book was checked", render(checked, site, None)))
+    for id_, title, body in (
+            ("answers", "Answers to the warm-ups", answers_html((DOCS / "answers.md").read_text(), site)),
+            ("glossary", "Glossary", glossary_html((DOCS / "glossary.md").read_text())),
+            ("checked", "How this book was checked", render(checked, site, None))):
+        book.append(ebook.Section(id_, title, body))
+        views.append(simple_view(id_, title, body))
     views.append(code_index_html(site))
 
     if OUT.exists():
@@ -499,10 +528,12 @@ def main() -> int:
         target = OUT / page_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(code_page(path, site))
+    books = ebook.write(book, OUT)
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     figures = sum(len(FIGURE.findall(c.body)) for c in chapters)
     print(f"site/public: {len(chapters)} chapters, {figures} figures, "
           f"{len(site.files)} code pages, {size / 1024:.0f} KB")
+    print(books)
     return 0
 
 

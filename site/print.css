@@ -1,0 +1,17 @@
+/* Paper only: page size, running foot, page numbers in the contents, bookmarks. */
+@page { size: A4; margin: 22mm 24mm 24mm; @bottom-center { content: counter(page); font: 9pt Book, sans-serif; color: #4a5262; } }
+@page :first { @bottom-center { content: none; } }
+@page chapter { @bottom-left { content: string(chapter); font: 9pt Book, sans-serif; color: #4a5262; } @bottom-center { content: none; } @bottom-right { content: counter(page); font: 9pt Book, sans-serif; color: #4a5262; } }
+body { font-size: 10.5pt; }
+p, li { orphans: 2; widows: 2; }
+a { text-decoration: none; }
+tr { break-inside: avoid; }
+.cover { bookmark-level: none; padding-top: 70mm; }
+.cover h1, .chapter h3 { bookmark-level: none; }
+.toc { break-before: page; }
+.toc h3 { margin: 0.7em 0 0.2em; bookmark-level: none; }
+.toc p { margin: 0.1em 0; }
+.toc a { color: #1b1f27; }
+.toc a::after { content: leader(". ") target-counter(attr(href), page); color: #4a5262; }
+.chapter { page: chapter; break-before: page; }
+.chapter > h1 { string-set: chapter content(); }

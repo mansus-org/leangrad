@@ -112,6 +112,17 @@ What to take from it:
   with 64 × 64 tiles: one or two workgroups for 40 compute units. That's why
   real engines pick kernels per shape.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-16).
+
+- **P1.** A 4 × 4 matrix product, computed one entry at a time, reads a full row
+  and a full column for each. How many reads is that? How many are left with 2 × 2
+  tiles that are kept in fast memory while they are used?
+- **P2.** Do the same for 1,024 × 1,024 with tiles of 64, in bytes of float32.
+- **I1.** Multiply two random 8 × 8 matrices tile by tile, with tiles of 4 and `@`
+  for each pair of tiles. Count the pairs, and compare the result with `A @ B`.
+
 ## Exercises
 
 1. Change `TILE` to 32 and to 128 (and the per-thread block accordingly).

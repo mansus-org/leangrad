@@ -199,6 +199,18 @@ Don't be too impressed by 0.94 nats: we measured it on the text we counted. On
 new text, a pair we never saw would cost infinite surprise. Chapter 21 comes
 back to this.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-17).
+
+- **P1.** A coin lands heads with probability ¾. A model says ½. Compute the
+  entropy of the coin, the cross-entropy of the model and the KL divergence, in
+  bits.
+- **P2.** The scores are z = (0, ln 2, 0). Compute the softmax, the loss if the
+  right answer is the first option, and the gradient of that loss with respect to
+  z. Why do the gradient's entries add up to 0?
+- **I1.** Check P2's gradient by nudging each score.
+
 ## Exercises
 
 1. Compute KL(p ‖ q) for the example with (1/2, 1/4, 1/4). Is it the same as

@@ -142,6 +142,17 @@ can be computed at the same time, for all tokens. The span depends on the
 number of blocks, but hardly on the length of the text. Older networks that
 read one token after another had a span as long as the text.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-19).
+
+- **P1.** Three tokens with one attention head. The scores, one row per token, are
+  (7, 2, 9), (ln 3, 0, 5) and (0, ln 2, 0). Apply the causal mask and the softmax
+  by hand. The values are 4, 8 and 0: what comes out for each token?
+- **P2.** How many scores does the mask leave for T tokens? What happens to that
+  number if the text gets twice as long?
+- **I1.** Check P1 with numpy. `np.tril` makes the mask.
+
 ## Exercises
 
 1. In `attend.py`, multiply the scores by 10 before the softmax. What happens

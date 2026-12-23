@@ -244,6 +244,18 @@ same idea at LLM scale is **FlashAttention** (attention scores never reach
 memory) and Liger's **fused linear cross-entropy** (the [tokens × vocab] logits
 never reach memory; chapter 24 does a version of it in PyTorch).
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-15).
+
+- **P1.** X is 512 MiB and memory moves 200 GB/s. How long do two passes over X
+  take at least, and how long does one?
+- **P2.** X has the rows (1, 2) and (3, 4), w = (1, 1), and y = 0. Compute
+  Xᵀ·(X·w) in one pass: read a row, compute its z, add z · row to the result, and
+  forget the row.
+- **I1.** Write P2's pass as a loop for a random `[1000, 8]` matrix, and compare it
+  with `X.T @ (X @ w)`.
+
 ## Limits, and the exercises they suggest
 
 1. **Columns ≤ 16 × subgroup size** (1,024 on the Radeon, 128 on llvmpipe),
@@ -260,6 +272,8 @@ never reach memory; chapter 24 does a version of it in PyTorch).
    rounding. State it in Lean, over ℝ with Mathlib: evaluating a group's row
    program on each row and summing gives the tape's sums and `matTvec`.
    That's the proof objective in the readme, on a real compiler pass.
+
+## Further reading
 
 - Futamura, "Partial evaluation of computation process: an approach to a compiler-compiler", *Higher-Order and Symbolic Computation* 12, 1999 (a reprint of the 1971 paper). Specializing an interpreter to its program yields a compiler: step 2 above. <https://doi.org/10.1023/A:1010095604496>
 - Dao et al., "FlashAttention: fast and memory-efficient exact attention with IO-awareness", 2022. Fusion at LLM scale. <https://arxiv.org/abs/2205.14135>

@@ -171,6 +171,17 @@ exactly where LLM decoding lives (one token at a time).
   `Backend.close` keeps raw handles for this reason; its docstring has the
   story.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-11).
+
+- **P1.** Five dispatches: 1 writes B from A, 2 writes C from A, 3 writes D from B
+  and C, 4 writes E from A, 5 writes F from D and E. A barrier makes everything
+  after it wait for everything before it. Where do you put the fewest barriers?
+- **I1.** Push constants are plain bytes. Which float has the same four bytes as
+  the unsigned integer 1065353216? Which integer has those of 0.5? Use
+  `struct.pack` and `struct.unpack`.
+
 ## Exercises
 
 1. Add GPU timestamps: `vkCmdWriteTimestamp` before and after each dispatch,

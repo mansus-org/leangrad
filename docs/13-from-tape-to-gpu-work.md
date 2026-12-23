@@ -103,6 +103,18 @@ This is a tiny version of what every ML compiler does: XLA's buffer
 assignment and scheduling, Inductor's scheduler, TVM's Relay → TIR lowering.
 The real ones add the things in the exercises.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-13).
+
+- **P1.** Linear regression, as dispatches: z = X·w; d = z − y; s = d·d;
+  L = sum(s); g = Xᵀ·d. Give each its level. How many barriers does the plan need?
+- **P2.** In P1, which level is the last to read z? Which later result has the
+  same shape and could reuse its memory?
+- **I1.** Write `needed(outputs, inputs)`, the idea behind `prune`: walk back from
+  the outputs and collect what they need. Which of the five dispatches remain if
+  only g is an output?
+
 ## Exercises
 
 1. **Memory planning.** Compute each buffer's lifetime (from its writer's

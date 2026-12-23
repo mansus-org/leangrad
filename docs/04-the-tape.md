@@ -182,6 +182,18 @@ def perceptron (B n : Nat) : Trace (Var × Array Var) := do
 LeanGrad's tape is the JAX design at toy scale. Everything after this chapter
 is a function from tapes to tapes, or from tapes to GPU work.
 
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-4).
+
+- **P1.** Write the tape of (a·b + a)² for a = 2 and b = 3: one line per node,
+  with its operation, the numbers of its inputs, and its value. Keep the tape;
+  chapter 5 walks it backwards.
+- **P2.** How many operations does a·b + a·b take if you record it as it is
+  written? How many if you record a·b once and use it twice?
+- **I1.** Put P1's tape in a Python list of tuples such as `("mul", 0, 1)`, and
+  write the loop that computes every value. Six lines are enough.
+
 ## Exercises
 
 1. Add `exp`, `log` and `relu` to your tape and to `run`. Forward only for now;
