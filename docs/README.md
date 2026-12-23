@@ -68,24 +68,35 @@ type were run again from the finished text. The full record is in [How this book
 23. [Modern attention](23-modern-attention.md)
 24. [Experts, streams and drafts](24-experts-and-connections.md)
 25. [Reinforcement learning](25-reinforcement-learning.md)
-26. [Fine-tuning and distilling a real model](26-distilling-a-real-model.md)
-27. [Rewards a program can check](27-verifiable-rewards.md)
-28. [A System One model](28-a-system-one-model.md)
+26. [Data](26-data.md)
+27. [Fine-tuning and distilling a real model](27-distilling-a-real-model.md)
+28. [Rewards a program can check](28-verifiable-rewards.md)
+29. [A System One model](29-a-system-one-model.md)
+30. [Smaller changes, smaller numbers: LoRA and quantization](30-lora-and-quantization.md)
 
 ### Part IV: The tools around the work
 
-29. [Lean, for this repository](29-lean.md)
-30. [Reproducible environments: Nix and uv](30-nix-and-uv.md)
-31. [How the repository fits together](31-how-the-repository-fits.md)
-32. [What's next, in order](32-whats-next.md)
+31. [Lean, for this repository](31-lean.md)
+32. [Reproducible environments: Nix and uv](32-nix-and-uv.md)
+33. [How the repository fits together](33-how-the-repository-fits.md)
+34. [What's next, in order](34-whats-next.md)
 
 [Glossary](glossary.md)
 
+## Lean or Python: choose one
+
 The engine exists twice, in Lean and in Python, and the two produce the same
 tapes and numbers node for node (every op is checked by both `lake exe check`
-and the Python tests). The transformer examples are in Python. Chapters 26 to 28
-use PyTorch on real models of 0.5B and 0.8B parameters (and llama.cpp for a
-35B teacher): the same ideas at a scale our engine can't reach.
+and the Python tests). You need only one of them. Each chapter about the engine
+starts with links to both versions of what it reads, and every page of code
+links to its twin. The programs you write yourself are in Python, except one in
+chapter 31, which introduces Lean. If you know neither, read the Python.
+
+The rest exists in one language: the kernels are in GLSL and the Vulkan runtime
+in C, shared by both; text generation, reinforcement learning and the rest
+of chapters 21 to 30 are in Python. Chapters 26 to 30 use PyTorch on real models of
+0.5B and 0.8B parameters (and llama.cpp for a 35B teacher): the same ideas at a
+scale our engine can't reach.
 
 ## Setup
 

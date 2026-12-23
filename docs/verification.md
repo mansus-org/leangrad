@@ -57,9 +57,9 @@ PyTorch 2.15 for ROCm 10.0, llama.cpp b9190.
 | "every example compares GPU against CPU", "every benchmark against PyTorch" | the ones that do, named | the code of each script |
 | chapter 11's small-problem timings (0.075, 0.11 ms) | 0.063 and 0.094 ms, plus the fused rows | measured |
 | chapter 20: "96 dependency levels" | 97 levels, 96 barriers | the plan, recomputed |
-| chapter 26: Qwen4-35B-A3B "has a different tokenizer" | same vocabulary; its architecture isn't in llama.cpp b9190 | Qwen4's tokenizer README; every regular token has the same id; no `qwen4_moe` in the library |
-| chapter 26: llama.cpp's tools can't return distributions | `llama-perplexity --kl-divergence-base` can, for whole chunks | llama.cpp's perplexity README |
-| chapter 26: optimizer steps "of 16,384 answer tokens" | at least 16,384 (18,600 on average) | `distill.py`; 1,267,775 tokens over 68 steps |
+| chapter 27: Qwen4-35B-A3B "has a different tokenizer" | same vocabulary; its architecture isn't in llama.cpp b9190 | Qwen4's tokenizer README; every regular token has the same id; no `qwen4_moe` in the library |
+| chapter 27: llama.cpp's tools can't return distributions | `llama-perplexity --kl-divergence-base` can, for whole chunks | llama.cpp's perplexity README |
+| chapter 27: optimizer steps "of 16,384 answer tokens" | at least 16,384 (18,600 on average) | `distill.py`; 1,267,775 tokens over 68 steps |
 | chapter 22 and a comment: the first block kernel "~0.8 ms" | removed (no longer measurable) | the kernel no longer exists |
 | GRPO's default β = 0.05 | 0.2 | the β sweep: at 0.05 the model still collapses into "thethethe" |
 
@@ -154,11 +154,11 @@ same output again.
 | 17 | entropy 1.040, cross-entropy 1.099, KL 0.059 nats | arithmetic | recomputed by a second script |
 | 17 | the logits' gradient is p − onehot(y) | `counts.py`: equal to the tape's | finite differences |
 | 18, 19, 20, 21 | the outputs of `bpe.py`, `attend.py`, `copycat.py`, `adam.py` | run | rerun |
-| 22, 25, 26 | the outputs of `cache.py`, `topk.py`, `bandit.py`, `soft.py` | run | rerun |
+| 22, 25, 27 | the outputs of `cache.py`, `topk.py`, `bandit.py`, `soft.py` | run | rerun |
 | 23 | the outputs of `cachesize.py`, `latent.py`, `indexer.py`, `compress.py`, `delta.py` | run | rerun |
 | 24 | the outputs of `experts.py`, `hyper.py`, `draft.py` | run | rerun |
-| 27, 28 | the outputs of `checker.py`, `decide.py` | run | rerun |
-| 29 | `Simplify.lean` is proved correct | Lean accepts it | a deliberately broken pass is rejected |
+| 28, 29 | the outputs of `checker.py`, `decide.py` | run | rerun |
+| 31 | `Simplify.lean` is proved correct | Lean accepts it | a deliberately broken pass is rejected |
 
 ### Details, by chapter
 
@@ -187,20 +187,20 @@ same output again.
 | 24 | unconstrained streams reached a gain of about 3,000; mHC costs 6.7% | the mHC paper | none: one team's measurements |
 | 24 | accept-or-redraw reproduces p exactly | the algebra in the text | `draft.py`, 100,000 tokens |
 | 25 | groups with equal rewards are skipped; temperature 1 | `grpo.py` | none |
-| 26 | 1.27M answer tokens of 1.89M | the data files | the distillation log |
-| 26 | the 23 tokens of "What is 2 + 2?", with the answer from 20 | `encode` in `data.py`, run | the positions `distill.py` selects |
-| 26 | uniform guessing costs 12.42 nats; 1.385 nats is 25% | arithmetic | recomputed by a script |
-| 26 | LIMA's 1,000 examples and 65B model; InstructGPT's order of training | the papers' abstracts | none |
-| 26 | all 248,077 student tokens match the teacher's | `teacher.py`'s log | the two configs' vocabularies |
-| 26 | hub kernels are on by default | the installed transformers: `USE_HUB_KERNELS` defaults to "YES" | the training log shows no fallback |
-| 26 | Qwen3.8-Flash-Next's architecture is missing from llama.cpp | Hugging Face GGUF notes | no `qwen4_exp` in this llama.cpp |
-| 26 | PolyStrata's ROCm and log-probability details | PolyStrata's `STRIX_HALO.md` and `DETAILS.md` | its README |
+| 27 | 1.27M answer tokens of 1.89M | the data files | the distillation log |
+| 27 | the 23 tokens of "What is 2 + 2?", with the answer from 20 | `encode` in `data.py`, run | the positions `distill.py` selects |
+| 27 | uniform guessing costs 12.42 nats; 1.385 nats is 25% | arithmetic | recomputed by a script |
+| 27 | LIMA's 1,000 examples and 65B model; InstructGPT's order of training | the papers' abstracts | none |
+| 27 | all 248,077 student tokens match the teacher's | `teacher.py`'s log | the two configs' vocabularies |
+| 27 | hub kernels are on by default | the installed transformers: `USE_HUB_KERNELS` defaults to "YES" | the training log shows no fallback |
+| 27 | Qwen3.8-Flash-Next's architecture is missing from llama.cpp | Hugging Face GGUF notes | no `qwen4_exp` in this llama.cpp |
+| 27 | PolyStrata's ROCm and log-probability details | PolyStrata's `STRIX_HALO.md` and `DETAILS.md` | its README |
 
-| 26 | plain fine-tuning: KL 0.543 to 0.609, cross-entropy 1.385 to 1.321 | the run's log | the starting values equal the distillation run's |
-| 27 | 7,473 training problems; advantages +1.73 and −0.58 | the data files; `advantages`, run | the standard deviation worked out by hand |
-| 28 | what Jev returns, and what isn't published about it | TypeSafe's documentation | none |
-| 28 | guessing: 61.3%, 15.0%, 59.5%, 12.5% | the test split, rebuilt from the seed | `unseen` has 8 options: 1/8 |
-| 28 | accuracy, ECE and latency | the run's log | the saved model, scored again on the CPU in float32: accuracy within 0.2 points, ECE within 0.007 (`choice` and latency weren't repeated) |
+| 27 | plain fine-tuning: KL 0.543 to 0.609, cross-entropy 1.385 to 1.321 | the run's log | the starting values equal the distillation run's |
+| 28 | 7,473 training problems; advantages +1.73 and −0.58 | the data files; `advantages`, run | the standard deviation worked out by hand |
+| 29 | what Jev returns, and what isn't published about it | TypeSafe's documentation | none |
+| 29 | guessing: 61.3%, 15.0%, 59.5%, 12.5% | the test split, rebuilt from the seed | `unseen` has 8 options: 1/8 |
+| 29 | accuracy, ECE and latency | the run's log | the saved model, scored again on the CPU in float32: accuracy within 0.2 points, ECE within 0.007 (`choice` and latency weren't repeated) |
 
 ### Code comments
 

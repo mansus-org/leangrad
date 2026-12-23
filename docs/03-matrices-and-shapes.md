@@ -93,6 +93,93 @@ times. That is **broadcasting**. LeanGrad makes the repetition a step of its
 own, `expand`, for a good reason: the repetition has a derivative, and a step
 you can't see is a derivative you can forget.
 
+## Length and angle
+
+The **length** of a vector is |x| = √(x · x), Pythagoras in any number of
+dimensions. For a matrix, the same formula over all its entries is called the
+*Frobenius norm*. When this book says that a change is "0.8% of the weights", it
+compares two such lengths.
+
+The dot product also knows the angle between two vectors:
+
+    x · y = |x| · |y| · cos θ
+
+It is largest when they point the same way, zero when they are at right angles
+(**orthogonal**) and negative when they oppose. So a dot product measures
+*agreement*. A neuron is large when its input points along its weights, and
+attention (chapter 19) uses dot products to decide which words concern each
+other. Divide by both lengths and only the angle is left: the *cosine
+similarity*.
+
+## Rank: how much is really in a matrix
+
+An outer product u ⊗ v has m·n entries but only m + n numbers went into it. All
+its rows are multiples of v. We say it has **rank** 1. A sum of r outer products
+has rank at most r. The rank of a matrix is the smallest number of outer
+products that add up to it, and it can't be more than the smaller of m and n.
+
+This matters because of the brackets above. If A = B·C with B `[m, r]` and C
+`[r, n]`, then A·x = B·(C·x) costs r·(m + n) instead of m·n. A 4,096 × 4,096
+matrix of rank 16 would be 128 times cheaper to store and to apply.
+
+Real matrices rarely have a low rank exactly. Many are *close* to one that does.
+The tool that says how close is the **singular value decomposition** (SVD). It
+writes any matrix as a sum of outer products
+
+    A = s₁·u₁⊗v₁ + s₂·u₂⊗v₂ + …        s₁ ≥ s₂ ≥ … ≥ 0
+
+in which all the u's have length 1 and are orthogonal to each other, and so are
+the v's. The **singular values** s say how much each term weighs. Stop after r
+terms and you have the best approximation of rank r there is (the Eckart–Young
+theorem), and what you lose is exactly the terms you left out: |error|² = the
+sum of the remaining s².
+
+### Build it: two matrices, one of them simple
+
+Save as `python/mine/rank.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+A = np.outer([1, 2, 3], [1, 0, -1, 2]) + np.outer([0, 1, 1], [2, 1, 0, 0])
+print(A)
+print("singular values:", np.linalg.svd(A, compute_uv=False).round(3) + 0)
+
+n = 200
+i, j = np.mgrid[0:n, 0:n] / n
+smooth = np.exp(-8 * (i - j)**2)          # each row is a slightly shifted copy of its neighbour
+noise = rng.normal(size=(n, n))
+print("\nrelative error of the best approximation of rank r")
+print("r          1      2      4      8     16     64")
+for name, M in (("smooth", smooth), ("noise", noise)):
+    s = np.linalg.svd(M, compute_uv=False)
+    print(f"{name:6}", " ".join(f"{np.sqrt((s[r:]**2).sum() / (s**2).sum()):6.1%}" for r in (1, 2, 4, 8, 16, 64)))
+```
+
+```
+$ uv run mine/rank.py
+[[ 1  0 -1  2]
+ [ 4  1 -2  4]
+ [ 5  1 -3  6]]
+singular values: [10.645  0.83   0.   ]
+
+relative error of the best approximation of rank r
+r          1      2      4      8     16     64
+smooth  53.5%  21.4%   1.6%   0.0%   0.0%   0.0%
+noise   99.0%  98.1%  96.2%  92.7%  86.2%  52.8%
+```
+
+The first matrix looks full, but it was made from two outer products, and the
+third singular value is 0. Of the two large ones, the smooth matrix is nearly
+all in 4 directions: 1,600 numbers instead of 40,000, with an error of 1.6%. The
+random matrix has no structure to exploit. With 64 of its 200 directions you
+still miss half of it.
+
+Remember the contrast. Chapter 23 compresses keys and values this way, and
+chapter 30 trains low-rank changes to a model and asks whether the real changes
+have a low rank.
+
 ## What it costs
 
 | operation | shapes | multiply-adds | numbers read |

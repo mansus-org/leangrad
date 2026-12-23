@@ -184,9 +184,9 @@ generating many sequences per run (batching, exercise 3).
 weights mean faster decoding and bigger models in the same memory. **GGUF**,
 llama.cpp's file format, stores weights in blocks of, say, 32 numbers that
 share a scale. In Q4_K each number keeps 4 bits: 4.5 bits per weight with
-the scales. Files mix types: the teacher in chapter 26 keeps some tensors at
+the scales. Files mix types: the teacher in chapter 27 keeps some tensors at
 higher precision, so its 35 billion parameters take 22.1 GB, about 5 bits
-each.
+each. Chapter 30 writes the rounding and measures what it costs in accuracy.
 
 **Mixture of experts (MoE).** That teacher is "35B-A3B": each layer has 256
 feed-forward "experts", and a small router picks 8 per token (plus one shared

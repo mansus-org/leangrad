@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 268" width="680" height="268" role="img" aria-label="Four rows of chats, padded and packed">
+<title>Four rows of chats, padded and packed</title>
+<defs><marker id="packing-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="packing-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="packing-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="10" y="16" class="small" text-anchor="start">Padded to the longest: 3,600 tokens processed for 1,810 real ones</text>
+<rect x="10" y="26" width="558" height="26" class="thin" fill="none"/>
+<rect x="10" y="26" width="558" height="26" class="box"/>
+<text x="289" y="44" class="small" text-anchor="middle">1</text>
+<rect x="10" y="60" width="558" height="26" class="thin" fill="none"/>
+<rect x="10" y="60" width="111.6" height="26" class="box"/>
+<text x="65.8" y="78" class="small" text-anchor="middle">2</text>
+<rect x="10" y="94" width="558" height="26" class="thin" fill="none"/>
+<rect x="10" y="94" width="260.4" height="26" class="box"/>
+<text x="140.2" y="112" class="small" text-anchor="middle">3</text>
+<rect x="10" y="128" width="558" height="26" class="thin" fill="none"/>
+<rect x="10" y="128" width="192.2" height="26" class="box"/>
+<text x="106.1" y="146" class="small" text-anchor="middle">4</text>
+<text x="480" y="78" class="small" text-anchor="middle">padding</text>
+<text x="10" y="182" class="small" text-anchor="start">Packed: 2,048 tokens processed for the same 1,810</text>
+<rect x="10" y="192" width="634.88" height="26" class="thin" fill="none"/>
+<rect x="10" y="192" width="558" height="26" class="box"/>
+<text x="289" y="210" class="small" text-anchor="middle">1</text>
+<rect x="10" y="226" width="634.88" height="26" class="thin" fill="none"/>
+<rect x="10" y="226" width="111.6" height="26" class="box"/>
+<text x="65.8" y="244" class="small" text-anchor="middle">2</text>
+<rect x="121.6" y="226" width="260.4" height="26" class="box"/>
+<text x="251.8" y="244" class="small" text-anchor="middle">3</text>
+<rect x="382" y="226" width="192.2" height="26" class="box"/>
+<text x="478.1" y="244" class="small" text-anchor="middle">4</text>
+</svg>

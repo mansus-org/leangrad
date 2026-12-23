@@ -54,6 +54,91 @@ LLM decoding is in the same regime: every weight is read once per token. So
 is most of training's non-GEMM work (norms, activations, optimizers). GEMMs
 are the main compute-bound exception (chapter 16).
 
+## Latency, bandwidth and cache lines
+
+Bandwidth says how many bytes arrive per second once they flow. **Latency** says
+how long you wait for the first one, typically around 100 ns for main memory.
+They are different things, like the width of a road and its length. In 100 ns a
+core at 5 GHz could have done 500 cycles of work.
+
+If you asked for 4 bytes, waited, and asked for the next 4, you would get 4
+bytes per 100 ns: 0.04 GB/s, thousands of times less than the hardware can do.
+Machines close that gap in two ways:
+
+- **Ask for more at a time.** Memory comes in **cache lines**, 64 bytes on a CPU
+  and often 128 on a GPU. Read one float, and its neighbours come along.
+- **Have many requests on the way at once.** This is the deepest reason for a GPU's
+  thousands of threads: while some compute, enough others are waiting for data to keep
+  the memory busy. Chapter 9 works out how many it takes.
+
+You can see cache lines from Python. Add up every k-th number of a long array.
+Save as `python/mine/stride.py`:
+
+```python
+import time
+import numpy as np
+
+x = np.ones(2**28, dtype=np.float32)      # 1 GiB, far more than any cache holds
+
+def best(f, tries=5):
+    times = []
+    for _ in range(tries):
+        start = time.perf_counter()
+        f()
+        times.append(time.perf_counter() - start)
+    return min(times)
+
+print("every k-th number   numbers added   time")
+for k in (1, 2, 4, 8, 16, 32, 64):
+    y = x[::k]
+    print(f"{k:17d}   {len(y):13,d}   {best(y.sum) * 1e3:5.0f} ms")
+```
+
+```
+$ uv run mine/stride.py
+every k-th number   numbers added   time
+                1     268,435,456      37 ms
+                2     134,217,728      28 ms
+                4      67,108,864      35 ms
+                8      33,554,432      27 ms
+               16      16,777,216      25 ms
+               32       8,388,608      12 ms
+               64       4,194,304       8 ms
+```
+
+(Yours will differ, and vary from run to run.) From k = 1 to k = 16 there is 16
+times less arithmetic, and the time falls by only a third. 16 floats are 64
+bytes: up to there, every line is still read in full. After that, skipping saves
+whole lines and the time drops. **The machine charges you for the lines you
+touch, not for the numbers you use.** That is why it matters in which order a
+kernel reads a matrix (chapter 9).
+
+## Why arithmetic is cheap and memory isn't
+
+Making transistors smaller made arithmetic units smaller, faster and more
+numerous. It did much less for the wires that leave the chip, whose number is
+limited by its edge and whose length is set by the board. So peak FLOP/s has
+grown much faster than bandwidth, for decades. The gap has a name, the *memory
+wall*.
+
+Energy tells the same story. Horowitz (2014) gives these figures for a 45 nm
+chip:
+
+| operation on 32 bits | energy |
+|---|---:|
+| add two floats | 0.9 pJ |
+| multiply two floats | 3.7 pJ |
+| read from on-chip SRAM (small cache) | 5 pJ |
+| read from off-chip DRAM | 640 pJ |
+
+Newer chips use less for all of them, but the order remains. One number from
+DRAM costs as much energy as 170 multiplications. A chip with a fixed power
+budget can't afford to fetch more than a few numbers per hundred operations. The
+kernels of this part have one goal in common: **do as much as possible with each
+number you fetch**. Fusion does it by merging steps that read the same data
+(chapter 15), tiling by reusing data while it is close (chapter 16), and
+quantization by making each number smaller (chapter 30).
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-8).
@@ -84,3 +169,4 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-8).
 - AMD, Ryzen AI Max+ 395 specifications: Radeon 8060S, 40 graphics cores at 2,900 MHz, 256-bit LPDDR5x-8000. <https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html>
 - AMD ROCm documentation, "System Speed-of-Light" (RDNA): floating-point operations per compute unit per cycle, with and without dual issue. <https://rocm.docs.amd.com/projects/rocprofiler-compute/en/latest/conceptual/rdna/system-speed-of-light.html>
 - Chips and Cheese, "Strix Halo's Memory Subsystem: Tackling iGPU Challenges", 2025. <https://old.chipsandcheese.com/2025/10/31/37437/>
+- Horowitz, "Computing's energy problem (and what we can do about it)", ISSCC 2014. The energy figures. <https://doi.org/10.1109/ISSCC.2014.6757323>

@@ -1,7 +1,12 @@
 # 4. A computation is data: the tape
 
-**Code:** `LeanGrad/Tape.lean` and its twin `python/src/leangrad/tape.py`.
-**Run:** `lake exe perceptron` (in nix-shell), which prints the tape first.
+**Run:** `lake exe perceptron`, or `uv run examples/perceptron.py` from `python/`
+(in nix-shell). Both print the tape first.
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean) (`Op`, `Node`, then the builders from `input` on)
+- **Python:** [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py) (`Node`, then the methods of `Tape`)
 
 In chapter 2 we derived a gradient on paper. Doing that by hand for every model
 would be miserable. A program can do it instead, exactly, from the code that
@@ -160,7 +165,7 @@ def sigmoid(self, a: Var) -> Var:
 
 In Lean, the builders run in `Trace := StateT Tape (Except String)`: a *state
 monad* that passes the tape along from line to line and stops at the first bad
-shape (chapter 29 explains the notation).
+shape (chapter 31 explains the notation).
 
 ```lean
 def perceptron (B n : Nat) : Trace (Var × Array Var) := do

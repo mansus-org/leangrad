@@ -1,9 +1,14 @@
 # 11. Talking to a GPU: a Vulkan runtime
 
-**Code:** `gpu/tape_vk.h`, `gpu/tape_vk.c` (about 550 lines of C), then
-`gpu/lean_vk.c` (the Lean side) and `python/src/leangrad/gpu/vulkan.py` (the
-Python side). For contrast: `gpu/lean_kompute.cpp`, `leangrad/gpu/kompute.py`.
-**Run:** `lake exe perceptron --backend=vulkan` against `--backend=kompute`.
+**Code:** `gpu/tape_vk.h`, then `gpu/tape_vk.c` (about 550 lines of C). Both
+languages drive this one runtime.
+**Run:** `lake exe perceptron --backend=vulkan` against `--backend=kompute`, or
+`uv run examples/perceptron.py --backend vulkan` against `--backend kompute`.
+
+- **From Lean:** [`LeanGrad/Gpu/Vulkan.lean`](../LeanGrad/Gpu/Vulkan.lean), through [`gpu/lean_vk.c`](../gpu/lean_vk.c). For
+  contrast, the Kompute library: [`LeanGrad/Gpu/Kompute.lean`](../LeanGrad/Gpu/Kompute.lean), [`gpu/lean_kompute.cpp`](../gpu/lean_kompute.cpp)
+- **From Python:** [`python/src/leangrad/gpu/vulkan.py`](../python/src/leangrad/gpu/vulkan.py) (ctypes, no glue in C). For
+  contrast: [`python/src/leangrad/gpu/kompute.py`](../python/src/leangrad/gpu/kompute.py)
 
 The CPU can't call a kernel like a function. It **records** work into a
 **command buffer** (launch this kernel on these buffers; then wait; then

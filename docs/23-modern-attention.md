@@ -402,7 +402,7 @@ can be kept up to date:
 
 S is one d × d matrix, however long the text is. This is **linear attention**.
 Writing is S ← S + v kᵀ, and reading is one matrix-vector product. You have used
-it already if you ran chapter 26's student: in Qwen3.5-0.8B, 18 of the 24 layers
+it already if you ran chapter 27's student: in Qwen3.5-0.8B, 18 of the 24 layers
 work this way, and every fourth is full attention.
 
 The weakness is in the plus sign. Store a second value under the same name, and

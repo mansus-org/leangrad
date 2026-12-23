@@ -1,4 +1,4 @@
-# 30. Reproducible environments: Nix and uv
+# 32. Reproducible environments: Nix and uv
 
 A project like this needs exact versions of many tools: the Vulkan loader,
 glslc, Kompute, llama.cpp, a Python, and PyTorch built for ROCm.
@@ -49,7 +49,7 @@ repository doesn't pin it.
 
 ## Warm-ups
 
-In the Python interpreter. [Answers](answers.md#chapter-30).
+In the Python interpreter. [Answers](answers.md#chapter-32).
 
 - **I1.** Nix names a path after a hash of everything that went into it. Compare the
   first characters of `hashlib.sha256(b"hello").hexdigest()` with those for

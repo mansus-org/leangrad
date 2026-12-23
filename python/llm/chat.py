@@ -1,4 +1,4 @@
-"""Chapter 26 (docs/26-distilling-a-real-model.md), step 4: the student's answers before and after training, side by side.
+"""Chapter 27 (docs/27-distilling-a-real-model.md), step 4: the student's answers before and after training, side by side.
 
     uv run --group llm llm/chat.py ["a question" ...]
 

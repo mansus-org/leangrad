@@ -11,7 +11,8 @@ which lets gradients flow through deep stacks unchanged.
         x = x + feedforward(rmsnorm(x))
     logits = rmsnorm(x) · W_out
 
-(`python/src/leangrad/transformer.py` is exactly this, built from tape ops.)
+The full-size version, built from tape ops, is `build` in [`LeanGrad/Transformer.lean`](../LeanGrad/Transformer.lean)
+and in [`python/src/leangrad/transformer.py`](../python/src/leangrad/transformer.py). Chapter 20 reads it.
 
 <!-- figure: block | One transformer block. Each sub-layer reads a normalized copy of the residual stream and adds its result back, so the stream itself only ever gets additions. -->
 

@@ -17,22 +17,22 @@ same numbers), plus the transformer track:
 | `gradcheck.py` | central differences, error metric, test data | `LeanGrad/GradCheck.lean` | 6 |
 | `gpu/fusion.py`, `gpu/plan.py`, `gpu/backend.py` | fusion, lowering and scheduling, record-and-replay | `LeanGrad/Gpu/*.lean` | 13, 15 |
 | `gpu/vulkan.py`, `gpu/kompute.py` | the two GPU backends | `LeanGrad/Gpu/Vulkan.lean`, `Kompute.lean` | 11 |
-| `transformer.py` | a small language model built from tape ops | | 20 |
+| `transformer.py` | a small language model built from tape ops | `LeanGrad/Transformer.lean` | 20 |
 | `infer.py` | generating text: KV cache, fused decode kernel, sampling | | 22 |
 
 ## Programs
 
 | command | what | chapter |
 |---|---|---|
-| `uv run --group test pytest` | every op's gradient and GPU result (`tests/test_engine.py`); rewards and calibration (`tests/test_scoring.py`); `LEANGRAD_DEVICE=1` for llvmpipe | 6, 25, 26 |
+| `uv run --group test pytest` | every op's gradient and GPU result (`tests/test_engine.py`); rewards and calibration (`tests/test_scoring.py`), data cleaning, LoRA, quantization, the book's answers; `LEANGRAD_DEVICE=1` for llvmpipe | 6, 26 to 30 |
 | `uv run examples/perceptron.py [--backend vulkan\|kompute] [--no-fuse]` | the perceptron, end to end | 4 to 15 |
 | `uv run --group bench bench/perceptron.py` | one training step against PyTorch, 512 MiB of data | 14, 15 |
 | `uv run bench/fusion_slots.py` | the fused kernel's launch-size sweep | 15 |
 | `uv run --group bench bench/gemm.py` | matrix products: naive, tiled, PyTorch | 16 |
 | `uv run examples/transformer.py` | train a character-level transformer on this repository's text | 20 |
 | `uv run examples/generate.py` | generate with it: KV cache + fused blocks, checked and timed | 22 |
-| `uv run examples/grpo.py` | reinforcement learning with GRPO | 23 |
-| `llm/` (see its README) | distill Qwen3.6-35B-A3B into Qwen3.5-0.8B with PyTorch and llama.cpp; fine-tune, train with verifiable rewards, and make a System One model | 24 to 26 |
+| `uv run examples/grpo.py` | reinforcement learning with GRPO | 25 |
+| `llm/` (see its README) | distill Qwen3.6-35B-A3B into Qwen3.5-0.8B with PyTorch and llama.cpp; fine-tune, train with verifiable rewards, and make a System One model; clean data, LoRA, quantize | 26 to 30 |
 
 ## Dependency groups
 

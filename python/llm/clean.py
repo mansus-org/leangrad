@@ -1,11 +1,11 @@
 """Look at a fine-tuning set, and clean it.
 
-The chats chapter 26 fine-tunes on, checked before a model sees them:
+The chats chapter 27 fine-tunes on, checked before a model sees them:
 
     1. rules     drop answers that are too short, cut off, refusals, or mostly repetition
     2. exact     drop chats whose question was seen before, up to case, spacing and punctuation
-    3. near      drop chats that share most of their word sequences with an earlier one (MinHash)
-    4. leakage   drop training chats that are near copies of held-out ones
+    3. near      drop chats whose question and answer both nearly repeat an earlier chat's (MinHash)
+    4. leakage   drop training chats whose question nearly repeats a held-out one
 
 Every rule prints how much it removed and an example: a rule nobody looks at is
 a rule nobody can trust.
@@ -29,6 +29,11 @@ PRIME = (1 << 31) - 1  # products of two numbers below it fit in 64 bits
 REFUSAL = re.compile(r"\bas an ai\b|\bi'?m sorry, but\b|\bi (?:cannot|can't|am unable to) (?:provide|access|browse|fulfill)\b", re.I)
 
 
+UNFINISHED = set("""a an the and or but nor of to in on at by for from with into as than if while when where because is are
+was were be been has have had this that these those their its his her our your my which who will would can could should
+may might""".split())  # words a sentence doesn't end on
+
+
 def normalize(text: str) -> str:
     """Lower case, no punctuation, single spaces: what two copies still have in common."""
     return " ".join(re.findall(r"\w+", text.lower()))
@@ -41,11 +46,21 @@ def complaint(answer: str) -> str | None:
         return "too short"
     if REFUSAL.search(answer[:200]):
         return "refusal"
-    if len(answer) > 200 and len(zlib.compress(answer.encode())) < 0.2 * len(answer.encode()):
-        return "repetitive"  # ordinary prose compresses to about half
-    if answer.rstrip()[-1].isalnum() and len(words) > 50:
-        return "cut off"  # a long answer that ends without punctuation
+    if len(words) > 50 and len(shingles(answer)) < 0.3 * (len(words) - SHINGLE + 1):
+        return "repetitive"  # stuck in a loop: a table or a workout plan is above 0.35
+    if len(words) > 50 and cut_off(answer):
+        return "cut off"
     return None
+
+
+def cut_off(answer: str) -> bool:
+    """Does it stop in the middle of a sentence? Ending without punctuation isn't enough:
+    lists, poems, signatures and code do that too."""
+    last = answer.rstrip().splitlines()[-1]
+    if not last[-1].isalnum() or "```" in answer:
+        return False
+    words = last.split()
+    return words[-1].lower() in UNFINISHED or len(words) >= 12 and re.search(r"[.!?] ", last) is not None
 
 
 def shingles(text: str) -> set[int]:
@@ -125,9 +140,10 @@ def main() -> int:
         removed[why] += 1
         examples[why].append(example)
 
+    # Compare questions: they hold the article or the code the chat is about.
     held_index, held_exact = Index(opts.threshold), {normalize(q) for q, _ in held}
-    for q, a in held:
-        s = shingles(q + " " + a)
+    for q, _ in held:
+        s = shingles(q)
         held_index.add(s, held_index.hash.keys(s))
     seen, index, kept = set(), Index(opts.threshold), []
     for q, a in train:
@@ -138,16 +154,18 @@ def main() -> int:
             drop("exact copy of a question", short(q))
             continue
         seen.add(n)
-        s = shingles(q + " " + a)
+        s = shingles(q)
         keys = index.hash.keys(s)
-        if hit := index.match(s, keys):
+        # A second question about the same article is new material. The same answer again isn't.
+        hit = index.match(s, keys)
+        if hit and jaccard(shingles(a), shingles(kept[hit[0]][1])) >= opts.threshold:
             drop("near copy", f"{hit[1]:.2f} {short(q)}\n          of {short(kept[hit[0]][0])}")
             continue
         if n in held_exact:
             drop("leak: held-out question", short(q))
             continue
         if hit := held_index.match(s, keys):
-            drop("leak: near copy of a held-out chat", f"{hit[1]:.2f} {short(q)}\n          of {short(held[hit[0]][0])}")
+            drop("leak: nearly a held-out question", f"{hit[1]:.2f} {short(q)}\n          of {short(held[hit[0]][0])}")
             continue
         index.add(s, keys)
         kept.append((q, a))

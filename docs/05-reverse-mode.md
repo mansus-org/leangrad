@@ -1,9 +1,13 @@
 # 5. The chain rule, run backwards
 
-**Code:** `LeanGrad/Autodiff.lean`, twin `python/src/leangrad/autodiff.py`.
 **Run:** `lake exe perceptron` prints the forward tape and the nodes `grad`
 appended. `lake exe check` and `uv run --group test pytest` check every
 operation's gradient.
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean) (`vjp`, then `grad`)
+- **Python:** [`python/src/leangrad/autodiff.py`](../python/src/leangrad/autodiff.py) (the same names)
 
 The key ingredient of automatic differentiation is the **chain rule**:
 the derivative of a composition is the product of the derivatives of the
@@ -170,7 +174,7 @@ chain rule, and forgetting it is a classic bug.
   for an N-parameter LLM: 2N forward, 4N backward.
 - **Memory:** VJPs read forward values (`sigmoidBack` reads s, `mul` reads the
   other factor). Every such value stays alive until the backward pass uses it.
-  In LLM training these **activations** dominate memory. Chapter 26 trades them
+  In LLM training these **activations** dominate memory. Chapter 27 trades them
   for recomputation (activation checkpointing).
 
 ## Warm-ups

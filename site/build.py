@@ -4,7 +4,7 @@
 
 Writes site/public/, which the Dockerfile serves as it is:
 
-  index.html          one page with a view per part: the contents, 32 chapters,
+  index.html          one page with a view per part: the contents, 34 chapters,
                       the glossary, the code index, and how the book was
                       checked. CSS shows the view whose id is in the address
                       (#ch-3, #glossary, #code)
@@ -94,6 +94,26 @@ def sources() -> list[str]:
         if p.suffix in LANGUAGE or p.name in NAMED or p.suffix == ".md":
             found.append(r)
     return found
+
+
+# The engine exists twice. The page of each file links to the same file in the
+# other language, so a reader can move between them.
+TWINS = {
+    "LeanGrad/Tape.lean": "python/src/leangrad/tape.py",
+    "LeanGrad/Autodiff.lean": "python/src/leangrad/autodiff.py",
+    "LeanGrad/Cpu.lean": "python/src/leangrad/cpu.py",
+    "LeanGrad/GradCheck.lean": "python/src/leangrad/gradcheck.py",
+    "LeanGrad/Gpu/Fusion.lean": "python/src/leangrad/gpu/fusion.py",
+    "LeanGrad/Gpu/Plan.lean": "python/src/leangrad/gpu/plan.py",
+    "LeanGrad/Gpu/Backend.lean": "python/src/leangrad/gpu/backend.py",
+    "LeanGrad/Gpu/Vulkan.lean": "python/src/leangrad/gpu/vulkan.py",
+    "LeanGrad/Gpu/Kompute.lean": "python/src/leangrad/gpu/kompute.py",
+    "LeanGrad/Transformer.lean": "python/src/leangrad/transformer.py",
+    "Examples/Perceptron.lean": "python/examples/perceptron.py",
+    "Examples/Check.lean": "python/tests/test_engine.py",
+}
+OTHER_LANGUAGE = {**{lean: ("Python", python) for lean, python in TWINS.items()},
+                  **{python: ("Lean", lean) for lean, python in TWINS.items()}}
 
 
 def page_path(path: str) -> str:
@@ -473,6 +493,10 @@ def code_page(path: str, site: Site) -> str:
         links = ", ".join(f'<a href="{up}index.html#{vid}">{html.escape(label)}</a>'
                           for vid, label in sorted(explained.items(), key=lambda e: int(e[0].removeprefix("ch-"))))
         refs = f'<p class="refs">Explained in {links}.</p>'
+    if path in OTHER_LANGUAGE:
+        language, twin = OTHER_LANGUAGE[path]
+        refs += (f'<p class="refs">The same in {language}: '
+                 f'<a href="{site.href(twin, depth)}"><code>{html.escape(twin)}</code></a>.</p>')
     crumbs = [f'<a href="{up}index.html#code">Code</a>']
     if directory:
         parts = directory.split("/")
@@ -487,6 +511,8 @@ def code_page(path: str, site: Site) -> str:
 
 def main() -> int:
     site = Site(sources())
+    if missing_twins := [f for pair in TWINS.items() for f in pair if f not in site.files]:
+        sys.exit(f"TWINS names files that don't exist: {missing_twins}")
     intro, after, parts = introduction()
     chapters = load_chapters(parts)
     views = [contents_html(intro, after, chapters, site)]

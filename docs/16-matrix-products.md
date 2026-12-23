@@ -1,8 +1,13 @@
 # 16. Matrix products: the compute-bound kernel
 
-**Read:** `gpu/kernels/gemm_naive.comp`, then `gpu/kernels/gemm.comp`; the
-`matmul` ops in `LeanGrad/Tape.lean` and their VJPs in `LeanGrad/Autodiff.lean`.
+**Read:** `gpu/kernels/gemm_naive.comp`, then `gpu/kernels/gemm.comp`; then the
+three ops and their VJPs.
 **Run:** `cd python && uv run --group bench bench/gemm.py`
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean) (`matmul`, `matmulNT`, `matmulTN`); [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean) (their cases in `vjp`)
+- **Python:** [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py) (`matmul`, `matmul_nt`, `matmul_tn`); [`python/src/leangrad/autodiff.py`](../python/src/leangrad/autodiff.py) (their cases in `vjp`)
 
 ## Why matrix products are different
 

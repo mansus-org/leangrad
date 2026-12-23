@@ -1,4 +1,4 @@
-# 31. How the repository fits together
+# 33. How the repository fits together
 
 Follow one training step of the perceptron through every layer:
 
@@ -20,9 +20,35 @@ Follow one training step of the perceptron through every layer:
 
 <!-- figure: map | One training step of the perceptron, through the files that handle it. -->
 
-Python mirrors steps 1 to 5 file for file (`python/src/leangrad/`), driving the
-same C runtime through ctypes. That's why Lean and Python print identical
-numbers. On top of the engine, `leangrad/transformer.py` builds a language
+## The same engine twice
+
+Python mirrors steps 1 to 5 file for file, driving the same C runtime through
+ctypes. That's why Lean and Python print identical numbers. Read whichever you
+prefer; if one is unclear, look the same function up in the other:
+
+| Lean | Python | chapter |
+|---|---|---|
+| [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean) | [`leangrad/tape.py`](../python/src/leangrad/tape.py) | 4 |
+| [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean) | [`leangrad/autodiff.py`](../python/src/leangrad/autodiff.py) | 5 |
+| [`LeanGrad/Cpu.lean`](../LeanGrad/Cpu.lean) | [`leangrad/cpu.py`](../python/src/leangrad/cpu.py) | 6 |
+| [`LeanGrad/GradCheck.lean`](../LeanGrad/GradCheck.lean) | [`leangrad/gradcheck.py`](../python/src/leangrad/gradcheck.py) | 6 |
+| [`LeanGrad/Gpu/Fusion.lean`](../LeanGrad/Gpu/Fusion.lean) | [`leangrad/gpu/fusion.py`](../python/src/leangrad/gpu/fusion.py) | 15 |
+| [`LeanGrad/Gpu/Plan.lean`](../LeanGrad/Gpu/Plan.lean) | [`leangrad/gpu/plan.py`](../python/src/leangrad/gpu/plan.py) | 13 |
+| [`LeanGrad/Gpu/Backend.lean`](../LeanGrad/Gpu/Backend.lean) | [`leangrad/gpu/backend.py`](../python/src/leangrad/gpu/backend.py) | 13 |
+| [`LeanGrad/Gpu/Vulkan.lean`](../LeanGrad/Gpu/Vulkan.lean) | [`leangrad/gpu/vulkan.py`](../python/src/leangrad/gpu/vulkan.py) | 11 |
+| [`LeanGrad/Gpu/Kompute.lean`](../LeanGrad/Gpu/Kompute.lean) | [`leangrad/gpu/kompute.py`](../python/src/leangrad/gpu/kompute.py) | 11 |
+| [`LeanGrad/Transformer.lean`](../LeanGrad/Transformer.lean) | [`leangrad/transformer.py`](../python/src/leangrad/transformer.py) | 20 |
+| [`Examples/Perceptron.lean`](../Examples/Perceptron.lean) | [`python/examples/perceptron.py`](../python/examples/perceptron.py) | 1 to 15 |
+| [`Examples/Check.lean`](../Examples/Check.lean) | [`python/tests/test_engine.py`](../python/tests/test_engine.py) | 6 |
+
+Names differ only in style: `matTvec` is `mattvec`, `lowerGroup` is
+`lower_group`, `numericGrad` is `numeric_grad`. Three things look different.
+Lean's builders run in a monad that carries the tape, where Python's are methods
+of a `Tape` object. Lean's `Op` is a type with one case per operation, where
+Python's is a string with arguments. And `group?` and `Plan.ofTape` are plain
+`group` and `plan`.
+
+On top of the engine, `leangrad/transformer.py` builds a language
 model and `leangrad/infer.py` generates with it, while `python/llm/` does the
 same with real models and real tools.
 

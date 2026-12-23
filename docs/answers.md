@@ -1,6 +1,6 @@
 # Answers to the warm-ups
 
-Each chapter from 1 to 28 has a few warm-ups for pen and paper (P) and for the
+Each chapter from 1 to 30 has a few warm-ups for pen and paper (P) and for the
 Python interpreter (I). Try them before you look here. The exercises that
 follow them in each chapter are open-ended and have no answers.
 
@@ -630,6 +630,29 @@ collapsing onto the best answer is worse than not training at all.
 
 ## Chapter 26
 
+**P1.** They share 6 shingles and hold 10 + 8 − 6 = 12 together, so J = 0.5. That is also
+the chance of the same minimum.
+
+**P2.** A band of 2 agrees with probability 0.25, so they meet with 1 − 0.75⁸ ≈ 0.90. At 0.1
+it is 1 − 0.99⁸ ≈ 0.08. Short bands find much and let much through.
+
+**P3.** The text is 1,600 tokens. One batch costs 4 · 1,000 = 4,000, so 60% is padding. Two
+batches cost 2 · 200 + 2 · 1,000 = 2,400: 33%. Packed, the first three fit in one row and the
+long one fills another: 2,000, or 20%.
+
+**I1.** 1 − (1 − s⁴)¹⁶ = ½ gives s = (1 − 2^(−1/16))^(1/4) ≈ 0.45.
+
+```pycon
+>>> def meet(s, bands, rows): return 1 - (1 - s**rows)**bands
+>>> round(meet(0.5, 8, 2), 2), round(meet(0.1, 8, 2), 2)
+(0.9, 0.08)
+>>> s = (1 - 0.5**(1/16))**(1/4)
+>>> round(s, 3), round(meet(s, 16, 4), 3)
+(0.454, 0.5)
+```
+
+## Chapter 27
+
 **P1.** Counting from 0, positions 4 and 5: `<assistant>` predicts `4`, and `4` predicts
 `<end>`. The mask is one place to the left of the words it is about, which is easy to get
 wrong.
@@ -649,7 +672,7 @@ overstates the true one.
 0.0948
 ```
 
-## Chapter 27
+## Chapter 28
 
 **P1.** 1 − 1/16 − 1/16 = 0.875. For 10% and G = 8, 1 − 0.1⁸ − 0.9⁸ ≈ 0.57: in the other
 43% of the groups all eight are wrong.
@@ -668,7 +691,7 @@ usually right, it learns mostly from its mistakes.
 14
 ```
 
-## Chapter 28
+## Chapter 29
 
 **P1.** In the first group it says 0.9 and is right 0.8 of the time: a gap of 0.1. In the
 second it says 0.6 and is right 0.4 of the time: 0.2. Each holds half of the questions, so
@@ -694,7 +717,7 @@ positive temperature keeps the order of the logits.
 [0.88, 0.73]
 ```
 
-## Chapter 29
+## Chapter 31
 
 **P1.** `diff` gives (1·x + x·1) + (0·x + 3·1). `simplify` removes the ones and the zero:
 (x + x) + 3. At x = 2 that is 7. It doesn't write 2·x, because it has no rule for that.
@@ -721,7 +744,7 @@ and it can check a proof that `simplify` never changes a value.
 7
 ```
 
-## Chapter 30
+## Chapter 32
 
 **I1.** One added space changes the whole hash. So if any input of a build changes,
 its path changes too, and two paths with the same name were made from the same inputs. Nix
@@ -733,4 +756,33 @@ can then reuse a result, or download it, without building it again.
 '2cf24dba5fb0'
 >>> hashlib.sha256(b"hello ").hexdigest()[:12]
 '5e3235a8346e'
+```
+
+## Chapter 30
+
+**P1.** 2 · 4,096 · 16 = 131,072 numbers, 1/128 of the matrix, or 0.8%.
+
+**P2.** With 4 bits, s = −0.80/−8 = 0.1, the integers are 6, −3, 1, −8, and you get back 0.6,
+−0.3, 0.1, −0.8. With 3 bits, s = 0.2, the integers are 3, −1, 1, −4, and you get back 0.6,
+−0.2, 0.2, −0.8. The largest entry is always exact.
+
+**P3.** Zero, both times. Each gradient has the other matrix as a factor, so neither ever
+moves. That is why A starts random.
+
+**P4.** 140 GB, and 70 · 4.5 / 8 ≈ 39 GB.
+
+**I1.** The singular values are 7.07 and 0.71, and the first direction holds 99% of the squared size. What
+is lost has the size of the second singular value.
+
+```pycon
+>>> import numpy as np
+>>> D = np.array([[3.2, 0.4], [5.9, 2.3]])
+>>> U, s, Vt = np.linalg.svd(D)
+>>> s.round(3).tolist(), round(float(s[0]**2 / (s**2).sum()), 3)
+([7.071, 0.707], 0.99)
+>>> best = s[0] * np.outer(U[:, 0], Vt[0])
+>>> (best.round(3) + 0).tolist()
+[[3.0, 1.0], [6.0, 2.0]]
+>>> round(float(np.linalg.norm(D - best)), 3)
+0.707
 ```

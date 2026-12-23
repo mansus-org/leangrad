@@ -548,6 +548,52 @@ def speculate() -> str:
     return f.svg()
 
 
+def packing() -> str:
+    f = Fig("packing", 680, 268, "Four rows of chats, padded and packed")
+    scale, h, gap = 0.62, 26, 8  # pixels per token, height of a row, space between rows
+    chats = [(1, 900), (2, 180), (3, 420), (4, 310)]
+
+    def row(y, items, window):
+        f.add(f'<rect x="10" y="{y}" width="{window * scale:g}" height="{h}" class="thin" fill="none"/>\n')
+        x = 10
+        for name, n in items:
+            f.add(f'<rect x="{x:g}" y="{y}" width="{n * scale:g}" height="{h}" class="box"/>\n')
+            f.text(x + n * scale / 2, y + 18, f"{name}", "small")
+            x += n * scale
+
+    f.text(10, 16, "Padded to the longest: 3,600 tokens processed for 1,810 real ones", "small", "start")
+    for i, chat in enumerate(chats):
+        row(26 + i * (h + gap), [chat], 900)
+    f.text(480, 26 + (h + gap) + 18, "padding", "small")
+    f.text(10, 182, "Packed: 2,048 tokens processed for the same 1,810", "small", "start")
+    row(192, [chats[0]], 1024)
+    row(192 + h + gap, chats[1:], 1024)
+    return f.svg()
+
+
+def lora() -> str:
+    f = Fig("lora", 680, 262, "A frozen weight matrix with two thin trained matrices beside it")
+    f.text(24, 128, "x", "mono")
+    f.arrow(36, 116, 96, 72)
+    f.arrow(36, 132, 96, 196)
+    f.box(100, 14, 200, 116, "W, frozen\n896 × 896", "box")
+    f.box(100, 184, 200, 24, "A: 16 × 896", "outline")
+    f.arrow(300, 196, 346, 196)
+    f.text(324, 186, "16", "small")
+    f.box(350, 138, 24, 116, "", "outline")
+    f.text(386, 236, "B: 896 × 16, starts at 0", "small", "start")
+    f.arrow(300, 72, 470, 108)
+    f.arrow(374, 180, 470, 128)
+    f.text(436, 168, "× α/r", "small", "start")
+    f.add('<circle cx="484" cy="118" r="13" class="box"/>\n')
+    f.text(484, 123, "+")
+    f.arrow(497, 118, 540, 118)
+    f.text(554, 123, "y", "mono")
+    f.text(386, 40, "802,816 numbers, not trained", "small", "start")
+    f.text(100, 230, "A and B: 28,672 trained", "small", "start")
+    return f.svg()
+
+
 def repo_map() -> str:
     steps = [("Examples/Perceptron.lean", "builds the tape; grad appends the backward pass"),
              ("LeanGrad/Tape.lean", "the builders: one function per op"),
@@ -571,4 +617,5 @@ def repo_map() -> str:
 DIAGRAMS = {"neuron": neuron, "tape": tape, "floats": floats, "gpu": gpu, "vulkan": vulkan,
             "reduce": reduce_tree, "fusion": fusion, "tiling": tiling, "lm": lm, "block": block,
             "kvcache": kvcache, "latent": latent, "attention-patterns": attention_patterns, "compress": compress,
-            "streams": streams, "speculate": speculate, "grpo": grpo, "distill": distill, "decide": decide, "map": repo_map}
+            "streams": streams, "speculate": speculate, "grpo": grpo, "distill": distill, "decide": decide,
+            "packing": packing, "lora": lora, "map": repo_map}

@@ -360,10 +360,71 @@ def gain():
     return svg(660, 280, "Largest gain of the product of mixing matrices, by depth", "".join(out))
 
 
+# Pairs of the first 10,000 chat questions, by the similarity of the pair (the mean of
+# its bin of width 0.1): the share MinHash finds, over 40 draws of the hash functions.
+MINHASH_FOUND = [(0.130, 0.006), (0.232, 0.046), (0.343, 0.226), (0.423, 0.428), (0.521, 0.693),
+                 (0.648, 0.938), (0.748, 1.0), (0.858, 1.0), (0.936, 1.0)]
+
+
+def bands():
+    """1 - (1 - s^4)^16, the chance that two texts of similarity s are compared,
+    with the shares measured on real questions."""
+    width, height = 680, 320
+    left, top, pw, ph = 56, 16, 590, 240
+    x = lambda s: left + pw * s  # noqa: E731
+    y = lambda p: top + ph * (1 - p)  # noqa: E731
+    out = [line(left, y(0), left + pw, y(0), "thin"), line(left, y(0), left, y(1), "thin")]
+    for v in (0, 0.2, 0.4, 0.6, 0.8, 1.0):
+        out.append(text(x(v), y(0) + 20, f"{v:g}", "small", "middle"))
+    for v in (0, 0.5, 1.0):
+        out.append(text(left - 8, y(v) + 4, f"{v:g}", "small", "end"))
+    out.append(line(x(0.7), y(0), x(0.7), y(1), "thin", ' stroke-dasharray="5 4"'))
+    out.append(text(x(0.7) + 8, y(0.42), "from here on, a copy", "small"))
+    curve = " ".join(f"{x(s):.1f},{y(1 - (1 - s**4) ** 16):.1f}" for s in np.linspace(0, 1, 101))
+    out.append(f'<polyline points="{curve}" class="ink"/>\n')
+    out += [dot(x(s), y(p), "solid-link") for s, p in MINHASH_FOUND]
+    out.append(text(x(0.47), y(0.72), "1 − (1 − s⁴)¹⁶", "", "end"))
+    out.append(text(x(0.33), y(0.30), "measured", "link", "end"))
+    out.append(text(left + pw / 2, height - 10, "similarity s of two texts", "small", "middle"))
+    out.append(text(left + 8, top + 6, "chance of being compared", "small"))
+    return svg(width, height, "Chance that MinHash compares two texts, against their similarity", "".join(out))
+
+
+# python/llm/quantize.py on the fully fine-tuned model of chapter 29 (seed 0), accuracy in %.
+QUANTIZED = {"bits": [2, 3, 4, 5, 6, 8, 16], "yes/no": [47.1, 76.9, 79.9, 79.7, 79.6, 79.6, 79.3],
+             "choice": [13.3, 97.4, 98.8, 98.9, 98.9, 98.9, 98.9], "score": [56.8, 65.5, 65.9, 65.9, 65.5, 65.5, 65.9],
+             "unseen task": [13.7, 36.0, 56.0, 60.8, 68.1, 65.8, 65.4]}
+
+
+def bits():
+    """Accuracy on four kinds of decisions as the weights lose bits."""
+    width, height = 680, 340
+    left, top, pw, ph = 56, 20, 500, 260
+    n = QUANTIZED["bits"]
+    x = lambda i: left + 20 + (pw - 40) * i / (len(n) - 1)  # noqa: E731  (evenly spaced: 16 is far away)
+    y = lambda v: top + ph * (1 - v / 100)  # noqa: E731
+    out = [line(left, y(v), left + pw, y(v), "rule") for v in (25, 50, 75, 100)]
+    out.append(line(left, y(0), left + pw, y(0), "thin"))
+    out += [text(left - 8, y(v) + 4, f"{v}%", "small", "end") for v in (0, 25, 50, 75, 100)]
+    out += [text(x(i), y(0) + 20, str(b), "small", "middle") for i, b in enumerate(n)]
+    for name in ("yes/no", "choice", "score", "unseen task"):
+        cls = "link" if name == "unseen task" else "ink"
+        points = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(QUANTIZED[name]))
+        dash = ' stroke-dasharray="5 4"' if name == "unseen task" else ""
+        out.append(f'<polyline points="{points}" class="ink"{dash}/>\n')
+        solid = "solid-link" if name == "unseen task" else "solid"
+        out += [dot(x(i), y(v), solid, 3.5) for i, v in enumerate(QUANTIZED[name])]
+        # "score" and "unseen task" end at almost the same height: move their labels apart.
+        offset = {"score": -4, "unseen task": 14}.get(name, 4)
+        out.append(text(left + pw - 8, y(QUANTIZED[name][-1]) + offset, name, "small link" if cls == "link" else "small"))
+    out.append(text(left + pw / 2, height - 10, "bits per weight (plus half a bit for the scales)", "small", "middle"))
+    return svg(width, height, "Accuracy against bits per weight for three trained tasks and an unseen one", "".join(out))
+
+
 def main() -> int:
     figures = {"descent": descent, "roofline": roofline, "gemm-speed": gemm, "schedule": schedule,
                "levels": levels, "attention": attention, "read-cost": read_cost,
-               "expert-load": expert_load, "gain": gain} | DIAGRAMS
+               "expert-load": expert_load, "gain": gain, "bands": bands, "bits": bits} | DIAGRAMS
     for name, draw in figures.items():
         (HERE / f"{name}.svg").write_text(draw())
     print(f"site/figures: {len(figures)} figures")

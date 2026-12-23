@@ -1,7 +1,10 @@
 # 7. An operation of your own, and a second layer
 
-**Code:** `python/src/leangrad/tape.py`, `autodiff.py`, `cpu.py` and
-`python/tests/test_engine.py`. You will edit all four.
+**You will edit** four Python files. The Lean engine has the same four places,
+and exercise 4 is to add the operation there too.
+
+- **Python:** [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py), [`python/src/leangrad/autodiff.py`](../python/src/leangrad/autodiff.py), [`python/src/leangrad/cpu.py`](../python/src/leangrad/cpu.py), [`python/tests/test_engine.py`](../python/tests/test_engine.py)
+- **Lean:** [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean), [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean), [`LeanGrad/Cpu.lean`](../LeanGrad/Cpu.lean), [`Examples/Check.lean`](../Examples/Check.lean)
 
 So far you have written an engine beside LeanGrad's. Now you change LeanGrad's.
 We need a new operation because we need a new model: one neuron can't do much,

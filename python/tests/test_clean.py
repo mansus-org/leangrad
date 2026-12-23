@@ -22,6 +22,14 @@ def test_rules():
     assert complaint("Water boils at 100 degrees Celsius at sea level.") is None
 
 
+def test_cut_off_is_not_the_same_as_no_full_stop():
+    prose = "The mill was closed for years. " * 3 + " ".join(WORDS[:50])
+    assert complaint(prose + ". They walked back to the") == "cut off"
+    assert complaint(prose + ". Then the old wheel began to turn and everyone who was watching felt") == "cut off"
+    assert complaint(prose + ".\n\n1. Villa Borghese\n2. Piazza Navona") is None  # a list
+    assert complaint(prose + ".\n\nWarmly,\n\nLucy") is None  # a letter
+
+
 def test_minhash_agrees_as_often_as_the_sets_overlap():
     x = [int(i) for i in np.random.default_rng(1).choice(1 << 32, 400, replace=False)]
     a, b = set(x[:300]), set(x[100:])  # Jaccard 200 / 400

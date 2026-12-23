@@ -1,4 +1,4 @@
-# 26. Fine-tuning and distilling a real model
+# 27. Fine-tuning and distilling a real model
 
 **Read:** `python/llm/` in pipeline order: `common.py`, `data.py`, `teacher.c`
 + `teacher.py`, `distill.py`, `chat.py`.
@@ -426,7 +426,7 @@ such an evaluation.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-26).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27).
 
 - **P1.** A chat is these seven tokens: `<user>` `2` `+` `2` `<assistant>` `4`
   `<end>`. Each position predicts the next token, and only the answer and its

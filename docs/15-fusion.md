@@ -1,10 +1,14 @@
 # 15. Fusion: touch memory once
 
-**Read:** `LeanGrad/Gpu/Fusion.lean` (twin `leangrad/gpu/fusion.py`), the
-kernel `gpu/kernels/rowfused.comp`, and `lowerGroup` in
-`LeanGrad/Gpu/Plan.lean`.
+**Read:** the fusion pass, then the kernel `gpu/kernels/rowfused.comp`.
 **Run:** `lake exe perceptron` prints the fused group and its row program.
-`--fuse=off` gives the unfused plan for comparison.
+`--fuse=off` gives the unfused plan for comparison. In Python:
+`uv run examples/perceptron.py`, with `--no-fuse` for the unfused plan.
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Gpu/Fusion.lean`](../LeanGrad/Gpu/Fusion.lean) (`grow`, `Region.selfContained`, `compileRegion`, `group?`); [`LeanGrad/Gpu/Plan.lean`](../LeanGrad/Gpu/Plan.lean) (`lowerGroup`)
+- **Python:** [`python/src/leangrad/gpu/fusion.py`](../python/src/leangrad/gpu/fusion.py) (`grow`, `Region.self_contained`, `compile_region`, `group`); [`python/src/leangrad/gpu/plan.py`](../python/src/leangrad/gpu/plan.py) (`lower_group`)
 
 ## Why
 
@@ -242,7 +246,7 @@ forward/backward boundary needs the backward on the same graph as the forward
 plus a pass that pairs `X·w` with `Xᵀg`. Our tape has both by construction. The
 same idea at LLM scale is **FlashAttention** (attention scores never reach
 memory) and Liger's **fused linear cross-entropy** (the [tokens × vocab] logits
-never reach memory; chapter 26 does a version of it in PyTorch).
+never reach memory; chapter 27 does a version of it in PyTorch).
 
 ## Warm-ups
 

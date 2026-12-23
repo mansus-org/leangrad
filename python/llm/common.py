@@ -1,4 +1,4 @@
-"""Chapter 26 (docs/26-distilling-a-real-model.md). What the distillation scripts share: models, paths, and the two on-disk formats.
+"""Chapter 27 (docs/27-distilling-a-real-model.md). What the distillation scripts share: models, paths, and the two on-disk formats.
 
     data.py      chat data, tokenized        -> work/data/{train,val}.npz     (Sequences)
     teacher.py   teacher top-k per position  -> work/teacher/{train,val}.npz  (TopK)
@@ -22,7 +22,7 @@ WORK = HERE / "work"  # generated files: a few GB, safe to delete
 # logit distillation from a bigger family member possible.
 STUDENT = "Qwen/Qwen3.5-0.8B-Base"
 
-# Chapters 27 and 28 start from an ordinary small chat model instead: it can
+# Chapters 28 and 29 start from an ordinary small chat model instead: it can
 # already do a little of what they train, so there is something to improve.
 SMALL_CHAT = "Qwen/Qwen2.5-0.5B-Instruct"
 

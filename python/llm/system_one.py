@@ -1,4 +1,4 @@
-"""Chapter 28 (docs/28-a-system-one-model.md): turn a chat model into one that decides.
+"""Chapter 29 (docs/29-a-system-one-model.md): turn a chat model into one that decides.
 
 A "System One" model reads a state and a closed question, and returns a
 probability for every allowed answer. It writes nothing. An ordinary language

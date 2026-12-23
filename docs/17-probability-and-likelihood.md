@@ -1,7 +1,8 @@
 # 17. Probability, information and likelihood
 
 **Code:** you will use the ops `embed` and `cross_entropy` of
-`python/src/leangrad/tape.py`.
+[`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py) (in Lean: `embed` and `crossEntropy` in
+[`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean)).
 
 The perceptron answered yes or no. A language model has to say which of
 thousands of tokens comes next, and there is rarely one right answer: after
@@ -54,7 +55,7 @@ truth. The difference is the **Kullback-Leibler divergence**:
 It is 0 only when p = q, and it is the price of having the wrong model. Keep
 two things in mind. It isn't symmetric: KL(q ‖ p) and KL(p ‖ q) differ. And it
 becomes infinite when p says "impossible" about something that does happen. KL
-returns twice: as a leash in chapter 25 and as the loss in chapter 26.
+returns twice: as a leash in chapter 25 and as the loss in chapter 27.
 
 An example, with the truth q = (1/2, 1/4, 1/4) and a model that guesses
 uniformly, p = (1/3, 1/3, 1/3):

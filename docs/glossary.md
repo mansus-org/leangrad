@@ -32,6 +32,7 @@
 - **Compute unit (CU)**: one of the GPU's cores; runs workgroups.
 - **Cross-entropy**: −log of the probability given to the right answer.
 - **Decode**: generating tokens with a trained model.
+- **Deduplication**: removing repeated and nearly repeated texts from a data set.
 - **Delta rule (linear attention)**: a fixed-size memory that writes only the
   difference between the new value and what it already returns.
 - **Derivative**: the slope of a function at a point.
@@ -61,25 +62,33 @@
 - **Hyper-connections**: several residual streams, mixed by small matrices at every
   layer; mHC keeps those matrices doubly stochastic.
 - **Indexer**: a small scorer that decides which past tokens attention reads.
+- **Jaccard similarity**: what two sets share over all they hold together.
+- **Kernel**: a function the GPU runs in parallel over many threads.
 - **KL divergence**: a measure of how one probability distribution differs
   from another; 0 when equal.
 - **KV cache**: stored keys and values of earlier tokens, so decoding doesn't
   recompute them.
-- **Kernel**: a function the GPU runs in parallel over many threads.
 - **Latent attention (MLA)**: caching one small vector per token, from which all
   heads' keys and values derive.
+- **Leakage (contamination)**: test examples, or near copies of them, in the training data.
 - **Learning rate**: the step size of gradient descent.
 - **Logit**: an unnormalized score; softmax turns logits into probabilities.
+- **LoRA**: fine-tuning by training two thin matrices beside each frozen weight
+  matrix.
 - **Loss**: the number training makes small.
 - **Loss mask**: the choice of which positions count in the loss; in
   fine-tuning, those of the answer.
 - **Memory-bound / compute-bound**: limited by bytes moved / by arithmetic.
+- **MinHash**: a short signature of a set; two signatures agree as often as the sets
+  are similar.
 - **Mixture of experts (MoE)**: many feed-forward layers, of which a router picks a
   few per token.
 - **Multi-token prediction (MTP)**: an extra block that predicts the token after the
   next one.
 - **Occupancy**: how many subgroups are resident on a compute unit at once,
   as a share of the most it can hold.
+- **Packing**: putting several examples in one row, instead of padding each.
+- **Padding**: filler tokens that make rows equally long.
 - **Parameter**: a number the training adjusts (a weight).
 - **Perplexity**: e^(cross-entropy).
 - **Pipeline**: a kernel compiled for a specific GPU (and specialization
@@ -89,18 +98,21 @@
 - **Push constants**: small kernel arguments stored in the command buffer.
 - **Quantization**: storing numbers with fewer bits.
 - **Queue**: where command buffers are submitted.
+- **Rank**: the number of outer products needed to build a matrix.
 - **Residual stream**: the per-token vector every transformer block adds to.
 - **Reverse mode**: automatic differentiation from the output backwards; one
   pass gives all gradients.
-- **RMSNorm**: dividing a vector by its root mean square.
-- **RoPE**: rotary position embedding: position-dependent rotations of queries
-  and keys.
-- **Roofline**: time ≥ max(bytes / bandwidth, FLOPs / peak).
 - **RLVR**: reinforcement learning with verifiable rewards, where a program
   checks the result.
+- **RMSNorm**: dividing a vector by its root mean square.
+- **Roofline**: time ≥ max(bytes / bandwidth, FLOPs / peak).
+- **RoPE**: rotary position embedding: position-dependent rotations of queries
+  and keys.
 - **Shared memory (LDS)**: fast on-chip memory shared by a workgroup.
 - **Sigmoid**: σ(z) = 1 / (1 + e^(−z)), squashing to (0, 1).
 - **SiLU / SwiGLU**: x·σ(x), and the gated feed-forward layer built on it.
+- **Singular value decomposition (SVD)**: a matrix as a sum of outer products at
+  right angles, ordered by size.
 - **Softmax**: exponentiate and normalize: scores to probabilities.
 - **Sparse attention**: attention that reads a chosen part of the past.
 - **Specialization constants**: kernel constants fixed when the pipeline is

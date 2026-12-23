@@ -1,4 +1,4 @@
-# 32. What's next, in order
+# 34. What's next, in order
 
 This book covers autodiff, memory-bound GPU work and fusion, a teaching GEMM,
 a transformer with its training, inference and RL on our own engine, and, with
@@ -15,7 +15,7 @@ that builds on what you have. Each is a project in its own right.
 2. **Low precision.** fp16/bf16 storage (`VK_KHR_16bit_storage`) halves memory
    traffic, which is the whole cost of memory-bound work. Then quantized
    weights: dequantize 4-bit blocks inside the matmul, as GGUF's Q4_K does.
-   That's how the teacher in chapter 26 fits in 22 GB.
+   That's how the teacher in chapter 27 fits in 22 GB.
 3. **FlashAttention.** Chapter 22 fused attention for one token. For whole
    sequences, compute softmax(QKᵀ)V tile by tile without ever writing the
    T × T scores to memory: tiling plus the "online softmax" (a running max and
@@ -34,8 +34,8 @@ that builds on what you have. Each is a project in its own right.
    and compare with an equivalent PyTorch model step for step.
 8. **LoRA**, on-policy distillation, DPO (chapter 25's exercise 6): the
    fine-tuning variants used in practice.
-9. **Evaluation.** Perplexity is not quality. Chapter 27 scores maths answers
-   exactly. Do the same for chapter 26's models: base, fine-tuned, distilled and
+9. **Evaluation.** Perplexity is not quality. Chapter 28 scores maths answers
+   exactly. Do the same for chapter 27's models: base, fine-tuned, distilled and
    teacher.
 10. **Scale.** Data, tensor and pipeline parallelism, and what each one has to
     communicate per step. This needs more than one GPU to measure, but the

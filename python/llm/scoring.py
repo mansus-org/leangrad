@@ -1,4 +1,4 @@
-"""Chapters 27 and 28. The arithmetic of rewards and of probabilities, in plain numpy.
+"""Chapters 28 and 29. The arithmetic of rewards and of probabilities, in plain numpy.
 
 No model is needed here, so tests/test_scoring.py can check every function on
 examples small enough to work out by hand.
@@ -13,7 +13,7 @@ import numpy as np
 NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 
 
-# Chapter 27: a reward that a program can verify.
+# Chapter 28: a reward that a program can verify.
 
 def to_number(text: str) -> float | None:
     """The last number in `text` ("$1,200." -> 1200.0), or None if there is none."""
@@ -40,7 +40,7 @@ def advantages(rewards: np.ndarray) -> np.ndarray:
     return np.divide(centred, spread, out=np.zeros_like(centred), where=spread > 0)
 
 
-# Chapter 28: what a list of option probabilities says.
+# Chapter 29: what a list of option probabilities says.
 
 def softmax(z: np.ndarray) -> np.ndarray:
     e = np.exp(z - z.max(axis=-1, keepdims=True))

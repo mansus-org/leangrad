@@ -1,8 +1,11 @@
 # 6. Trusting numbers: floating point and checking
 
-**Code:** `LeanGrad/Cpu.lean`, `LeanGrad/GradCheck.lean`, `Examples/Check.lean`;
-twins `leangrad/cpu.py`, `leangrad/gradcheck.py`, `python/tests/test_engine.py`.
-**Run:** `lake exe check`, and `cd python && uv run --group test pytest`.
+**Run:** `lake exe check`, or `cd python && uv run --group test pytest`.
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Cpu.lean`](../LeanGrad/Cpu.lean) (`run`); [`LeanGrad/GradCheck.lean`](../LeanGrad/GradCheck.lean) (`numericGrad`, `maxRelErr`); [`Examples/Check.lean`](../Examples/Check.lean)
+- **Python:** [`python/src/leangrad/cpu.py`](../python/src/leangrad/cpu.py) (`run`); [`python/src/leangrad/gradcheck.py`](../python/src/leangrad/gradcheck.py) (`numeric_grad`, `max_rel_err`); [`python/tests/test_engine.py`](../python/tests/test_engine.py)
 
 Computers store real numbers as **floating point**: a sign, a few digits (the
 *mantissa*) and an exponent, like 6.02 × 10²³ but in binary. `float32` keeps

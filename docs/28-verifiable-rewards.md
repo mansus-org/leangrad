@@ -1,4 +1,4 @@
-# 27. Rewards a program can check
+# 28. Rewards a program can check
 
 **Read:** `python/llm/rlvr.py`; the first half of `python/llm/scoring.py`.
 **Run** (inside nix-shell, from `python/`):
@@ -6,7 +6,7 @@
     uv run --group test pytest tests/test_scoring.py   # the reward, on small examples
     uv run --group llm llm/rlvr.py                     # train and score (over an hour)
 
-Chapter 26 showed the model good answers. This chapter shows it none. The model
+Chapter 27 showed the model good answers. This chapter shows it none. The model
 attempts a problem several times, a program checks the results, and the attempts
 that worked become more likely. This is **reinforcement learning with verifiable
 rewards** (RLVR), a name from the Tülu 3 paper (Lambert et al., 2024).
@@ -149,7 +149,7 @@ logits = (h @ head.T).float()
 return (weight * cross_entropy(logits, target, reduction="none")).sum()
 ```
 
-Put this beside chapter 26's plain fine-tuning. The loss is the same function.
+Put this beside chapter 27's plain fine-tuning. The loss is the same function.
 There, the target was a token someone else wrote, with weight 1. Here, it is a token the
 *model* wrote, with a weight that says how well things went. RL is fine-tuning on your
 own attempts, with negative weights for the bad ones.
@@ -163,7 +163,7 @@ signal, which is why RL needs so many samples.
 
 Chapter 25's run needed a KL penalty, or the model fell into "thethethe". This
 script has none. The checker is much harder to fool than a count of "the", the
-learning rate is small (2·10⁻⁶, fifteen times below chapter 26's), and the run is short.
+learning rate is small (2·10⁻⁶, fifteen times below chapter 27's), and the run is short.
 Those are reasons, not guarantees. So the script also measures things the reward
 doesn't: whether the final number is right in *any* form, and how long the
 answers are. If you train longer, keep watching both.
@@ -195,7 +195,7 @@ gain is formatting, about 6 points may be maths, and one run can't settle it.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-28).
 
 - **P1.** A group teaches something only if it has both right and wrong answers.
   How likely is that when the model is right half the time and G = 4? When it is
@@ -214,7 +214,7 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27)
    same cost. Use the formula above to predict which has the most useful groups,
    given the reward at the start.
 3. **Same data, plain fine-tuning.** GSM8K has worked solutions. Fine-tune on
-   them with chapter 26's loss and score the result the same way. Then
+   them with chapter 27's loss and score the result the same way. Then
    think about which data you'd need for each method on a task of your own.
 4. **Keep the best.** Drop the negative weights and train only on the right
    attempts. This is close to rejection sampling plus fine-tuning. What is lost?

@@ -1,4 +1,4 @@
-# 29. Lean, for this repository
+# 31. Lean, for this repository
 
 Lean 4 is a programming language and a proof assistant. You can write a
 program in it, and also state and prove facts about that program, and the
@@ -29,6 +29,57 @@ What you need to read the code:
   borrowed argument.
 - **Lake** is the build tool. `lakefile.lean` is itself Lean code: it defines
   the library, the executables, and custom targets that compile GLSL and C.
+
+## Lean beside Python
+
+The fastest way to learn to read the engine is to read one function twice. Here
+is the matrix-vector product, from the two files that build tapes. In
+[`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean):
+
+```lean
+def matvec (A x : Var) : Trace Var := do
+  let sA ← shapeOf A
+  let sx ← shapeOf x
+  match sA, sx with
+  | [m, n], [k] => if n == k then emit (.matvec A x) [m] else mismatch "matvec" sA sx
+  | _, _ => mismatch "matvec" sA sx
+```
+
+And in [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py):
+
+```python
+def matvec(self, A: Var, x: Var) -> Var:
+    match self.shape(A), self.shape(x):
+        case (m, n), (k,) if n == k:
+            return self._emit("matvec", (A, x), (m,))
+    raise ValueError(f"matvec: incompatible shapes {self.shape(A)} and {self.shape(x)}")
+```
+
+Both look at the two shapes, name their parts, and append a node only if the
+inner sizes agree. What differs is where the tape is. In Python it is `self`. In
+Lean it is hidden in the result type: `Trace Var` says "gives a `Var`, using and
+extending a tape on the way, or fails". That is why reading a shape needs an
+arrow, `let sA ← shapeOf A`: `shapeOf A` is not a shape but a computation that
+will look one up in the tape.
+
+More patterns, all from the engine:
+
+| Lean | Python | meaning |
+|---|---|---|
+| `x ← f a` | `x = t.f(a)` | run a step that may read or extend the tape |
+| `pure g` | `g` | a step that only returns a value |
+| `.mul a b` | `node.op == "mul"`, `a, b = node.args` | one case of `Op`, with its fields named |
+| `needs[·]!` | `lambda i: needs[i]` | a function with a hole for its argument; `!` stops the program if i is out of range |
+| `let some g := adj[i]! \| continue` | `if g is None: continue` | take the value out of an `Option`, or do something else |
+| `node.op.args.any p` | `any(p(a) for a in node.args)` | |
+| `xs.push x` | `xs + [x]` | a new array; Lean reuses the old memory if nobody else holds it |
+| `throw s!"…{x}"` | `raise ValueError(f"…{x}")` | fail with a message |
+
+One difference is worth more than syntax. `vjp` in Lean is a `match` over the
+type `Op`, and the compiler rejects it if a case is missing. The Python `match`
+is over strings, so a missing rule is found when a program reaches it, if you
+have a test that does. In exchange, the Python file is shorter and starts
+instantly.
 
 ## Build it: a compiler pass with a proof
 
@@ -127,7 +178,7 @@ and treat rounding separately.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-29).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-31).
 
 - **P1.** Differentiate x·x + 3·x with the rules of `diff`, writing down every term,
   zeros and ones included. Then apply the rules of `simplify`. What is left, and what

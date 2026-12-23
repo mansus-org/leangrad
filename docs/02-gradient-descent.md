@@ -19,7 +19,8 @@ fastest. So stepping against it decreases L fastest:
 
 `lr`, the **learning rate**, is the step size. Too small and training crawls;
 too large and each step overshoots the valley and L goes up instead (change
-`lr` in `Examples/Perceptron.lean` to 40 and watch the loss). The perceptron
+`lr` in [`Examples/Perceptron.lean`](../Examples/Perceptron.lean) or in
+[`python/examples/perceptron.py`](../python/examples/perceptron.py) to 40 and watch the loss). The perceptron
 uses lr = 4; the language model of chapter 20 uses Adam (chapter 21) with
 3·10⁻³.
 
@@ -55,6 +56,30 @@ every direction, and one learning rate has to suit them all: the steepest
 direction sets the largest lr that is stable, and the flattest one then crawls.
 That mismatch, called **ill-conditioning**, is what momentum and Adam
 (chapter 21) are designed to soften.
+
+## Which minimum?
+
+A parabola has one minimum, and downhill leads there. The loss of a neural
+network, as a function of all its weights, is not a parabola. The gradient is
+zero in three kinds of places:
+
+- a **minimum**, where every direction goes up. It may be *local*: lower points
+  can exist elsewhere;
+- a **maximum**, where every direction goes down;
+- a **saddle point**, up in some directions and down in others, like the middle
+  of a horse's saddle.
+
+People long worried about bad local minima. For large networks that turned out
+to be the smaller problem, and there is an intuition for it. To be a minimum, a
+flat point must curve up in *every* direction. If each of a million directions
+were a coin toss, that would almost never happen. Dauphin et al. (2014) argue
+that most of the flat points you meet at a high loss are saddles. Gradient
+descent slows down near one, but any small push toward a downhill direction
+grows.
+
+What you get in practice isn't *the* lowest point. It is a point that is low
+enough, and which one depends on where you start. Two trainings from different
+random weights end with different weights and about the same loss.
 
 ## Build it: gradient descent by hand
 
@@ -119,6 +144,126 @@ a model with a million parameters, per step. `gradient` costs about as much as
 one or two evaluations however many parameters there are. That gap is why the
 next chapters exist.
 
+## A gradient from a few examples
+
+L is an average over all examples, so its exact gradient needs all of them. For
+a language model that would be trillions of tokens for one step. Instead, take a
+random handful, a **mini-batch**, and use the gradient of its loss. This is
+**stochastic gradient descent** (SGD).
+
+It works because the average of a random sample is right on average: the
+mini-batch gradient is the true one plus noise, and the noise has no preferred
+direction. Its size falls as 1/√B, where B is the batch size. Save as
+`python/mine/noise.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+w_true = np.array([1.5, -2.0, 0.5])
+X = rng.uniform(-1, 1, (100_000, 3))
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+y = sigmoid(X @ w_true)
+
+def gradient(w, rows):
+    s = sigmoid(X[rows] @ w)
+    return X[rows].T @ (2 / len(rows) * (s - y[rows]) * s * (1 - s))
+
+w = np.zeros(3)
+full = gradient(w, np.arange(len(X)))
+print("examples   typical error of the gradient")
+for B in (1, 16, 256, 4096):
+    errors = [np.linalg.norm(gradient(w, rng.integers(0, len(X), B)) - full) for _ in range(500)]
+    print(f"{B:8d}   {np.sqrt(np.mean(np.square(errors))) / np.linalg.norm(full):6.1%}")
+
+for B, steps in ((len(X), 60), (64, 60), (64, 2000)):
+    w = np.zeros(3)
+    for _ in range(steps):
+        w = w - 4.0 * gradient(w, rng.integers(0, len(X), B) if B < len(X) else np.arange(B))
+    print(f"batch {B:6d}, {steps:4d} steps: {B * steps:9,d} examples read, distance to the teacher {np.linalg.norm(w - w_true):.1e}")
+```
+
+```
+$ uv run mine/noise.py
+examples   typical error of the gradient
+       1   161.2%
+      16    39.7%
+     256    10.1%
+    4096     2.5%
+batch 100000,   60 steps: 6,000,000 examples read, distance to the teacher 1.0e-01
+batch     64,   60 steps:     3,840 examples read, distance to the teacher 1.1e-01
+batch     64, 2000 steps:   128,000 examples read, distance to the teacher 2.6e-15
+```
+
+16 times more examples make the gradient 4 times more accurate. That is a bad
+bargain. After 60 steps, batches of 64 are about as far as the full gradient,
+having read 1,500 times fewer examples. For the price of one exact step you can take 1,500 rough ones.
+
+Two remarks. With *one* example, the noise is larger than the gradient itself,
+and the steps still go the right way on average. And here SGD reaches the exact
+answer because the teacher fits every example perfectly, so the noise fades as
+we get close. With real data it doesn't fade. The weights end up jittering
+around the minimum, and the cure is to lower the learning rate toward the end of
+training (chapter 21).
+
+Large batches have another advantage: a GPU does 64 examples nearly as fast as
+one (Part II). In practice, the batch size is mostly a question of hardware.
+
+## Momentum
+
+Picture a long, narrow valley: steep across, gentle along. The steep direction
+forces a small learning rate, and then progress along the valley is slow.
+**Momentum** keeps a running sum of past gradients and follows that:
+
+    v ← β·v + ∂L/∂w
+    w ← w − lr · v
+
+Across the valley the gradients change sign from step to step and cancel in the
+sum. Along the valley they agree and add up. If the gradient stayed the same
+forever, v would grow to 1/(1 − β) times the gradient: 10 times for β = 0.9.
+
+Save as `python/mine/valley.py`. One direction is curved 100 times more than the
+other:
+
+```python
+import numpy as np
+
+c = np.array([1.0, 100.0])               # curvature: gentle along one axis, steep along the other
+
+def steps(lr, beta):
+    """Steps until both coordinates are within 0.001 of the minimum at (0, 0)."""
+    w, v = np.array([1.0, 1.0]), np.zeros(2)
+    for step in range(1, 100001):
+        v = beta * v + c * w             # the gradient of (1/2) * sum of c * w^2 is c * w
+        w = w - lr * v
+        if np.abs(w).max() < 1e-3 and np.abs(v).max() < 1e-1:
+            return step
+        if np.abs(w).max() > 1e6:
+            return None                  # thrown out of the valley
+    return None
+
+for beta in (0.0, 0.5, 0.8, 0.9):
+    best = min((s, lr) for lr in np.geomspace(1e-3, 1e-1, 41) if (s := steps(lr, beta)))
+    print(f"momentum {beta}: {best[0]:4d} steps at the best learning rate, {best[1]:.3f}")
+```
+
+```
+$ uv run mine/valley.py
+momentum 0.0:  385 steps at the best learning rate, 0.018
+momentum 0.5:  113 steps at the best learning rate, 0.028
+momentum 0.8:   60 steps at the best learning rate, 0.020
+momentum 0.9:  116 steps at the best learning rate, 0.025
+```
+
+Each line uses the best learning rate for its β. Momentum needs six times fewer
+steps, at the cost of one more number per parameter. For such a valley, with a
+ratio κ between the curvatures, plain descent needs a number of steps that grows
+like κ, and well-tuned momentum one that grows like √κ. Too much momentum is bad
+too: at 0.9 the ball swings back and forth before it settles.
+
+Adam (chapter 21) uses this idea and adds a second one: a separate step size for
+each parameter.
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-2).
@@ -147,3 +292,5 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-2).
 
 - Goodfellow, Bengio and Courville, *Deep Learning*, chapter 4, "Numerical Computation", which covers gradient-based optimization. <https://www.deeplearningbook.org/contents/numerical.html>
 - Ruder, "An overview of gradient descent optimization algorithms", 2016: from plain gradient descent to Adam. <https://arxiv.org/abs/1609.04747>
+- Dauphin et al., "Identifying and attacking the saddle point problem in high-dimensional non-convex optimization", NeurIPS 2014. <https://arxiv.org/abs/1406.2572>
+- Goh, "Why momentum really works", *Distill*, 2017, with figures you can play with. <https://distill.pub/2017/momentum/>

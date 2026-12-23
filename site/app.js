@@ -51,7 +51,7 @@
   var missing = document.getElementById("missing");
   var hasViews = !!document.querySelector(".view");
   // Lesson number -> chapter number.
-  var lessons = { 1: 4, 2: 5, 3: 6, 4: 11, 5: 12, 6: 13, 7: 14, 8: 15, 9: 16, 10: 20, 11: 22, 12: 25, 13: 26, 14: 32 };
+  var lessons = { 1: 4, 2: 5, 3: 6, 4: 11, 5: 12, 6: 13, 7: 14, 8: 15, 9: 16, 10: 20, 11: 22, 12: 25, 13: 27, 14: 34 };
   function moved(id) {
     if (id === "course") return "contents";
     var lesson = /^lesson-(\d+)$/.exec(id);

@@ -1,6 +1,7 @@
 # 9. Thinking in parallel: work, span and limits
 
-**Code:** you will use `python/src/leangrad/gpu/plan.py` as a library.
+**Code:** you will use [`python/src/leangrad/gpu/plan.py`](../python/src/leangrad/gpu/plan.py) as a library
+(in Lean: [`LeanGrad/Gpu/Plan.lean`](../LeanGrad/Gpu/Plan.lean)).
 
 A GPU has thousands of lanes. How much faster can it make a given computation?
 Not always thousands of times, and sometimes not at all. This chapter has the

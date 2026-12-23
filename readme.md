@@ -56,15 +56,15 @@ in `python/`.
     uv run examples/transformer.py          # train a small transformer on our engine
     uv run examples/generate.py             # generate with it (KV cache, fused kernel)
     uv run examples/grpo.py                 # reinforcement learning on it
-    uv run --group llm llm/data.py          # chapter 26: distill a real LLM, step 1 of 4
+    uv run --group llm llm/data.py          # chapter 27: distill a real LLM, step 1 of 4
                                             # (see python/llm/README.md)
-    uv run --group llm llm/rlvr.py          # chapter 27: RL with a program as the judge
-    uv run --group llm llm/system_one.py    # chapter 28: a model that decides
+    uv run --group llm llm/rlvr.py          # chapter 28: RL with a program as the judge
+    uv run --group llm llm/system_one.py    # chapter 29: a model that decides
 
 `--device` is a Vulkan device index from `vulkaninfo --summary` (here 0 is the
 Radeon 8060S, 1 is llvmpipe on the CPU). Plain `lake build` and the editor need
 no Nix shell: the library is pure Lean. The `bench` and `llm` groups install
-PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); chapter 26
+PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); chapter 27
 downloads about 25 GB of models into `~/.cache/huggingface`.
 
 ## Layout

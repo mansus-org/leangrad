@@ -1,10 +1,13 @@
 # 13. From a tape to GPU work
 
-**Read:** `LeanGrad/Gpu/Plan.lean` (what to run), then `LeanGrad/Gpu/Backend.lean`
-(handing it to a GPU API: `compile`, `Compiled`); twins `leangrad/gpu/plan.py`,
-`leangrad/gpu/backend.py`.
+**Read:** the planner (what to run), then the backend (handing it to a GPU API).
 **Run:** `lake exe perceptron --fuse=off` prints the plan's size: 22
-buffers, 18 dispatches, 8 barriers.
+buffers, 18 dispatches, 8 barriers. In Python: `uv run examples/perceptron.py --no-fuse`.
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Gpu/Plan.lean`](../LeanGrad/Gpu/Plan.lean) (`lowerNode`, `prune`, `byLevel`, `Plan.ofTape`); [`LeanGrad/Gpu/Backend.lean`](../LeanGrad/Gpu/Backend.lean) (`compile`, `Compiled`)
+- **Python:** [`python/src/leangrad/gpu/plan.py`](../python/src/leangrad/gpu/plan.py) (`lower_node`, `prune`, `by_level`, `plan`); [`python/src/leangrad/gpu/backend.py`](../python/src/leangrad/gpu/backend.py) (`Compiled`)
 
 `Plan.ofTape` (`plan` in Python) turns a tape into a **plan**: buffers and
 kernel launches. It works in small steps, each its own function.
@@ -50,7 +53,7 @@ group's inputs can have higher node ids than some of its consumers.
 
 <!-- figure: levels | The unfused perceptron step as the planner orders it: 18 dispatches on 9 dependency levels, with a barrier only between levels. -->
 
-`LeanGrad/Gpu/Backend.lean` then records the plan on a backend once, and
+`compile` (the class `Compiled` in Python) then records the plan on a backend once, and
 `Compiled.run` replays it.
 
 ## Build it: read a plan

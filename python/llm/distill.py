@@ -1,4 +1,4 @@
-"""Chapter 26 (docs/26-distilling-a-real-model.md), step 3: fine-tune the student until its next-token distributions match the teacher's.
+"""Chapter 27 (docs/27-distilling-a-real-model.md), step 3: fine-tune the student until its next-token distributions match the teacher's.
 
 The student (common.STUDENT) is loaded with transformers and trained in plain
 PyTorch. Every step is written out instead of hidden in a Trainer, because

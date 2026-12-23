@@ -1,11 +1,15 @@
 # 20. Building a transformer from ops
 
-**Read:** the transformer ops in `LeanGrad/Tape.lean` (or `leangrad/tape.py`),
-their VJPs in `Autodiff.lean`, their kernels (`gpu/kernels/rmsnorm.comp`,
-`softmax.comp`, `rope.comp`, `embed.comp`, `cross_entropy.comp`, and `silu` in
-`elementwise.comp`), then the model, `python/src/leangrad/transformer.py`, and
-its training, `python/examples/transformer.py`.
+**Read:** the transformer ops and their VJPs, their kernels
+(`gpu/kernels/rmsnorm.comp`, `softmax.comp`, `rope.comp`, `embed.comp`,
+`cross_entropy.comp`, and `silu` in `elementwise.comp`), then the model, and its
+training, `python/examples/transformer.py` (in Python only).
 **Run:** `cd python && uv run examples/transformer.py`
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean) (from `silu` on); [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean); [`LeanGrad/Transformer.lean`](../LeanGrad/Transformer.lean) (`shapes`, `build`)
+- **Python:** [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py) (from `silu` on); [`python/src/leangrad/autodiff.py`](../python/src/leangrad/autodiff.py); [`python/src/leangrad/transformer.py`](../python/src/leangrad/transformer.py) (`shapes`, `build`)
 
 ## The ops
 
