@@ -130,12 +130,192 @@ four heads of a block land on the same levels and run side by side.
 2. **GPU against CPU** on the real configuration: loss and every gradient.
    Expect about 1e-7.
 
-## Training
+## Training, line by line
 
-Adam on the host, the tape on the GPU, sequences of 128 characters drawn from
-this repository's own docs and source (about 356,000 characters, 164 distinct,
-when these results were measured), 8 sequences per step by gradient
-accumulation, warmup then cosine decay, gradients clipped to norm 1.
+This section reads `main` in `python/examples/transformer.py` from top to
+bottom. There is nothing to type: open the file next to it. The excerpts are
+the real code, with some lines and comments left out.
+
+### From text to numbers
+
+```python
+text = corpus()
+chars = tf.Chars(text)
+data = chars.encode(text)
+split = int(len(data) * 0.9)
+train, val = data[:split], data[split:]
+```
+
+`corpus` joins this book, the Lean engine and the GPU kernels into one long
+string: about 356,000 characters, 164 of them distinct, when the results below
+were measured. `Chars` numbers the distinct characters, and `encode` turns the
+string into an array of those numbers. That array is the whole dataset. Nobody
+labels anything, because the right answer at every position is the character
+that comes next.
+
+The last 10% is set aside as **validation** text. The model never trains on it,
+so its loss there says whether it learned something about text in general or
+only about the text it saw.
+
+### The parameters
+
+```python
+cfg = tf.Config(vocab=len(chars.alphabet))
+params = tf.init(cfg, rng)
+```
+
+The model is a dictionary of matrices filled with random numbers. Training
+changes those numbers and nothing else. This is all of them:
+
+| part | shapes | numbers |
+|---|---|---:|
+| embedding | 164 × 64 | 10,496 |
+| attention, per block | 4 heads, each three 64 × 16 (q, k, v) and one 16 × 64 (o) | 16,384 |
+| feed-forward, per block | two 64 × 128, one 128 × 64 | 24,576 |
+| two blocks | 2 × (16,384 + 24,576) | 81,920 |
+| output layer | 64 × 164 | 10,496 |
+| **total** | | **102,912** |
+
+More than half of each block is feed-forward, not attention.
+
+The size of the random numbers matters. `init` draws each matrix with a spread
+of 1/√rows, so that multiplying by it neither grows nor shrinks a typical
+vector. The matrices that write into the residual stream (`o` and `w2`) start
+smaller still, so at first the blocks barely disturb the stream, and gradients
+have a clear path through it.
+
+### One tape, compiled once
+
+```python
+logits, loss, nodes = tf.build(t, cfg, T)
+grads = grad(t, loss, [nodes[k] for k in names])
+step_tape = Compiled(gpu, t, [loss, *grads])
+```
+
+These three lines are Parts I and II of this book. `build` records the model on
+a tape, without computing anything. `grad` extends the tape with the backward
+pass (chapter 5). `Compiled` plans the whole tape as GPU work (chapter 13) and
+asks for the loss and one gradient per matrix.
+
+It happens once. The shapes never change, so every later step reuses the same
+plan with other numbers in its input buffers.
+
+### One example is 128 examples
+
+```python
+s = rng.integers(0, len(source) - T - 1)
+return {"ids": source[s:s + T], "targets": source[s + 1:s + T + 1]}
+```
+
+`window` cuts a stretch of the text at a random place. The targets are the same
+stretch, moved by one character. If the text there is `the tape`, then:
+
+| the model has read | it must predict |
+|---|---|
+| `t` | `h` |
+| `th` | `e` |
+| `the` | a space |
+| `the` and a space | `t` |
+
+One window of 128 characters therefore holds 128 predictions, made in one pass.
+The causal mask (chapter 19) keeps this honest: the row that predicts character
+50 can't see character 50. The loss is the average of the 128 cross-entropies.
+
+### One training step
+
+```python
+step_tape.write(params)
+for _ in range(opts.batch):
+    step_tape.write(window(train))
+    out = step_tape.run()
+    for k, g in zip(names, out[1:]):
+        total[k] += g / opts.batch
+```
+
+One window is a noisy sample of the text. It may be all comments, or all
+brackets. So a step runs 8 windows and averages their gradients. The tape only
+holds one window, so they run one after the other and the script adds up the
+results: **gradient accumulation**. The outcome is the same as with one tape
+eight times as large.
+
+Now `total` says, for each of the 102,912 numbers, which way the loss goes when
+that number grows. Two things happen before the script uses it.
+
+```python
+if norm > 1.0:
+    total = {k: g / norm for k, g in total.items()}
+```
+
+**Clipping.** `norm` is the length of the gradient, taken as one long vector.
+If it is longer than 1, it is scaled to length 1. The direction stays the same,
+and one strange batch can't throw the model far.
+
+```python
+warm = min(1.0, step / 30)
+lr = opts.lr * warm * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / opts.steps)))
+```
+
+**The learning rate** changes during training. With the default settings:
+
+| step | learning rate | why |
+|---:|---:|---|
+| 1 | 0.0001 | Adam's averages have seen one batch, so don't trust them yet |
+| 30 | 0.0030 | the warmup is over: full speed |
+| 300 | 0.0017 | halfway down the cosine |
+| 600 | 0.0003 | small steps, to settle instead of bouncing around a minimum |
+
+Then `adam.step(params, total, lr)` moves every parameter against its gradient.
+Adam runs on the CPU, in numpy, which is why the parameters are written to the
+GPU at the start of every step. Chapter 21 builds Adam and explains what it is
+for. Until then, read it as gradient descent (chapter 2) that picks a sensible
+step size for each parameter.
+
+That is the whole algorithm: cut windows, run the tape, average, clip, step.
+Nothing in it mentions words, spelling or syntax. Whatever the model knows
+about those at the end, it found because it lowered the loss.
+
+600 steps of 8 windows of 128 characters are 614,400 predictions, so the model
+sees each character of the training text about twice on average.
+
+### Reading the loss
+
+**Before training** you can predict it. Uniform guessing costs ln 164 = 5.10
+nats, yet step 0 below shows 5.60, which is *worse* than guessing. The random
+model doesn't guess uniformly. Its scores are random numbers of about unit
+size, so it has strong opinions, and they are wrong. For normally distributed
+scores with variance 1, that costs about ½ nat extra: 5.10 + 0.50 = 5.60. If
+your own model starts far above such an estimate, look for a bug in the
+initialization before you train anything.
+
+**During training**, the two columns measure different things. The training loss
+comes from the 8 windows of that step alone, before its update. The validation
+loss averages 20 random windows of the held-out text, after it. Both jump
+around. Compare trends, not neighbouring rows.
+
+**To make a loss concrete**, turn it back into a probability: e^(−loss). At
+5.10 the right character gets 0.6% on (geometric) average, and at 2.71 it gets
+6.6%, eleven times as much.
+
+### Writing with it
+
+```python
+row = evaluate.run()[1][len(window_ids) - 1] / temperature
+p = np.exp(row - row.max())
+context.append(int(rng.choice(cfg.vocab, p=p / p.sum())))
+```
+
+Training only ever taught the model to score the next character. To write, ask
+for those scores, draw one character from them, append it, and ask again. The
+script does this 400 times, starting from `-- `, a Lean comment.
+
+The **temperature** divides the scores before the softmax. Below 1, likely
+characters become likelier still and odd ones rarer. At 0.8 the model is a
+little more careful than what it learned.
+
+The tape has a fixed length, so the script fills the unused positions after the
+text with zeros. The causal mask makes them harmless: the row being read can't
+see them. It is wasteful, though. Every new character recomputes the whole
+window, and chapter 22 is about not doing that.
 
 ## Results
 
@@ -157,8 +337,9 @@ accumulation, warmup then cosine decay, gradients clipped to norm 1.
 | 600 | 2.409 | 2.713 |
 
 The training text is this book, so every edit to the book changes these
-numbers, and yours will differ. A rerun after the last edits to this chapter
-moved the validation losses by less than 0.05.
+numbers, and yours will differ. Adding the walkthrough above, about 9,000
+characters, moved the validation losses by up to 0.2, and the last one from
+2.71 to 2.77.
 
 Guessing uniformly over 164 characters costs ln 164 = 5.10 nats; the model ends
 at 2.71 (perplexity 15 instead of 164), so it has learned real structure. Two

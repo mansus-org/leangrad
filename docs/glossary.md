@@ -14,10 +14,15 @@
   neural networks.
 - **Bandwidth**: bytes per second between memory and processor.
 - **Barrier**: a synchronization point: work after it sees all writes before it.
+- **Base model**: a model trained only to continue text, before any
+  fine-tuning.
 - **bf16**: 16-bit float with float32's exponent range (8 bits) and a 7-bit
   mantissa.
 - **Binding**: a numbered slot through which a kernel accesses a buffer.
 - **Buffer**: an array in GPU-accessible memory.
+- **Calibration**: of the answers a model gives 80%, 80% are right.
+- **Catastrophic forgetting**: losing old abilities while training on new
+  examples.
 - **Causal mask**: zeroing attention to future positions.
 - **Chain rule**: the derivative of a composition is the product of the parts'
   derivatives.
@@ -33,7 +38,11 @@
   distributions.
 - **Embedding**: a learned vector per token, looked up from a table.
 - **Epoch**: one pass over the training data.
+- **Expected calibration error (ECE)**: the average gap between how sure a
+  model is and how often it is right.
 - **Fence**: a flag the GPU sets when submitted work finishes.
+- **Fine-tuning**: continuing the training of a trained model on new examples;
+  supervised fine-tuning (SFT) uses examples of good answers.
 - **FLOP**: a floating-point operation; FLOP/s, operations per second.
 - **Fusion**: merging several operations into one kernel to avoid memory
   round trips.
@@ -52,6 +61,8 @@
 - **Learning rate**: the step size of gradient descent.
 - **Logit**: an unnormalized score; softmax turns logits into probabilities.
 - **Loss**: the number training makes small.
+- **Loss mask**: the choice of which positions count in the loss; in
+  fine-tuning, those of the answer.
 - **Memory-bound / compute-bound**: limited by bytes moved / by arithmetic.
 - **MoE (mixture of experts)**: a layer where a router sends each token to a
   few of many sub-networks.
@@ -73,6 +84,8 @@
 - **RoPE**: rotary position embedding: position-dependent rotations of queries
   and keys.
 - **Roofline**: time ≥ max(bytes / bandwidth, FLOPs / peak).
+- **RLVR**: reinforcement learning with verifiable rewards, where a program
+  checks the result.
 - **Shared memory (LDS)**: fast on-chip memory shared by a workgroup.
 - **Sigmoid**: σ(z) = 1 / (1 + e^(−z)), squashing to (0, 1).
 - **SiLU / SwiGLU**: x·σ(x), and the gated feed-forward layer built on it.
@@ -82,6 +95,8 @@
 - **SPIR-V**: the portable bytecode Vulkan kernels are shipped in.
 - **SSA**: static single assignment: every value assigned exactly once.
 - **Subgroup (wave, warp)**: threads that execute in lockstep.
+- **System One model**: a model that reads a text and a closed question and
+  returns probabilities for the allowed answers, without writing.
 - **Tape**: the recorded list of operations of a computation.
 - **Temperature**: divides logits before sampling; sharpens or flattens.
 - **Tensor**: an n-dimensional array with a shape.

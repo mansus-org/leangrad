@@ -1,4 +1,4 @@
-# 25. Lean, for this repository
+# 27. Lean, for this repository
 
 Lean 4 is a programming language and a proof assistant. You can write a
 program in it, and also state and prove facts about that program, and the

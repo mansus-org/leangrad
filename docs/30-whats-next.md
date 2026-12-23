@@ -1,8 +1,9 @@
-# 28. What's next, in order
+# 30. What's next, in order
 
 This book covers autodiff, memory-bound GPU work and fusion, a teaching GEMM,
-a transformer with its training, inference and RL on our own engine, and a
-real distillation with real tools. Here is what it leaves out, in the order
+a transformer with its training, inference and RL on our own engine, and, with
+real tools, a fine-tune, a distillation, RL on maths problems and a model that
+decides. Here is what it leaves out, in the order
 that builds on what you have. Each is a project in its own right.
 
 ## GPU compute
@@ -33,8 +34,9 @@ that builds on what you have. Each is a project in its own right.
    and compare with an equivalent PyTorch model step for step.
 8. **LoRA**, on-policy distillation, DPO (chapter 23's exercise 6): the
    fine-tuning variants used in practice.
-9. **Evaluation.** Perplexity is not quality. Add a task with exact answers
-   and compare base, distilled and teacher models on it.
+9. **Evaluation.** Perplexity is not quality. Chapter 25 scores maths answers
+   exactly. Do the same for chapter 24's models: base, fine-tuned, distilled and
+   teacher.
 10. **Scale.** Data, tensor and pipeline parallelism, and what each one has to
     communicate per step. This needs more than one GPU to measure, but the
     arithmetic is worth doing on paper first.

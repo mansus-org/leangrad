@@ -5,7 +5,8 @@
 This book explains everything in this repository, assuming only that you can
 program. No calculus beyond "slope of a line", no GPU experience, no Lean. It
 goes from "what is a gradient, as a program" to a fused GPU kernel that beats
-PyTorch, to distilling a 35B mixture-of-experts model into a 0.8B one.
+PyTorch, to distilling a 35B mixture-of-experts model into a 0.8B one, training a
+model with a program for a judge, and turning a chat model into one that decides.
 
 **You write code all the way through.** In Part I you build an autodiff engine
 in small files of your own, then read the real one and add an operation to it.
@@ -65,21 +66,23 @@ type were run again from the finished text. The full record is in [How this book
 22. [Generating text](22-generating-text.md)
 23. [Reinforcement learning](23-reinforcement-learning.md)
 24. [Fine-tuning and distilling a real model](24-distilling-a-real-model.md)
+25. [Rewards a program can check](25-verifiable-rewards.md)
+26. [A System One model](26-a-system-one-model.md)
 
 ### Part IV: The tools around the work
 
-25. [Lean, for this repository](25-lean.md)
-26. [Reproducible environments: Nix and uv](26-nix-and-uv.md)
-27. [How the repository fits together](27-how-the-repository-fits.md)
-28. [What's next, in order](28-whats-next.md)
+27. [Lean, for this repository](27-lean.md)
+28. [Reproducible environments: Nix and uv](28-nix-and-uv.md)
+29. [How the repository fits together](29-how-the-repository-fits.md)
+30. [What's next, in order](30-whats-next.md)
 
 [Glossary](glossary.md)
 
 The engine exists twice, in Lean and in Python, and the two produce the same
 tapes and numbers node for node (every op is checked by both `lake exe check`
-and the Python tests). The transformer examples are in Python. Chapter 24 uses
-PyTorch and llama.cpp on a real 0.8B model: the same ideas at a scale our
-engine can't reach.
+and the Python tests). The transformer examples are in Python. Chapters 24 to 26
+use PyTorch on real models of 0.5B and 0.8B parameters (and llama.cpp for a
+35B teacher): the same ideas at a scale our engine can't reach.
 
 ## Setup
 

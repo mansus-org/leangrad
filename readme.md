@@ -15,7 +15,7 @@ small enough to read in one sitting, commented for someone who has only
 programmed before, and checked by tests you can rerun after changing it.
 
 **Start here:**
-- [the book](docs/README.md): 28 chapters, from "what is a gradient" to GPUs and
+- [the book](docs/README.md): 30 chapters, from "what is a gradient" to GPUs and
   transformers. You write code all the way through, and each chapter has the
   theory, the files to read, the numbers to expect, and exercises;
 - [the book's website](https://leangrad.mansus.org): the same book with 20
@@ -57,6 +57,8 @@ in `python/`.
     uv run examples/grpo.py                 # reinforcement learning on it
     uv run --group llm llm/data.py          # chapter 24: distill a real LLM, step 1 of 4
                                             # (see python/llm/README.md)
+    uv run --group llm llm/rlvr.py          # chapter 25: RL with a program as the judge
+    uv run --group llm llm/system_one.py    # chapter 26: a model that decides
 
 `--device` is a Vulkan device index from `vulkaninfo --summary` (here 0 is the
 Radeon 8060S, 1 is llvmpipe on the CPU). Plain `lake build` and the editor need

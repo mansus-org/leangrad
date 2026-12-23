@@ -24,7 +24,7 @@ same numbers), plus the transformer track:
 
 | command | what | chapter |
 |---|---|---|
-| `uv run --group test pytest` | every op's gradient and GPU result (`tests/test_engine.py`); `LEANGRAD_DEVICE=1` for llvmpipe | 6 |
+| `uv run --group test pytest` | every op's gradient and GPU result (`tests/test_engine.py`); rewards and calibration (`tests/test_scoring.py`); `LEANGRAD_DEVICE=1` for llvmpipe | 6, 25, 26 |
 | `uv run examples/perceptron.py [--backend vulkan\|kompute] [--no-fuse]` | the perceptron, end to end | 4 to 15 |
 | `uv run --group bench bench/perceptron.py` | one training step against PyTorch, 512 MiB of data | 14, 15 |
 | `uv run bench/fusion_slots.py` | the fused kernel's launch-size sweep | 15 |
@@ -32,7 +32,7 @@ same numbers), plus the transformer track:
 | `uv run examples/transformer.py` | train a character-level transformer on this repository's text | 20 |
 | `uv run examples/generate.py` | generate with it: KV cache + fused blocks, checked and timed | 22 |
 | `uv run examples/grpo.py` | reinforcement learning with GRPO | 23 |
-| `llm/` (see its README) | distill Qwen3.6-35B-A3B into Qwen3.5-0.8B with PyTorch and llama.cpp | 24 |
+| `llm/` (see its README) | distill Qwen3.6-35B-A3B into Qwen3.5-0.8B with PyTorch and llama.cpp; fine-tune, train with verifiable rewards, and make a System One model | 24 to 26 |
 
 ## Dependency groups
 

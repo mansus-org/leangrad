@@ -7,6 +7,8 @@
     uv run --group llm llm/data.py       # 4,000 chats → tokens              (~1 min)
     uv run --group llm llm/teacher.py    # teacher top-32 at every position  (~1 h)
     uv run --group llm llm/distill.py    # fine-tune the student             (~35 min)
+    uv run --group llm llm/distill.py --kl 0 --ce 1 --out sft
+                                         # the same, without the teacher   (~35 min)
     uv run --group llm llm/chat.py       # answers before vs after
 
 The chapters so far built the machinery under a training framework. This one
@@ -30,6 +32,141 @@ probabilities per position is impossible at scale, so we keep the teacher's top
 32 tokens plus one "tail" bucket for the rest.
 
 <!-- figure: distill | The distillation pipeline. The teacher runs once over the training text and its top-32 log-probabilities are saved. Training then needs only the student and those files. -->
+
+## Plain fine-tuning, step by step
+
+Start with the simpler of the two. Fine-tuning is the training of chapter 20
+again: predict the next token, take the cross-entropy, follow the gradient.
+Only three things change: where the weights start, what the text looks like, and
+which positions count. The code for all three is in `data.py` and `distill.py`,
+because distillation needs it too.
+
+### It starts from a trained model
+
+```python
+model = AutoModelForCausalLM.from_pretrained(STUDENT, dtype=torch.float32)
+```
+
+This line replaces `init`. Chapter 20's model started with random numbers and a
+loss worse than guessing. Guessing over this model's 248,320 tokens would cost
+ln 248,320 = 12.42 nats. Before any fine-tuning, the student is already at 1.385
+on answers it has never been trained on by us: on (geometric) average it gives
+the right token 25% (see *Results*).
+
+So the model already knows spelling, grammar and a good many facts. What the
+**base model** lacks is a habit. It was trained to continue documents, and a
+question is often followed by another question. Fine-tuning mostly teaches the
+habit: after a question comes an answer, in this tone, and then you stop.
+
+It explains two settings as well. The learning rate is 3·10⁻⁵, a hundred times
+smaller than the tiny model's 3·10⁻³, because these weights are worth keeping.
+And one pass over a few thousand examples can be enough to change how a model
+behaves. The LIMA paper (Zhou et al., 2023) fine-tuned a 65B model on just 1,000
+carefully chosen examples.
+
+### A conversation is one string
+
+A language model has no notion of a user or an assistant. It sees tokens. The
+chat template writes the roles into the text, and `encode` in `data.py` appends
+the answer:
+
+```python
+p = tok(prompt, add_special_tokens=False).input_ids
+a = tok(answer + "<|im_end|>", add_special_tokens=False).input_ids
+return p + a, len(p)
+```
+
+For the question "What is 2 + 2?" and the answer "4." this gives 23 tokens:
+
+| positions | text | part |
+|---|---|---|
+| 0 to 12 | `<\|im_start\|>user\nWhat is 2 + 2?<\|im_end\|>\n` | the question |
+| 13 to 19 | `<\|im_start\|>assistant\n<think>\n\n</think>\n\n` | "now answer" |
+| 20, 21 | `4`, `.` | the answer |
+| 22 | `<\|im_end\|>` | "I'm done" |
+
+The last token is easy to forget and expensive to miss. A model that is never
+trained to produce `<|im_end|>` never learns to stop: it finishes its answer
+and carries on, often by inventing the user's next question.
+
+You need the same template when you use the model. It learned to answer after
+exactly this sequence of tokens, and another format is a different situation.
+
+### Only the answer counts
+
+`encode` also returns `len(p)`, which is 20 here: the index of the first answer
+token, called `first`. The training loop uses it to pick positions:
+
+```python
+positions.append(b * T + np.arange(f - 1, len(s) - 1))  # position p predicts token p + 1
+```
+
+| the model has read up to | it must predict | counted? |
+|---|---|---|
+| 5 | token 6, `2` | no: the user writes this |
+| 18 | token 19, a blank line | no: the template writes this |
+| 19 | token 20, `4` | yes |
+| 20 | token 21, `.` | yes |
+| 21 | token 22, `<\|im_end\|>` | yes |
+
+This is the **loss mask**. The model still *reads* the question, since attention
+needs it to predict the answer. It just isn't graded on it. We want a model that
+answers questions, not one that writes them. In our data 1,267,775 of 1,885,165
+tokens count, about two in three.
+
+Look at the first counted row: it is position 19, not 20. The prediction for a
+token is made one position earlier. Starting at `first` instead of `first - 1`
+raises no error and gives a plausible loss, but the model is never taught how to
+*begin* an answer. When you write a loss mask, print a few rows of it as we
+did here.
+
+### The loss
+
+```python
+logits = (h @ head.T).float()
+ls = logits.log_softmax(-1)
+ce = -ls.gather(1, target[:, None])[:, 0]
+```
+
+`h` holds one row for each counted position. The three lines are chapter 18:
+scores, log-probabilities, and minus the log-probability of the token that
+really comes next. Average over the counted tokens and call `backward`. The rest
+of the loop (Adam, warmup, clipping) is chapter 21's.
+
+### What can go wrong
+
+- **It copies everything in the examples.** If the answers are wordy, the model
+  gets wordy. If they contain confident mistakes, it learns to make confident
+  mistakes. Read a random sample of your data before you train on it.
+- **It overfits quickly.** A large model can memorize a small data set in a few
+  passes. Watch the loss on held-out chats, as in chapter 21.
+- **It forgets.** The new examples pull on the same weights that hold
+  everything else, and nothing in the loss protects what the examples don't
+  mention. This is **catastrophic forgetting** (Kirkpatrick et al., 2017). A small
+  learning rate, few passes and varied examples all help.
+- **A lower loss isn't a better answer.** The loss grades one token at a time,
+  each after a *correct* beginning. In use, the model reads its own words, and an
+  early mistake stays in the text. *Results* has an example.
+
+### What it can't tell the model
+
+At each position, SFT says one thing: *this* token was right. If the answer
+begins "Yes" where "Sure" would have been as good, the model is pushed away from
+"Sure" as firmly as from nonsense. The gradient on the scores makes it plain:
+
+| method | gradient on the scores | what it needs |
+|---|---|---|
+| SFT | p − onehot(the right token) | good answers |
+| distillation | p − q, the teacher's whole distribution | good answers, and a teacher |
+| reinforcement learning (chapter 23) | (p − onehot(the model's own token)) × how good the result was | a way to grade answers |
+
+The three are used together. InstructGPT (Ouyang et al., 2022) was fine-tuned on
+written answers first and trained with reinforcement learning after that.
+
+`distill.py` can run the first two. `--kl` and `--ce` are the weights of the two
+losses. The default (`--kl 1 --ce 0`) is distillation, and `--kl 0 --ce 1` is
+plain fine-tuning on the same chats, in the same order, with the same learning
+rate. *Results* compares them.
 
 ## Build it: what is a soft target worth?
 
@@ -190,7 +327,8 @@ distributions coarse-grained to k + 1 bins:
 It is a proper KL (zero only when the student matches the teacher on every
 bin), and the tail term keeps the student from piling probability onto tokens
 outside the teacher's top 32.
-`--ce` mixes in plain cross-entropy if you want both.
+`--ce` adds plain cross-entropy with a weight of your choice, and `--kl 0`
+turns the teacher off.
 
 ## Step 4: the training loop (`distill.py`)
 
@@ -236,42 +374,61 @@ after a fresh install spends a few minutes compiling the Triton kernels.
 
 `uv run --group llm llm/distill.py`: one epoch over the 4,000 training chats
 (1.27 million answer tokens) in 68 steps of about 18,600 tokens each, 33
-minutes at 1,240 tokens/s.
+minutes at 1,240 tokens/s. The plain fine-tune is the same command with `--kl 0
+--ce 1`: same chats, same order, same 68 steps.
 
 | held-out chats, nats per answer token | KL to the teacher | cross-entropy |
 |---|---:|---:|
 | student before | 0.543 | 1.385 |
-| student after | 0.503 | 1.343 |
+| after distillation | **0.503** | 1.343 |
+| after plain fine-tuning | 0.609 | **1.321** |
 | the teacher itself | | 1.032 |
 
-The student moved 7% closer to the teacher, and its cross-entropy on the
-real answers fell 3%: it closed 12% of the gap to the teacher's 1.03. One
-epoch of 68 small steps at a learning rate of 3·10⁻⁵ is a gentle nudge.
+**Distillation** moved the student 7% closer to the teacher, and its
+cross-entropy on the real answers fell 3%: it closed 12% of the gap to the
+teacher's 1.03. One epoch of 68 small steps at a learning rate of 3·10⁻⁵ is a
+gentle nudge.
 
-The answers (`llm/chat.py`, greedy decoding) show what a nudge does and
-doesn't do:
+**Plain fine-tuning** did better on the real answers (18% of the gap) and ended
+12% *further* from the teacher than it started. That is no accident. The teacher
+didn't write these answers: another model did. Plain fine-tuning pulls the
+student toward that author, distillation toward the teacher, and those are
+different places.
 
-- **Pros and cons of working from home:** both fine. After, the answer opens
-  with a framing sentence and uses headings: the teacher's style.
-- **Why the sky is blue:** both partly wrong. After is shorter (two sentences
-  where three were asked for) and adds a new mistake: the air "acts like a
-  natural prism".
-- **A palindrome function:** before is correct. After is wrong: it rejects
-  any string containing one of the characters `[:space:]`, then walks into a
-  check on odd lengths.
+So each method wins on the number it was trained to lower, and the table can't
+say which student is better. When you read that a method "improves the loss",
+ask whose loss. This is also one run of each, on 4,000 chats.
 
-So the average got better and one sample got worse, and both are true.
-Held-out loss measures many small shifts in probability; greedy decoding turns
-small shifts into different answers; three answers are anecdotes, not a
-measurement. To improve answers for real, the next steps are more data and
-epochs, a learning-rate sweep, and an evaluation that runs the code the model
-writes, on hundreds of tasks.
+The answers (`llm/chat.py`, greedy decoding, cut off at 200 tokens) show what a
+nudge does and doesn't do:
+
+- **Pros and cons of working from home:** all three are fine. After
+  distillation, the answer opens with a framing sentence and uses headings: the
+  teacher's style. After plain fine-tuning, it is shorter and has no bold type.
+- **Why the sky is blue, in three sentences:** all three are partly wrong. The
+  distilled student writes two sentences and says the air acts "like a natural
+  prism". The plain one writes three paragraphs and blames "tiny water
+  droplets".
+- **A palindrome function:** before, it works, except that it forgets the
+  capital letters its own comment promises to ignore. The distilled student's
+  version is wrong: it rejects any string containing one of the characters
+  `[:space:]`, then walks into a check on odd lengths. The plain one starts
+  removing punctuation, one line per character, and gets stuck: it writes
+  `s = s.replace(";", "")` over and over until the 200 tokens run out.
+
+So the cross-entropy got better and the palindrome got worse, both times.
+Held-out loss measures many small shifts in probability, each after a correct
+beginning; greedy decoding turns small shifts into different answers; three
+answers are anecdotes, not a measurement. To improve answers for real, the next
+steps are more data and epochs, a learning-rate sweep, and an evaluation that
+checks what the model writes, on hundreds of tasks. The next chapter starts from
+such an evaluation.
 
 ## Exercises
 
-1. **SFT vs distillation.** Run `distill.py --ce 1` with the KL term
-   disabled (add a `--kl` weight). Compare held-out KL and CE, and the
-   answers. Where does plain fine-tuning fall short?
+1. **Both at once.** Hinton's paper adds the two losses. Run `distill.py --kl 1
+   --ce 0.5 --out both`. Can one student improve on both columns of the table?
+   Predict first, from the directions the two losses pull in.
 2. **Temperature.** Hinton's distillation softens both distributions with a
    temperature T > 1 (and scales the loss by T²). Implement it for the top-k
    + tail loss. What's the right way to re-temper a truncated distribution?
@@ -293,3 +450,6 @@ writes, on hundreds of tasks.
 - Hinton, Vinyals and Dean, "Distilling the knowledge in a neural network", 2015. <https://arxiv.org/abs/1503.02531>
 - Buciluǎ, Caruana and Niculescu-Mizil, "Model compression", KDD 2006. The earlier idea of training a small model on a big one's outputs. <https://doi.org/10.1145/1150402.1150464>
 - Wei et al., "Finetuned language models are zero-shot learners", ICLR 2022. Instruction tuning, a form of supervised fine-tuning. <https://arxiv.org/abs/2109.01652>
+- Ouyang et al., "Training language models to follow instructions with human feedback", 2022. InstructGPT: supervised fine-tuning, then reinforcement learning. <https://arxiv.org/abs/2203.02155>
+- Zhou et al., "LIMA: less is more for alignment", 2023. Fine-tuning on 1,000 chosen examples. <https://arxiv.org/abs/2305.11206>
+- Kirkpatrick et al., "Overcoming catastrophic forgetting in neural networks", 2017. <https://arxiv.org/abs/1612.00796>

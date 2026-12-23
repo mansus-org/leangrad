@@ -16,7 +16,7 @@ What `site/public/` holds:
 
 | path | what |
 |---|---|
-| `index.html` | one page, one view at a time: the contents, the 28 chapters and the glossary (`#contents`, `#ch-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
+| `index.html` | one page, one view at a time: the contents, the 30 chapters and the glossary (`#contents`, `#ch-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
 | `code/<path>.html` | every source file, highlighted, with line numbers (`#L-42`) and the chapters that explain it |
 | `style.css`, `app.js` | the look and the little script there is |
 

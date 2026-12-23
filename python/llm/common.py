@@ -22,6 +22,10 @@ WORK = HERE / "work"  # generated files: a few GB, safe to delete
 # logit distillation from a bigger family member possible.
 STUDENT = "Qwen/Qwen3.5-0.8B-Base"
 
+# Chapters 25 and 26 start from an ordinary small chat model instead: it can
+# already do a little of what they train, so there is something to improve.
+SMALL_CHAT = "Qwen/Qwen2.5-0.5B-Instruct"
+
 # The teacher: Qwen3.6-35B-A3B (a mixture of experts: 35B weights, 3B used per
 # token), as Unsloth's 4-bit GGUF (UD-Q4_K_M, one of the sizes PolyStrata offers).
 TEACHER_REPO = "unsloth/Qwen3.6-35B-A3B-GGUF"

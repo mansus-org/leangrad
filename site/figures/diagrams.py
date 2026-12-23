@@ -384,6 +384,28 @@ def distill() -> str:
     return f.svg()
 
 
+def decide() -> str:
+    f = Fig("decide", 700, 210, "A decision: one forward pass, then a softmax over the option letters only")
+    f.box(10, 22, 190, 150, cls="soft")
+    for i, s in enumerate(("I got a new phone and", "my card won't work.", "", "Question: ...?", "A. card not working",
+                           "B. lost phone", "C. exchange rate")):
+        f.text(22, 46 + i * 19, s, "small", "start")
+    f.arrow(202, 97, 238, 97)
+    f.box(240, 62, 120, 70, "the model,\nonce")
+    f.arrow(362, 97, 398, 97)
+    f.text(465, 14, "scores of the next token", "small")
+    for i, (s, z) in enumerate((("A", "21.3"), ("B", "19.9"), ("C", "15.2"), ("the other 151,933", "not computed"))):
+        f.box(400, 22 + i * 38, 130, 34, f"{s}  {z}" if i < 3 else "", cls="box" if i < 3 else "soft", label_cls="mono")
+    f.text(465, 150, "the other 151,933:", "small")
+    f.text(465, 166, "not computed", "small")
+    f.arrow(532, 77, 578, 77)
+    f.text(555, 66, "softmax", "small")
+    for i, s in enumerate(("0.80", "0.20", "0.00")):
+        f.box(580, 22 + i * 38, 100, 34, s, label_cls="mono")
+    f.text(350, 202, "nothing is written: the probabilities are the answer", "small")
+    return f.svg()
+
+
 def repo_map() -> str:
     steps = [("Examples/Perceptron.lean", "builds the tape; grad appends the backward pass"),
              ("LeanGrad/Tape.lean", "the builders: one function per op"),
@@ -406,4 +428,4 @@ def repo_map() -> str:
 
 DIAGRAMS = {"neuron": neuron, "tape": tape, "floats": floats, "gpu": gpu, "vulkan": vulkan,
             "reduce": reduce_tree, "fusion": fusion, "tiling": tiling, "lm": lm, "block": block,
-            "kvcache": kvcache, "grpo": grpo, "distill": distill, "map": repo_map}
+            "kvcache": kvcache, "grpo": grpo, "distill": distill, "decide": decide, "map": repo_map}

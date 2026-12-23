@@ -1,4 +1,4 @@
-# 26. Reproducible environments: Nix and uv
+# 28. Reproducible environments: Nix and uv
 
 A project like this needs exact versions of many tools: the Vulkan loader,
 glslc, Kompute, llama.cpp, a Python, and PyTorch built for ROCm.

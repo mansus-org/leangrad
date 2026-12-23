@@ -14,7 +14,8 @@ likely. Where the reward comes from:
 - **RLHF** (reinforcement learning from human feedback): a model of human
   preferences;
 - **RLVR** (verifiable rewards): a checker, such as a math answer key or unit
-  tests. This is how today's "reasoning" models are trained.
+  tests. This is how today's "reasoning" models are trained, and chapter 25
+  does it with a real one.
 - **DPO** skips RL by training directly on preference pairs.
 
 ## The policy gradient

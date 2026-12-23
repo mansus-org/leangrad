@@ -13,7 +13,7 @@ in December 2026, with two kinds of evidence:
   (`vulkaninfo`), a model's configuration file, a file's own metadata, the
   installed library's source, or an independent measurement.
 - **Statements from the literature**: from the original paper. Every
-  arXiv and DOI reference was resolved through the arXiv API (44 papers) or
+  arXiv and DOI reference was resolved through the arXiv API (55 papers) or
   Crossref (23 DOIs) and its title compared, and every web page by its title.
 - **The programs you type** (`python/mine/`): run when the chapter was
   written, then copied back out of the finished text and run again. All of
@@ -151,7 +151,8 @@ same output again.
 | 17 | the logits' gradient is p − onehot(y) | `counts.py`: equal to the tape's | finite differences |
 | 18, 19, 20, 21 | the outputs of `bpe.py`, `attend.py`, `copycat.py`, `adam.py` | run | rerun |
 | 22, 23, 24 | the outputs of `cache.py`, `topk.py`, `bandit.py`, `soft.py` | run | rerun |
-| 25 | `Simplify.lean` is proved correct | Lean accepts it | a deliberately broken pass is rejected |
+| 25, 26 | the outputs of `checker.py`, `decide.py` | run | rerun |
+| 27 | `Simplify.lean` is proved correct | Lean accepts it | a deliberately broken pass is rejected |
 
 ### Details, by chapter
 
@@ -167,13 +168,25 @@ same output again.
 | 15 | the row program | printed by `lake exe perceptron` | the fused kernel's results match the CPU |
 | 16 | each matmul's VJPs are the other two | re-derived | the gradient checks |
 | 20 | 338 nodes, 296 dispatches, 97 levels | the plan | the run prints 96 barriers |
+| 20 | 102,912 parameters, and the table of their parts | arithmetic from `shapes` | the run prints the total |
+| 20 | an untrained model costs about ln 164 + ½ = 5.60 nats | the mean of e^z for normal z with variance 1 is e^½ | the measured loss at step 0, 5.597 |
+| 20 | learning rates 0.0001, 0.0030, 0.0017, 0.0003 | the formula in `transformer.py` | recomputed by a script |
 | 22 | five dispatches per token | `infer.py` | none |
 | 23 | groups with equal rewards are skipped; temperature 1 | `grpo.py` | none |
 | 24 | 1.27M answer tokens of 1.89M | the data files | the distillation log |
+| 24 | the 23 tokens of "What is 2 + 2?", with the answer from 20 | `encode` in `data.py`, run | the positions `distill.py` selects |
+| 24 | uniform guessing costs 12.42 nats; 1.385 nats is 25% | arithmetic | recomputed by a script |
+| 24 | LIMA's 1,000 examples and 65B model; InstructGPT's order of training | the papers' abstracts | none |
 | 24 | all 248,077 student tokens match the teacher's | `teacher.py`'s log | the two configs' vocabularies |
 | 24 | hub kernels are on by default | the installed transformers: `USE_HUB_KERNELS` defaults to "YES" | the training log shows no fallback |
 | 24 | Qwen3.8-Flash-Next's architecture is missing from llama.cpp | Hugging Face GGUF notes | no `qwen4_exp` in this llama.cpp |
 | 24 | PolyStrata's ROCm and log-probability details | PolyStrata's `STRIX_HALO.md` and `DETAILS.md` | its README |
+
+| 24 | plain fine-tuning: KL 0.543 to 0.609, cross-entropy 1.385 to 1.321 | the run's log | the starting values equal the distillation run's |
+| 25 | 7,473 training problems; advantages +1.73 and −0.58 | the data files; `advantages`, run | the standard deviation worked out by hand |
+| 26 | what Jev returns, and what isn't published about it | TypeSafe's documentation | none |
+| 26 | guessing: 61.3%, 15.0%, 59.5%, 12.5% | the test split, rebuilt from the seed | `unseen` has 8 options: 1/8 |
+| 26 | accuracy, ECE and latency | the run's log | the saved model, scored again on the CPU in float32: accuracy within 0.2 points, ECE within 0.007 (`choice` and latency weren't repeated) |
 
 ### Code comments
 
