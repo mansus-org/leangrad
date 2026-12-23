@@ -17,8 +17,9 @@ style, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
 - **Personality:** patient, exact, plain-spoken. It explains; it never sells.
 - **Identity motif:** the book's visual grammar for computation. In every
   diagram about a computation, the forward direction is drawn in ink and the
-  backward direction (gradients) in the accent colour. It recurs in chapters
-  3, 9, 12, 13 and 15.
+  backward direction (gradients) in the accent colour, and nothing else is.
+  It recurs in chapters 2, 3 and 15 (gradient descent, the tape,
+  distillation and GRPO).
 
 ## Palette (two core colours and one accent; neutrals don't count)
 

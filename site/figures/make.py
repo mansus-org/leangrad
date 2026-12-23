@@ -228,7 +228,7 @@ def levels():
             out.append(text(cx + (col_w - 10) / 2, yy + 19, names.get(kernel, kernel), "mono", "middle")
                        .replace('class="mono"', 'class="mono" style="font-size: 12px"'))
         if L:
-            out.append(line(cx - 5, top - 4, cx - 5, height - 30, "grad", ' stroke-dasharray="4 3"'))
+            out.append(line(cx - 5, top - 4, cx - 5, height - 30, "thin", ' stroke-dasharray="4 3"'))
     out.append(text(10, height - 8, f"{len(p.dispatches)} dispatches; a dashed line is a barrier "
                     f"({len(columns) - 1} in all). Dispatches in one column never depend on each other.", "small"))
     return svg(width, height, f"The unfused perceptron step: {len(p.dispatches)} dispatches on "
