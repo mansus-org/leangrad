@@ -8,6 +8,16 @@ it alongside [the course](README.md): the course says *what to run and what to
 change*; the book says *why any of it works*. Each chapter names the code it
 explains, so you can keep a file open next to it.
 
+**How this book was checked.** Every claim was checked twice, in December
+2026. Claims about the code were checked in the code and by running it, and
+measured numbers against the raw output of their runs (medians where runs
+vary). Facts about hardware, models and tools were checked against the
+vendor's or project's documentation and a second source, such as the GPU
+driver or a model's configuration file. Statements from the literature were
+checked against the original papers, each one resolved through arXiv or
+Crossref. Each chapter ends with further reading. The full record is in
+[How this book was checked](verification.md).
+
 **Contents**
 
 - Part I: Learning is optimization
@@ -74,6 +84,13 @@ The example generates its data from a hidden "teacher" perceptron with known
 weights, so we know a perfect answer exists, and can check that training finds
 it: the learned `b` comes out at 0.4988 where the teacher used 0.5.
 
+### Further reading
+
+- Goodfellow, Bengio and Courville, *Deep Learning*, MIT Press, 2016, chapter 5, "Machine Learning Basics". <https://www.deeplearningbook.org/contents/ml.html>
+- Zhang, Lipton, Li and Smola, *Dive into Deep Learning*, the chapter "Linear Regression", with code. <https://d2l.ai/chapter_linear-regression/index.html>
+- Rosenblatt, "The perceptron: a probabilistic model for information storage and organization in the brain", *Psychological Review* 65(6), 1958. The original perceptron. <https://doi.org/10.1037/h0042519>
+
+
 ## 2. Derivatives and gradient descent
 
 How do you make L smaller when you can't see the shape of the function?
@@ -105,6 +122,12 @@ Why does it work? Near a point, any smooth function looks like a straight
 line (that's what having a derivative means): L(w + δ) ≈ L(w) + ∇L · δ. With
 δ = −lr·∇L, the change is −lr·|∇L|², negative for small lr. Repeat until the
 gradient is (nearly) zero: a minimum, or at least a flat spot.
+
+### Further reading
+
+- Goodfellow, Bengio and Courville, *Deep Learning*, chapter 4, "Numerical Computation", which covers gradient-based optimization. <https://www.deeplearningbook.org/contents/numerical.html>
+- Ruder, "An overview of gradient descent optimization algorithms", 2016: from plain gradient descent to Adam. <https://arxiv.org/abs/1609.04747>
+
 
 ## 3. The chain rule, run backwards: automatic differentiation
 
@@ -185,6 +208,18 @@ builds the graph as code runs and executes the backward functions directly.
 
 <!-- figure: tape | The perceptron's real tape. Top: the forward nodes the example records. Bottom: the nodes grad appends, read from right to left, starting from ∂L/∂L = 1. d is used twice, so its two contributions are added; X and y get no gradient at all. -->
 
+### Further reading
+
+- Baydin, Pearlmutter, Radul and Siskind, "Automatic differentiation in machine learning: a survey", *JMLR* 18, 2018. The best single overview. <https://arxiv.org/abs/1502.05767>
+- Griewank and Walther, *Evaluating Derivatives*, 2nd edition, SIAM, 2008. The reference text on automatic differentiation. <https://doi.org/10.1137/1.9780898717761>
+- Wengert, "A simple automatic derivative evaluation program", *Communications of the ACM* 7(8), 1964. The tape, sixty years ago. <https://doi.org/10.1145/355586.364791>
+- Baur and Strassen, "The complexity of partial derivatives", *Theoretical Computer Science* 22(3), 1983. The proof that all partial derivatives cost a constant factor more than the function. <https://doi.org/10.1016/0304-3975(83)90110-X>
+- Rumelhart, Hinton and Williams, "Learning representations by back-propagating errors", *Nature* 323, 1986. <https://doi.org/10.1038/323533a0>
+- Karpathy, micrograd: reverse mode on scalars in about a hundred lines. <https://github.com/karpathy/micrograd>
+- JAX documentation, "Understanding jaxprs" and "Autodidax: JAX core from scratch". <https://docs.jax.dev/en/latest/jaxpr.html>, <https://docs.jax.dev/en/latest/autodidax.html>
+- PyTorch documentation, "Autograd mechanics" (define-by-run) and torch.fx (graphs for the compiler). <https://docs.pytorch.org/docs/stable/notes/autograd.html>, <https://docs.pytorch.org/docs/stable/fx.html>
+
+
 ## 4. Trusting numbers: floating point and checking
 
 Computers store real numbers as **floating point**: a sign, a few digits (the
@@ -210,12 +245,22 @@ So how do we know `grad` is right? Two ways, both in this repository:
 2. **Central differences** (`LeanGrad/GradCheck.lean`): nudge one parameter
    entry by ±h and see how the loss moves:
    ∂L/∂x ≈ (L(x + h) − L(x − h)) / 2h. With h = 10⁻⁵ this agrees with the
-   true derivative to about 10⁻¹⁰, which is enough to catch any wrong VJP.
+   true derivative to between about 10⁻¹² and 10⁻¹⁰ (the perceptron:
+   6·10⁻¹²; the whole tiny transformer: 8·10⁻¹¹), which is enough to catch
+   any wrong VJP.
    `lake exe check` and `uv run --group test pytest` do it for every op.
 
 Errors are reported as `max |a − b| / max(1, |a|, |b|)`: relative error for
 big numbers and absolute error for small ones, so values near zero don't
 produce huge ratios.
+
+### Further reading
+
+- Goldberg, "What every computer scientist should know about floating-point arithmetic", *ACM Computing Surveys* 23(1), 1991. <https://doi.org/10.1145/103162.103163>
+- IEEE 754-2019, *IEEE Standard for Floating-Point Arithmetic*. <https://doi.org/10.1109/IEEESTD.2019.8766229>
+- Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd edition, SIAM, 2002. Chapter 4 is about the error of summation. <https://doi.org/10.1137/1.9780898718027>
+- The Floating-Point Guide, a short practical introduction. <https://floating-point-gui.de/>
+
 
 ---
 
@@ -251,6 +296,14 @@ product (up to hundreds of FLOP/byte, compute-bound). This picture, time ≥
 max(bytes / bandwidth, FLOPs / peak), is called the **roofline**.
 
 <!-- figure: roofline | The roofline of this machine with five measured kernels (log scales). Kernels near the diagonal are limited by memory bandwidth. Fusing the perceptron step halved its bytes, which moved it right and up. The matrix products sit far from the diagonal: their limit is arithmetic, and how well the kernel organizes it. PyTorch's bfloat16 product uses the matrix cores, a higher ceiling than our float32 kernel can reach (16-bit numbers also halve the bytes, so its point sits further right). -->
+
+### Further reading
+
+- Williams, Waterman and Patterson, "Roofline: an insightful visual performance model for multicore architectures", *Communications of the ACM* 52(4), 2009. <https://doi.org/10.1145/1498765.1498785>
+- AMD, Ryzen AI Max+ 395 specifications: Radeon 8060S, 40 graphics cores at 2,900 MHz, 256-bit LPDDR5x-8000. <https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html>
+- AMD ROCm documentation, "System Speed-of-Light" (RDNA): floating-point operations per compute unit per cycle, with and without dual issue. <https://rocm.docs.amd.com/projects/rocprofiler-compute/en/latest/conceptual/rdna/system-speed-of-light.html>
+- Chips and Cheese, "Strix Halo's Memory Subsystem: Tackling iGPU Challenges", 2025. <https://old.chipsandcheese.com/2025/10/31/37437/>
+
 
 ## 6. How a GPU runs your code
 
@@ -302,6 +355,16 @@ Three rules follow:
    many times as possible before being thrown away. This is the whole idea of
    the tiled matrix product (chapter 10).
 
+### Further reading
+
+- AMD GPUOpen, Guthmann, "Occupancy explained", 2023: waves, latency hiding, and what limits occupancy, on AMD hardware. <https://gpuopen.com/learn/occupancy-explained/>
+- Chips and Cheese, "Microbenchmarking AMD's RDNA 3 Graphics Architecture", 2023: caches, latency and dual issue, measured. <https://old.chipsandcheese.com/2023/01/07/microbenchmarking-amds-rdna-3-graphics-architecture/>
+- Khronos, GL_KHR_shader_subgroup: subgroups and `subgroupAdd` in GLSL. <https://github.com/KhronosGroup/GLSL/blob/main/extensions/khr/GL_KHR_shader_subgroup.txt>
+- NVIDIA, *CUDA Programming Guide*: the same execution model in NVIDIA's terms. <https://docs.nvidia.com/cuda/cuda-programming-guide/>
+- AMD GPUOpen, "AMD GPU architecture programming documentation": the instruction-set manuals. <https://gpuopen.com/amd-gpu-architecture-programming-documentation/>
+- Kirk, Hwu and El Hajj, *Programming Massively Parallel Processors*, 4th edition, Morgan Kaufmann, 2022. A textbook on GPU programming.
+
+
 ## 7. Talking to a GPU: Vulkan
 
 The CPU can't call a kernel like a function. It **records** work into a
@@ -346,6 +409,16 @@ staging copies and a barrier after every dispatch. On the perceptron's small
 default problem it is 1.6 times slower than the direct runtime (0.064
 against 0.041 ms per step); on the 512 MiB problem the two are equal.
 
+### Further reading
+
+- Khronos, the Vulkan specification. <https://registry.khronos.org/vulkan/specs/latest/html/vkspec.html>
+- Khronos, *Vulkan Guide*, "Synchronization": barriers, and why they are needed. <https://docs.vulkan.org/guide/latest/synchronization.html>
+- Khronos, the SPIR-V registry. <https://registry.khronos.org/SPIR-V/>
+- Google, shaderc, which provides `glslc`. <https://github.com/google/shaderc>
+- NVIDIA, "CUDA Graphs": record once, replay many times. <https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html>
+- Kompute, the Vulkan wrapper compared here. <https://github.com/KomputeProject/kompute>
+
+
 ## 8. Parallel patterns
 
 Almost every kernel is one of a handful of patterns (`gpu/kernels/`):
@@ -371,6 +444,13 @@ Almost every kernel is one of a handful of patterns (`gpu/kernels/`):
 
 <!-- figure: reduce | A tree reduction of 8 numbers, as sum.comp does it in shared memory. In each round, thread t adds the value half a row away into its own, then all threads wait at a barrier. log₂ 8 = 3 rounds. -->
 
+### Further reading
+
+- Harris, "Optimizing Parallel Reduction in CUDA", NVIDIA. Seven versions of a GPU sum, each faster than the last. <https://developer.download.nvidia.com/assets/cuda/files/reduction.pdf>
+- McCool, Robison and Reinders, *Structured Parallel Programming: Patterns for Efficient Computation*, Morgan Kaufmann, 2012. The patterns of this chapter, in depth.
+- PyTorch documentation, "Reproducibility": why some GPU operations give different results run to run. <https://docs.pytorch.org/docs/stable/notes/randomness.html>
+
+
 ## 9. From a tape to GPU work
 
 `LeanGrad/Gpu/Plan.lean` turns a tape into a **plan**: buffers and dispatches.
@@ -391,6 +471,14 @@ Almost every kernel is one of a handful of patterns (`gpu/kernels/`):
 
 `LeanGrad/Gpu/Backend.lean` then records the plan on a backend once, and
 `Compiled.run` replays it.
+
+### Further reading
+
+- Cytron, Ferrante, Rosen, Wegman and Zadeck, "Efficiently computing static single assignment form and the control dependence graph", *ACM TOPLAS* 13(4), 1991. The paper behind SSA. <https://doi.org/10.1145/115372.115320>
+- Chen et al., "TVM: an automated end-to-end optimizing compiler for deep learning", OSDI 2018. <https://arxiv.org/abs/1802.04799>
+- Ansel et al., "PyTorch 2: faster machine learning through dynamic Python bytecode transformation and graph compilation", ASPLOS 2024. How `torch.compile` and Inductor work. <https://doi.org/10.1145/3620665.3640366>
+- OpenXLA, the XLA compiler's documentation. <https://openxla.org/xla>
+
 
 ## 10. Making it fast
 
@@ -483,6 +571,16 @@ instruction. Production GEMMs also use double buffering (loading the next
 tile while computing the current one), careful register allocation, and
 per-GPU tuning.
 
+### Further reading
+
+- Futamura, "Partial evaluation of computation process: an approach to a compiler-compiler", *Higher-Order and Symbolic Computation* 12, 1999 (a reprint of the 1971 paper). Specializing an interpreter to its program yields a compiler: lesson 8's step 2. <https://doi.org/10.1023/A:1010095604496>
+- Volkov and Demmel, "Benchmarking GPUs to tune dense linear algebra", SC 2008. Register blocking and the classic analysis of GPU GEMM. <https://doi.org/10.1109/SC.2008.5214359>
+- Boehm, "How to Optimize a CUDA Matmul Kernel for cuBLAS-like Performance: a Worklog". A GEMM taken from naive to fast in measured steps. <https://siboehm.com/articles/22/CUDA-MMM>
+- AMD GPUOpen, "How to accelerate AI applications on RDNA 3 using WMMA": the matrix-core instructions. <https://gpuopen.com/learn/wmma_on_rdna3/>
+- Khronos, VK_KHR_cooperative_matrix: matrix cores from Vulkan. <https://registry.khronos.org/vulkan/specs/latest/man/html/VK_KHR_cooperative_matrix.html>
+- Dao et al., "FlashAttention: fast and memory-efficient exact attention with IO-awareness", 2022. Fusion at LLM scale. <https://arxiv.org/abs/2205.14135>
+
+
 ---
 
 # Part III: Language models
@@ -521,6 +619,14 @@ uniformly among this many tokens". Its gradient is famously simple: softmax
 minus the one-hot vector of the right token (`cross_entropy.comp`).
 
 <!-- figure: lm | From text to a loss. Characters become token ids, ids become embedding rows, the model turns them into one logit per vocabulary entry, softmax makes probabilities, and the loss is −log of the probability given to the right next character. -->
+
+### Further reading
+
+- Sennrich, Haddow and Birch, "Neural machine translation of rare words with subword units", ACL 2016. Byte-pair encoding for language models. <https://arxiv.org/abs/1508.07909>
+- Radford et al., "Language models are unsupervised multitask learners", OpenAI, 2019. GPT-2, and byte-level BPE. <https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf>
+- Goodfellow, Bengio and Courville, *Deep Learning*, chapter 6, "Deep Feedforward Networks": section 6.2 derives softmax outputs and the cross-entropy loss. <https://www.deeplearningbook.org/contents/mlp.html>
+- Qwen, the Qwen3.5-0.8B-Base model card. <https://huggingface.co/Qwen/Qwen3.5-0.8B-Base>
+
 
 ## 12. The transformer
 
@@ -580,6 +686,21 @@ In LeanGrad every one of these is an op with a hand-written VJP, a CPU
 reference and a GPU kernel, and each is gradient-checked. The whole tiny
 model is also gradient-checked end to end (lesson 10).
 
+### Further reading
+
+- Vaswani et al., "Attention is all you need", NeurIPS 2017. <https://arxiv.org/abs/1706.03762>
+- He, Zhang, Ren and Sun, "Deep residual learning for image recognition", CVPR 2016. Residual connections. <https://arxiv.org/abs/1512.03385>
+- Zhang and Sennrich, "Root mean square layer normalization", NeurIPS 2019. <https://arxiv.org/abs/1910.07467>
+- Xiong et al., "On layer normalization in the transformer architecture", ICML 2020. Why normalizing before each sub-layer trains better. <https://arxiv.org/abs/2002.04745>
+- Su et al., "RoFormer: enhanced transformer with rotary position embedding", 2021. RoPE. <https://arxiv.org/abs/2104.09864>
+- Shazeer, "GLU variants improve transformer", 2020. SwiGLU. <https://arxiv.org/abs/2002.05202>
+- Elfwing, Uchibe and Doya, "Sigmoid-weighted linear units for neural network function approximation in reinforcement learning", 2018. SiLU. <https://arxiv.org/abs/1702.03118>
+- Kaplan et al., "Scaling laws for neural language models", 2020. Section 2.1 counts the 2N and 6N FLOPs per token. <https://arxiv.org/abs/2001.08361>
+- Yang, Kautz and Hatamizadeh, "Gated delta networks: improving Mamba2 with delta rule", 2024. The linear attention that Qwen3.5 mixes with ordinary attention. <https://arxiv.org/abs/2412.06464>
+- Rush, "The Annotated Transformer": the paper, line by line, with code. <https://nlp.seas.harvard.edu/annotated-transformer/>
+- Karpathy, nanoGPT: a small, complete GPT training codebase. <https://github.com/karpathy/nanoGPT>
+
+
 ## 13. Training at scale
 
 The tiny model trains with a loop like the perceptron's. Real training adds
@@ -613,6 +734,20 @@ techniques that all show up in `python/llm/distill.py` (lesson 13):
   alone can't tell learning from memorizing.
 
 <!-- figure: schedule | The learning-rate schedule of the distillation run (distill.py's lr_at): a linear warmup over the first 5% of steps, then a cosine down to 10% of the peak learning rate of 3·10⁻⁵. -->
+
+### Further reading
+
+- Kingma and Ba, "Adam: a method for stochastic optimization", ICLR 2015. <https://arxiv.org/abs/1412.6980>
+- Loshchilov and Hutter, "Decoupled weight decay regularization", ICLR 2019. AdamW. <https://arxiv.org/abs/1711.05101>
+- Loshchilov and Hutter, "SGDR: stochastic gradient descent with warm restarts", ICLR 2017. Cosine schedules. <https://arxiv.org/abs/1608.03983>
+- Goyal et al., "Accurate, large minibatch SGD: training ImageNet in 1 hour", 2017. Learning-rate warmup. <https://arxiv.org/abs/1706.02677>
+- Liu et al., "On the variance of the adaptive learning rate and beyond", ICLR 2020. Why Adam needs warmup. <https://arxiv.org/abs/1908.03265>
+- Pascanu, Mikolov and Bengio, "On the difficulty of training recurrent neural networks", ICML 2013. Gradient clipping. <https://arxiv.org/abs/1211.5063>
+- Micikevicius et al., "Mixed precision training", ICLR 2018. <https://arxiv.org/abs/1710.03740>
+- Kalamkar et al., "A study of BFLOAT16 for deep learning training", 2019. <https://arxiv.org/abs/1905.12322>
+- Chen, Xu, Zhang and Guestrin, "Training deep nets with sublinear memory cost", 2016. Activation checkpointing. <https://arxiv.org/abs/1604.06174>
+- Hsu et al., "Liger Kernel: efficient Triton kernels for LLM training", 2024. The fused linear cross-entropy. <https://arxiv.org/abs/2410.10989>
+
 
 ## 14. Generating text
 
@@ -663,6 +798,19 @@ each.
 shared expert that every token uses).
 All 35B weights must sit in memory, but each token uses only about 3B, so it
 computes like a 3B model and knows like a much bigger one.
+
+### Further reading
+
+- Holtzman, Buys, Du, Forbes and Choi, "The curious case of neural text degeneration", ICLR 2020. Why greedy text repeats itself, and top-p sampling. <https://arxiv.org/abs/1904.09751>
+- Fan, Lewis and Dauphin, "Hierarchical neural story generation", ACL 2018. Top-k sampling. <https://arxiv.org/abs/1805.04833>
+- Pope et al., "Efficiently scaling transformer inference", MLSys 2023. The KV cache and why decoding is memory-bound. <https://arxiv.org/abs/2211.05102>
+- Kwon et al., "Efficient memory management for large language model serving with PagedAttention", SOSP 2023. vLLM, batching and paged caches. <https://arxiv.org/abs/2309.06180>
+- Shazeer et al., "Outrageously large neural networks: the sparsely-gated mixture-of-experts layer", ICLR 2017. <https://arxiv.org/abs/1701.06538>
+- Fedus, Zoph and Shazeer, "Switch transformers: scaling to trillion parameter models with simple and efficient sparsity", *JMLR* 23, 2022. <https://arxiv.org/abs/2101.03961>
+- ggml, the GGUF file format specification. <https://github.com/ggml-org/ggml/blob/master/docs/gguf.md>
+- Hugging Face, "GGUF": the quantization types and their bits per weight. <https://huggingface.co/docs/hub/gguf>
+- llama.cpp. <https://github.com/ggml-org/llama.cpp>
+
 
 ## 15. Teaching a model: fine-tuning, distillation, reinforcement learning
 
@@ -718,6 +866,24 @@ write nothing but "the the the" within 20 steps: maximum reward, no language.
 At β = 0.2 the reward still rises from 0.14 to 4.8 per continuation while the
 text stays the model's own.
 
+### Further reading
+
+- Hinton, Vinyals and Dean, "Distilling the knowledge in a neural network", 2015. <https://arxiv.org/abs/1503.02531>
+- Buciluǎ, Caruana and Niculescu-Mizil, "Model compression", KDD 2006. The earlier idea of training a small model on a big one's outputs. <https://doi.org/10.1145/1150402.1150464>
+- Wei et al., "Finetuned language models are zero-shot learners", ICLR 2022. Instruction tuning, a form of supervised fine-tuning. <https://arxiv.org/abs/2109.01652>
+- Williams, "Simple statistical gradient-following algorithms for connectionist reinforcement learning", *Machine Learning* 8, 1992. REINFORCE, the policy gradient. <https://doi.org/10.1007/BF00992696>
+- Schulman et al., "Proximal policy optimization algorithms", 2017. PPO. <https://arxiv.org/abs/1707.06347>
+- Shao et al., "DeepSeekMath: pushing the limits of mathematical reasoning in open language models", 2024. Introduces GRPO. <https://arxiv.org/abs/2402.03300>
+- Christiano et al., "Deep reinforcement learning from human preferences", NeurIPS 2017. <https://arxiv.org/abs/1706.03741>
+- Ziegler et al., "Fine-tuning language models from human preferences", 2019. The KL penalty for language models. <https://arxiv.org/abs/1909.08593>
+- Stiennon et al., "Learning to summarize from human feedback", NeurIPS 2020. <https://arxiv.org/abs/2009.01325>
+- Ouyang et al., "Training language models to follow instructions with human feedback", NeurIPS 2022. RLHF for assistants. <https://arxiv.org/abs/2203.02155>
+- Lambert et al., "Tülu 3: pushing frontiers in open language model post-training", 2024. Names RL with verifiable rewards. <https://arxiv.org/abs/2411.15124>
+- DeepSeek-AI, "DeepSeek-R1: incentivizing reasoning capability in LLMs via reinforcement learning", 2025. <https://arxiv.org/abs/2501.12948>
+- Rafailov et al., "Direct preference optimization: your language model is secretly a reward model", NeurIPS 2023. <https://arxiv.org/abs/2305.18290>
+- Amodei et al., "Concrete problems in AI safety", 2016, and Skalse et al., "Defining and characterizing reward hacking", NeurIPS 2022. <https://arxiv.org/abs/1606.06565>, <https://arxiv.org/abs/2209.13085>
+
+
 ---
 
 # Part IV: The tools around the work
@@ -754,6 +920,14 @@ What you need to read the code:
 - **Lake** is the build tool. `lakefile.lean` is itself Lean code: it defines
   the library, the executables, and custom targets that compile GLSL and C.
 
+### Further reading
+
+- de Moura and Ullrich, "The Lean 4 theorem prover and programming language", CADE-28, 2021. <https://doi.org/10.1007/978-3-030-79876-5_37>
+- Christiansen, *Functional Programming in Lean*: Lean as a programming language, from the start. <https://lean-lang.org/functional_programming_in_lean/>
+- *Theorem Proving in Lean 4*: the other half, proofs. <https://lean-lang.org/theorem_proving_in_lean4/>
+- *The Lean Language Reference*, "Source Files and Modules" (the module system and `public section`) and "Foreign Function Interface". <https://lean-lang.org/doc/reference/latest/Source-Files-and-Modules/>, <https://lean-lang.org/doc/reference/latest/Run-Time-Code/Foreign-Function-Interface/>
+
+
 ## 17. Reproducible environments: Nix and uv
 
 A project like this needs exact versions of many tools: the Vulkan loader,
@@ -772,6 +946,15 @@ glslc, Kompute, llama.cpp, a Python, and PyTorch built for ROCm.
   use Nix's Python, because interpreters downloaded by uv can't run on NixOS.
 - Native libraries that Python wheels expect (libstdc++, zlib) are put on
   `LD_LIBRARY_PATH` by the shell, again because NixOS has no global `/usr/lib`.
+
+### Further reading
+
+- Dolstra, *The Purely Functional Software Deployment Model*, PhD thesis, Utrecht University, 2006. The idea behind Nix. <https://edolstra.github.io/pubs/phd-thesis.pdf>
+- nix.dev, "Towards reproducibility: pinning Nixpkgs": the one step that makes a shell exactly reproducible. <https://nix.dev/tutorials/first-steps/towards-reproducibility-pinning-nixpkgs>
+- uv documentation, "Managing dependencies": dependency groups and the lockfile. <https://docs.astral.sh/uv/concepts/projects/dependencies/>
+- NixOS Wiki, "Python quickstart using uv": why uv's downloaded Pythons don't run on NixOS. <https://wiki.nixos.org/wiki/Python_quickstart_using_uv>
+- PyTorch, "Start Locally": the official wheels, including ROCm. <https://pytorch.org/get-started/locally/>
+
 
 ## 18. How the repository fits together
 
@@ -809,6 +992,12 @@ The checks run at three levels:
 - the benchmarks `gemm.py` and `perceptron.py` check their results against
   numpy and PyTorch before timing (`fusion_slots.py` and `decode.py` time
   kernels that the other checks cover).
+
+### Further reading
+
+- *The Lean Language Reference*, "Foreign Function Interface" and "Lake". <https://lean-lang.org/doc/reference/latest/Run-Time-Code/Foreign-Function-Interface/>, <https://lean-lang.org/doc/reference/latest/Build-Tools-and-Distribution/Lake/>
+- Python documentation, `ctypes`: calling C from Python. <https://docs.python.org/3/library/ctypes.html>
+
 
 ---
 
@@ -869,7 +1058,8 @@ The checks run at three levels:
 - **Memory-bound / compute-bound**: limited by bytes moved / by arithmetic.
 - **MoE (mixture of experts)**: a layer where a router sends each token to a
   few of many sub-networks.
-- **Occupancy**: how many subgroups are resident on a compute unit at once.
+- **Occupancy**: how many subgroups are resident on a compute unit at once,
+  as a share of the most it can hold.
 - **Parameter**: a number the training adjusts (a weight).
 - **Perplexity**: e^(cross-entropy).
 - **Pipeline**: a kernel compiled for a specific GPU (and specialization

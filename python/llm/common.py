@@ -23,7 +23,7 @@ WORK = HERE / "work"  # generated files: a few GB, safe to delete
 STUDENT = "Qwen/Qwen3.5-0.8B-Base"
 
 # The teacher: Qwen3.6-35B-A3B (a mixture of experts: 35B weights, 3B used per
-# token), as the 4-bit GGUF PolyStrata installs for it (`--family qwen36`).
+# token), as Unsloth's 4-bit GGUF (UD-Q4_K_M, one of the sizes PolyStrata offers).
 TEACHER_REPO = "unsloth/Qwen3.6-35B-A3B-GGUF"
 TEACHER_FILE = "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf"
 

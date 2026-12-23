@@ -1,7 +1,7 @@
 """Lesson 13 (docs/13-distillation.md), step 2: the teacher's next-token distributions on the distillation data, via llama.cpp.
 
 The teacher is a GGUF file: Qwen3.6-35B-A3B quantized to about 4.5 bits per
-weight (Unsloth's UD-Q4_K_M, the file PolyStrata installs for this model),
+weight (Unsloth's UD-Q4_K_M, one of the sizes PolyStrata offers for this model),
 which llama.cpp runs on the GPU through Vulkan. teacher.c (built here on first
 use, against the Nix shell's llama.cpp) runs each sequence through the model
 in one batch and keeps, at every answer position, the k most likely next

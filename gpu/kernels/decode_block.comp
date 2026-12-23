@@ -32,7 +32,7 @@
 // units, so this kernel lives or dies by how much of its work runs in
 // parallel. The first version gave each output column to one thread, which
 // then walked a 64- or 128-long dot product alone; for attention's weighted
-// sum, 16 threads walked every cached position: ~0.8 ms per block. Here every
+// sum, 16 threads walked every cached position. Here every
 // matrix-vector product splits each output column over several threads
 // (`partialDot`), whose partial sums meet in shared memory (`columnTotal`), and
 // the weighted sum splits the positions the same way.

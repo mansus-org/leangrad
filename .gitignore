@@ -9,6 +9,9 @@ __pycache__/
 python/examples/work/
 python/llm/work/
 
+# The built website (site/build.py writes it; the Dockerfile builds its own)
+site/public/
+
 # Nix
 result
 .direnv/

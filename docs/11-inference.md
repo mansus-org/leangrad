@@ -39,11 +39,11 @@ then `python/examples/generate.py`.
 The first `decode_block` gave each output column to one thread, which walked
 its whole dot product alone; attention's weighted sum used only 16 threads.
 A workgroup runs on one of the GPU's 40 compute units, so long serial loops
-inside it are pure latency: 0.8 ms per block. The rewrite uses 256 threads.
+inside it are pure latency. The rewrite uses 256 threads.
 Every matrix-vector product splits each output column across several threads
 (`partialDot`) and adds their partial sums in shared memory (`columnTotal`),
-and the weighted sum splits the positions the same way. Same math,
-several times faster. **Fusion removes launches, but the fused kernel must
+and the weighted sum splits the positions the same way. Same math; the
+rewritten block does its work in about 41 µs (results below). **Fusion removes launches, but the fused kernel must
 still use the parallelism it has.**
 
 ## Results

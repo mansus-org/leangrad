@@ -34,8 +34,9 @@ Three properties make it useful:
 - **Order is a topological sort, by construction.** A node can only name nodes
   that already exist, so cycles can't exist and evaluating in array order
   is always valid.
-- **Nodes are tensor ops.** micrograd builds one node per scalar, which would
-  be 134 million nodes for `X·w` at the benchmark's size. Here it is one node,
+- **Nodes are tensor ops.** micrograd builds one node per scalar operation:
+  about 268 million nodes for `X·w` at the benchmark's size (a multiply and an
+  add per entry of X). Here it is one node,
   which becomes one GPU kernel (lesson 6) or part of one (lesson 8).
 
 ## How it is built

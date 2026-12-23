@@ -1,4 +1,4 @@
-# 9. Distilling a 35B model into a 0.8B one
+# 13. Distilling a 35B model into a 0.8B one
 
 **Read:** `python/llm/` in pipeline order: `common.py`, `data.py`, `teacher.c`
 + `teacher.py`, `distill.py`, `chat.py`.
@@ -15,9 +15,11 @@ every technique a modern fine-tuning run uses.
 
 ## The models, and why these two
 
-- **Teacher: Qwen3.6-35B-A3B**, as the GGUF file PolyStrata installs for it
-  (`unsloth/Qwen3.6-35B-A3B-GGUF`, `UD-Q4_K_M`, 22 GB). It is a mixture of
-  experts: 35B weights, of which a router picks about 3B per token. Run
+- **Teacher: Qwen3.6-35B-A3B**, as Unsloth's 4-bit GGUF
+  (`unsloth/Qwen3.6-35B-A3B-GGUF`, `UD-Q4_K_M`, 22 GB), one of the sizes
+  PolyStrata offers for it. It is a mixture of experts: each of its 40 layers
+  has 256 experts, a router picks 8 of them per token (plus a shared one),
+  and so each token uses about 3B of the 35B weights. Run
   by **llama.cpp**, the reference GGUF runtime (from nixpkgs, Vulkan backend).
 - **Student: Qwen3.5-0.8B-Base**, the smallest Qwen3.5, as pretrained, with
   no chat tuning. Before distillation it continues text; it doesn't answer.
@@ -30,14 +32,17 @@ real tokens match).
 
 What was ruled out, and why:
 
-- **Qwen3.8-Flash-Next**, PolyStrata's flagship. Its architecture (`qwen4_exp`)
-  isn't in nixpkgs' llama.cpp b9190. PolyStrata runs it on its own engine,
-  which on this machine needs AMD's nightly gfx1151 ROCm wheels. Its API also
-  returns the top 20 log-probabilities only for tokens it generates, never for
-  a given text.
-- **Qwen4-35B-A3B** has a different tokenizer, so the vocabulary check fails.
-- Every Qwen of about 1B uses the Qwen3.5 tokenizer, so 0.8B is the "1B"
-  student.
+- **Qwen3.8-Flash-Next**, the first model PolyStrata lists. Its architecture
+  (`qwen4_exp`) isn't in mainline llama.cpp, nor in nixpkgs' b9190 used here.
+  PolyStrata runs it on its own engine, which on Linux it compiles for this
+  GPU against AMD's pre-release gfx1151 ROCm wheels. Its API returns up to 20
+  log-probabilities per token, for the tokens it generates; distillation needs
+  the distribution at every position of a given text.
+- **Qwen4-35B-A3B** keeps Qwen3.5's vocabulary (its tokenizer README says so,
+  and every regular token has the same id), but its architecture
+  (`qwen4_moe`) isn't in llama.cpp b9190 either, so its GGUF doesn't load.
+- The student: a "1B" model was asked for. Qwen3.5-0.8B is the smallest
+  Qwen3.5 and shares the teacher's tokenizer.
 
 ## Step 1: data (`data.py`)
 
@@ -55,8 +60,11 @@ first answer token. Loss and teacher logits cover only answers: 1.27M of the
 
 ## Step 2: the teacher's logits (`teacher.c`, `teacher.py`)
 
-llama.cpp's tools sample tokens or measure perplexity; none returns
-distributions over a given text. Its C API does: `teacher.c` loads the model
+llama.cpp's command-line tools generate text or score it. The nearest to
+what we need, `llama-perplexity --kl-divergence-base`, saves every position's
+distribution over fixed-size chunks of a text file, to compare two
+quantizations of a model; it doesn't pick out answer positions or keep a top
+k. Its C API gives exactly what we need: `teacher.c` loads the model
 (every layer on the GPU), runs each sequence in one `llama_decode` with an
 output requested at each answer position, and gets one row of 248,320 logits
 per position. Each row is reduced on the CPU (OpenMP, AVX2) to:
@@ -111,7 +119,7 @@ Each technique sits where it happens in the code:
   Padding is on the right, so a causal model's real tokens never attend to
   it, and no attention mask is needed.
 - **Token-weighted gradient accumulation.** Micro-batches accumulate into
-  optimizer steps of 16,384 answer tokens. Each micro-batch's loss sum is
+  optimizer steps of at least 16,384 answer tokens (18,600 on average here). Each micro-batch's loss sum is
   divided by its *step's* token count, so every token weighs the same
   whatever micro-batch it landed in. Dividing by each micro-batch's own count
   is a common, subtle bug.

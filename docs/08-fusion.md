@@ -70,7 +70,7 @@ Dispatches drop from 18 to 7 and barriers from 8 to 4. And X is read once.
 ## Making it fast: three measured steps
 
 The first version interpreted the program from a GPU buffer. It was correct
-and **disappointing: 3.80 ms, 141 GB/s**, against 5.56 ms unfused. That's
+and **disappointing: 3.80 ms, 141 GB/s**, against 5.59 ms unfused in the same run. That's
 faster, but not the 2× the analysis promised.
 
 **Step 1: read the machine code.** `RADV_DEBUG=shaders` dumps every kernel's
@@ -83,7 +83,7 @@ and scalar registers spilled. A GPU has no cheap indirect register access.
 **specialization constants**: values the driver treats as compile-time
 constants when it builds the pipeline. `[[unroll]]` plus constant opcodes and
 indices lets the driver's compiler (NIR/ACO) fold every `switch` and turn
-`reg[]` into plain registers. That's 777 instructions, none touching scratch memory, 3.48 ms
+`reg[]` into plain registers. That's 777 instructions with no spills, 3.48 ms
 and 154 GB/s. It is partial evaluation: an interpreter specialized to its
 program is a compiler (Futamura's first projection). Each new program
 compiles one new pipeline; the runtime caches pipelines by (kernel,
@@ -118,13 +118,13 @@ deserves as much suspicion as a surprising one.
 ## Compared with PyTorch
 
 `torch.compile` (Inductor) fuses element-wise chains into their neighbours,
-but its 5.1 ms is exactly two passes over X at 210 GB/s: the forward and
+but its 5.17 ms is exactly two passes over X at 208 GB/s: the forward and
 backward matrix-vector products stay separate kernels. Fusing across the forward/backward boundary needs the
 backward on the same graph as the forward plus a pass that pairs `X·w` with
 `Xᵀg`. Our tape has both by construction. The same idea at LLM scale is
 **FlashAttention** (attention scores never reach memory) and Liger's **fused
 linear cross-entropy** (the [tokens × vocab] logits never reach memory; lesson
-9 does a version of it in PyTorch).
+13 does a version of it in PyTorch).
 
 ## Limits, and the exercises they suggest
 

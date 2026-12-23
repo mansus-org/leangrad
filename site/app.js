@@ -44,8 +44,12 @@
     main.focus();
   });
 
+  // Views exist only on the main page. A source file's page has none, and
+  // there an address like #L-42 is a line to scroll to, so leave it alone.
   var missing = document.getElementById("missing");
+  var hasViews = !!document.querySelector(".view");
   function show(event) {
+    if (!hasViews) { markScrollable(); return; }
     var id = location.hash.slice(1);
     var view = id ? document.getElementById(id) : null;
     var known = view && view.classList.contains("view");

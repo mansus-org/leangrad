@@ -12,8 +12,9 @@ style, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
 
 ## Identity
 
-- **What it is:** the book in `docs/book.md`, as a website. The site is
-  generated from that file (`site/build.py`), so the two never disagree.
+- **What it is:** the main document of the project: the book, the course and
+  every source file, generated from `docs/` and the code (`site/build.py`),
+  so the site never disagrees with either.
 - **Personality:** patient, exact, plain-spoken. It explains; it never sells.
 - **Identity motif:** the book's visual grammar for computation. In every
   diagram about a computation, the forward direction is drawn in ink and the
@@ -53,8 +54,13 @@ border that carries meaning at least 6.5:1 against the page.
 - One column, about 42rem wide, with 16px gutters on phones. Rhythm 1: every
   chapter has the same structure, on purpose, because a textbook should be
   predictable.
-- Views: Contents (the default), one chapter at a time (`#ch-1` …
-  `#ch-18`), Glossary. Each chapter ends with previous/next links.
+- Views: Contents (the default), one chapter at a time (`#ch-1` to
+  `#ch-18`), Glossary, the course and one lesson at a time (`#lesson-1` to
+  `#lesson-14`), the code index, and how the book was checked. Chapters and
+  lessons end with previous/next links.
+- Code pages: one per source file, the same header and column, the file
+  name in the code font, a breadcrumb back to the code index, and the views
+  that explain the file. The source scrolls sideways in its own box.
 - Wide tables and diagrams scroll inside their own containers; the page never
   scrolls sideways.
 
@@ -70,6 +76,14 @@ border that carries meaning at least 6.5:1 against the page.
   above its natural size, and below 34rem it scrolls sideways in its own box
   instead of shrinking its text further.
 
+## Code
+
+- Highlighted at build time (Pygments), so pages need no script to read.
+- Syntax colours come from the palette, nothing new: comments in `--muted`
+  italic, keywords bold, strings in `--link`. The accent stays reserved for
+  gradients. Line numbers are muted, unselectable, and link to their line
+  (`#L-42`).
+
 ## Motion
 
 None beyond colour changes on hover and focus (MOTION 1). There is nothing to
@@ -80,5 +94,5 @@ pause, and `prefers-reduced-motion` has nothing to remove.
 - Every number shown was measured in this repository on the machine described
   in the book (Radeon 8060S). Unmeasured values are not shown.
 - No logo, no people, no testimonials. The product name is set as text.
-- Links to repository files render as code, not links, because the site has
-  no copy of the repository to link to.
+- File names in the text link to their code pages; the site holds every
+  source file, so the reader never needs the repository open.

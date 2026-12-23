@@ -1,7 +1,7 @@
 # 7. Measuring: what bounds a kernel, and how to benchmark honestly
 
 **Read:** `python/bench/perceptron.py`.
-**Run:** `cd python && uv run --group bench bench/perceptron.py` (about 10
+**Run:** `cd python && uv run --group bench bench/perceptron.py` (about 4
 minutes; the Lean rows each build a float64 CPU reference first).
 
 ## The roofline, in two numbers
@@ -57,14 +57,14 @@ One step at 131072 × 1024 float32 (X = 512 MiB), Radeon 8060S, PyTorch 2.15
 | LeanGrad, fused, direct Vulkan (Lean / Python) | **2.61** / 2.66 | 1 | 206 / 202 |
 | LeanGrad, fused, Kompute (Lean / Python) | 2.59 / 2.71 | 1 | 207 / 198 |
 
-Every engine's gradients matched PyTorch's to within 6e-9 to 3e-8 before
+Every engine's gradients matched PyTorch's to within 5e-9 to 3e-8 before
 timing.
 
 What to take from it:
 
 - **Unfused, we sit between eager and compiled PyTorch.** Both read X twice,
-  so the difference is kernel quality: about 193 GB/s for ours, 164 for
-  eager, 210 for Inductor's generated kernels.
+  so the difference is kernel quality: about 190 GB/s for ours, 161 for
+  eager, 208 for Inductor's generated kernels.
 - **Fusion beats everything by changing the algorithm, not the kernels.**
   One pass over X at about 200 GB/s is twice as fast as two passes at a
   similar rate. No amount of tuning the two-pass version gets there.

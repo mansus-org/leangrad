@@ -1,3 +1,10 @@
-# Only the built page goes into the image.
-*
-!site/index.html
+# The build reads the docs, the site's sources and every source file; leave
+# out git's data and what only local runs create.
+.git
+.lake
+**/__pycache__
+python/.venv
+python/.pytest_cache
+python/examples/work
+python/llm/work
+site/public

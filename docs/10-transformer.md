@@ -40,7 +40,7 @@ function without a concatenation op.
 
 The default model: d = 64, 4 heads, 2 blocks, feed-forward 128, about 100k
 parameters, on sequences of 128 characters. Its tape has 338 nodes, which the
-planner turns into 296 dispatches on 96 dependency levels. The four heads of a
+planner turns into 296 dispatches on 97 dependency levels (so 96 barriers). The four heads of a
 block land on the same levels and run side by side.
 
 ## The checks before training

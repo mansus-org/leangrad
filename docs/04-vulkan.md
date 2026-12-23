@@ -49,12 +49,16 @@ Kompute puts one after every dispatch (18).
 
 ## What it bought
 
-On the small perceptron (256 × 16), where overhead is everything:
+On the small perceptron (256 × 16), where overhead is everything
+(`lake exe perceptron --backend=... --fuse=...`; these move by about 10% from
+run to run):
 
 | backend | dispatches | barriers | ms/step |
 |---|---|---|---|
-| direct Vulkan, unfused | 18 | 8 | ~0.075 |
-| Kompute, unfused | 18 | 18 | ~0.11 |
+| direct Vulkan, unfused | 18 | 8 | 0.063 |
+| Kompute, unfused | 18 | 18 | 0.094 |
+| direct Vulkan, fused | 7 | 4 | 0.041 |
+| Kompute, fused | 7 | 7 | 0.066 |
 
 At 512 MiB the GPU work dwarfs all of this and the two backends tie
 (lesson 7). Abstractions cost the most where kernels are tiny, which is

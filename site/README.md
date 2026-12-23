@@ -1,56 +1,64 @@
-# site/: the book as a website
+# site/: the LeanGrad website
 
-`docs/book.md` rendered as a website: one page, one chapter on screen at a
-time, 20 figures, a light and a dark theme. Live at
-**https://leangrad.mansus.org**. It is generated from the book, so the two
-never disagree: edit `docs/book.md`, then rebuild.
+The website is the main document of this project: the book, the course, and
+every source file, readable without the repository. Live at
+**https://leangrad.mansus.org**. It is generated from `docs/` and from the
+code itself, so it always matches both.
 
 ```sh
 cd python
 uv run ../site/figures/make.py           # redraw the figures (CPU only)
-uv run --group site ../site/build.py     # write site/index.html
-python3 -m http.server 8765 --bind 127.0.0.1 --directory ../site   # then open http://127.0.0.1:8765
+uv run --group site ../site/build.py     # write site/public/
+python3 -m http.server 8765 --bind 127.0.0.1 --directory ../site/public   # then open http://127.0.0.1:8765
 ```
+
+What `site/public/` holds:
+
+| path | what |
+|---|---|
+| `index.html` | one page, one view at a time: the book's contents, its 18 chapters and glossary (`#ch-3`, `#glossary`), the course and its 14 lessons (`#course`, `#lesson-8`), the code index (`#code`), and how the book was checked (`#checked`) |
+| `code/<path>.html` | every source file, highlighted, with line numbers (`#L-42`) and the chapters and lessons that explain it |
+| `style.css`, `app.js` | the look and the little script there is |
+
+The sources here:
 
 | file | what |
 |---|---|
-| `DESIGN.md` | the look, and the reason for each choice: palette, type, layout, rules for figures |
-| `build.py` | splits the book at its headings, renders the Markdown, puts each figure where the book has a `<!-- figure: name \| caption -->` marker, writes the page |
+| `DESIGN.md` | the look, and the reason for each choice |
+| `build.py` | the generator: splits the book and lessons into views, renders Markdown (markdown-it-py) and code (Pygments), links file names to code pages and chapter or lesson numbers to their views, places the figures |
 | `style.css` | the styles; colours are tokens on `:root`, redefined for the dark theme |
-| `app.js` | about 60 lines: the theme switch, the tab title, focus after navigation, keyboard scrolling of wide boxes |
-| `figures/make.py` | draws the data figures from measurements and real outputs: the roofline, GEMM speeds, the planner's real levels, the trained model's attention, the learning-rate schedule, gradient descent |
-| `figures/diagrams.py` | draws the conceptual diagrams (tape, GPU, Vulkan, fusion, tiling, transformer block, KV cache, GRPO, distillation) |
+| `app.js` | the theme switch, the tab title, focus after navigation, keyboard scrolling of wide boxes |
+| `figures/make.py` | draws the data figures from measurements and real outputs |
+| `figures/diagrams.py` | draws the conceptual diagrams |
 | `figures/*.svg` | the drawings, generated: don't edit them by hand |
-| `index.html` | the complete page, generated: open it in a browser. It's what gets deployed |
 
 How it works, in brief:
 
-- **Chapters without a router.** All chapters are on the one page, hidden by
-  CSS except the one whose id is in the address (`#ch-3`): the `:target`
-  selector. The back button, bookmarks and links work with no JavaScript.
-- **Figures follow the theme.** The SVGs are inlined into the page and drawn
-  with CSS classes (`ink`, `grad`, `solid-link`, ...) instead of fixed
-  colours, so switching to the dark theme recolours them too.
-- **The visual grammar.** The forward computation is drawn in ink; gradients
-  and the backward pass in the accent colour, and only those.
-- **Honest numbers.** Data figures are drawn from measured values (each one
-  names the program that measured it) or computed from real code and models.
-  Rerun the benchmarks, update the numbers at the top of `figures/make.py`,
-  and redraw.
+- **Views without a router.** All views are on one page, hidden by CSS
+  except the one whose id is in the address: the `:target` selector. The back
+  button, bookmarks and links work with no JavaScript.
+- **Links do the cross-referencing.** In the text, a file name in backticks
+  becomes a link to its code page, and "chapter 3" or "lesson 8" a link to its
+  view. Each code page lists the views that mention it.
+- **Figures follow the theme.** The SVGs are inlined and drawn with CSS
+  classes instead of fixed colours, so the dark theme recolours them.
+- **Honest numbers.** Data figures come from measured values or are computed
+  from real code and models; `docs/verification.md` (the "How this book was
+  checked" view) records how every claim was checked.
 
 ## Deploying
 
 The repository deploys itself on the mansus.org k3s cluster (platform docs:
 `docs/app-platform/` in `mansus-org/k3s-hetzner-gitops`):
 
-- `Dockerfile` (at the root): busybox httpd serving `site/index.html` on port
-  8080. `.dockerignore` keeps everything else out of the image.
-- `.k3s/values.yaml`: the host (`leangrad.mansus.org`), the port, and the
+- `Dockerfile` (at the root): stage 1 runs `site/build.py` with the versions
+  pinned in `python/uv.lock`; stage 2 serves `site/public/` with busybox httpd
+  on port 8080.
+- `.k3s/values.yaml`: the host (`leangrad.mansus.org`), the port and the
   health check. Having this file is what makes the cluster deploy the repo.
 - `.github/workflows/deploy.yml`: on every push to `main`, builds the image
   and pushes it to GHCR as `sha-<commit>`; the cluster deploys that tag
   within a few minutes. A pull request gets a preview at
   `https://leangrad-pr-<number>.mansus.org`.
 
-So publishing a change to the book is: rebuild `site/index.html`, commit,
-push.
+So publishing a change, to the book or to the code, is: commit and push.

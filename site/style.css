@@ -39,7 +39,7 @@ h3 { font-size: 1.3rem; margin-block: 2.2rem 0.6rem; }
 p, ul, ol, dl, table, figure, pre { margin-block: 0 1.1rem; }
 li { margin-block: 0.25rem; }
 strong { font-weight: 700; }
-a { color: var(--link); text-underline-offset: 0.18em; }
+a { color: var(--link); text-underline-offset: 0.18em; overflow-wrap: anywhere; } /* long URLs wrap instead of widening the page */
 a:hover { text-decoration-thickness: 2px; }
 a, button, summary { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 2px; }
@@ -69,8 +69,8 @@ th { font-weight: 700; border-bottom-width: 2px; }
 .skip:focus { left: 16px; top: 8px; background: var(--paper); padding: 0.4rem 0.6rem; z-index: 1; }
 header.site { padding-block: 1.4rem 0.2rem; border-bottom: 1px solid var(--rule); margin-bottom: 2rem; }
 header.site .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
-header.site h1 { font-size: 1.35rem; margin: 0; }
-header.site h1 a { color: var(--ink); text-decoration: none; }
+header.site .title { font-size: 1.35rem; font-weight: 700; margin: 0; line-height: 1.25; }
+header.site .title a { color: var(--ink); text-decoration: none; }
 header.site nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.1rem; font-size: 1rem; }
 header.site nav a { min-height: 44px; display: inline-flex; align-items: center; }
 .tagline { color: var(--muted); margin: 0.2rem 0 0.8rem; font-size: 1rem; }
@@ -150,3 +150,41 @@ footer.site {
   color: var(--muted);
   font-size: 0.95rem;
 }
+
+/* Links whose text is code (file names): the code takes the link colour */
+a > code { color: var(--link); }
+
+/* The code index (#code) */
+.dirs { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; list-style: none; padding: 0; }
+.dirs a { display: inline-flex; min-height: 32px; align-items: center; }
+.dir { border-top: 1px solid var(--rule); margin-top: 2.2rem; padding-top: 0.4rem; }
+.dir h3 { margin-top: 0.6rem; }
+.readme h2 { font-size: 1.25rem; margin-block: 1.6rem 0.5rem; }
+.readme h3 { font-size: 1.1rem; margin-block: 1.2rem 0.4rem; }
+.files { list-style: none; padding-left: 0; }
+.files li { margin-block: 0.3rem; }
+.files a { display: inline-flex; min-height: 32px; align-items: center; }
+.meta { color: var(--muted); font-size: 0.95rem; }
+
+/* A source file's page */
+.code-page h1.file { font-family: var(--mono); font-size: 1.5rem; margin-block: 0.3rem 0.4rem; overflow-wrap: anywhere; }
+.code-page .meta { margin-block: 0 0.6rem; }
+.refs { margin-block: 0 1rem; }
+.code { background: var(--code-bg); border-radius: 4px; margin-block: 0.4rem 1.6rem; }
+.hltable { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+.hltable td { border: 0; padding: 0; vertical-align: top; }
+.hltable td.linenos { padding: 0 0.8rem 0 0.8rem; text-align: right; user-select: none; }
+.hltable td.code { width: 100%; padding-right: 0.8rem; }
+.hltable pre { margin: 0; padding: 0.8rem 0; background: none; border-radius: 0; overflow: visible; font-size: inherit; }
+.hltable td.linenos a { color: var(--muted); text-decoration: none; }
+.hltable td.linenos a:hover { color: var(--ink); }
+/* Syntax colours, from the palette: comments muted, keywords bold, strings in the link colour */
+.hl .c, .hl .c1, .hl .cm, .hl .cs, .hl .ch, .hl .cd { color: var(--muted); font-style: italic; }
+.hl .cp, .hl .cpf { color: var(--muted); }
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .kt, .hl .ow { font-weight: 700; }
+.hl .s, .hl .s1, .hl .s2, .hl .sb, .hl .sc, .hl .sd, .hl .se, .hl .sh, .hl .si, .hl .sx, .hl .sr,
+.hl .ss, .hl .dl, .hl .sa { color: var(--link); }
+.hl .gi { color: var(--link); }
+.hl .gd { color: var(--muted); text-decoration: line-through; }
+.hl .gh, .hl .gu { font-weight: 700; }
+.hl .err { color: inherit; border: 0; background: none; }
