@@ -1,0 +1,2199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The LeanGrad Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&family=Atkinson+Hyperlegible+Mono:wght@400;700&display=swap">
+<style>
+/* The LeanGrad Book: a calm textbook. Direction and reasons: site/DESIGN.md.
+   Layout: one reading column (about 65 characters), one view at a time. */
+:root {
+  --paper: #fcfcfd;
+  --ink: #1b1f27;
+  --muted: #4a5262;
+  --rule: #d8dce3;
+  --code-bg: #f1f3f6;
+  --link: #1f55a6;
+  --grad: #b0233c;
+  --text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --measure: 42rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14171c; --ink: #e6e9ee; --muted: #a9b1bf; --rule: #2c323c;
+    --code-bg: #1c2027; --link: #8cb4f0; --grad: #f07a8c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14171c; --ink: #e6e9ee; --muted: #a9b1bf; --rule: #2c323c;
+  --code-bg: #1c2027; --link: #8cb4f0; --grad: #f07a8c; color-scheme: dark;
+}
+
+/* Base */
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.125rem/1.6 var(--text);
+  margin: 0;
+  padding-inline: 16px;
+  padding-block: 0;
+}
+header.site, main, footer.site { max-width: var(--measure); margin-inline: auto; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h2 { font-size: 1.75rem; margin-block: 0.4rem 1.2rem; }
+h3 { font-size: 1.3rem; margin-block: 2.2rem 0.6rem; }
+p, ul, ol, dl, table, figure, pre { margin-block: 0 1.1rem; }
+li { margin-block: 0.25rem; }
+strong { font-weight: 700; }
+a { color: var(--link); text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+a, button, summary { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+[tabindex="-1"]:focus { outline: none; } /* headings and main receive focus only from script */
+
+/* Code: a different register of text */
+code, pre { font-family: var(--mono); font-size: 0.92em; }
+code { background: var(--code-bg); padding: 0.08em 0.3em; border-radius: 3px; overflow-wrap: anywhere; }
+pre {
+  background: var(--code-bg);
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  border-radius: 4px;
+  line-height: 1.45;
+}
+pre code { background: none; padding: 0; font-size: 0.88rem; overflow-wrap: normal; }
+
+/* Wide things scroll inside their own box; the page never scrolls sideways */
+.scroll { overflow-x: auto; max-width: 100%; }
+.scroll:focus-visible { outline-offset: 0; }
+table { border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 700; border-bottom-width: 2px; }
+
+/* Header and navigation */
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 16px; top: 8px; background: var(--paper); padding: 0.4rem 0.6rem; z-index: 1; }
+header.site { padding-block: 1.4rem 0.2rem; border-bottom: 1px solid var(--rule); margin-bottom: 2rem; }
+header.site .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
+header.site h1 { font-size: 1.35rem; margin: 0; }
+header.site h1 a { color: var(--ink); text-decoration: none; }
+header.site nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.1rem; font-size: 1rem; }
+header.site nav a { min-height: 44px; display: inline-flex; align-items: center; }
+.tagline { color: var(--muted); margin: 0.2rem 0 0.8rem; font-size: 1rem; }
+button {
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: var(--code-bg);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  min-height: 44px;
+  padding: 0 0.8rem;
+}
+button:hover { border-color: var(--ink); }
+button:active { background: var(--rule); }
+
+/* Views: show the one the address names (#ch-3), else the contents */
+.view { display: none; }
+.view:target, main:not(:has(.view:target)) #contents { display: block; }
+.view { scroll-margin-top: 1rem; }
+.missing { background: var(--code-bg); padding: 0.7rem 1rem; border-radius: 4px; }
+.part { color: var(--muted); margin: 0; font-size: 1rem; }
+
+/* Contents */
+.toc { padding-left: 1.6rem; }
+.toc li { margin-block: 0.35rem; }
+.toc a { display: inline-block; min-height: 32px; }
+
+/* Figures */
+.fig { margin-inline: 0; margin-block: 1.6rem 1.8rem; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 34rem; margin-inline: auto; }
+.fig figcaption { color: var(--muted); font-size: 0.95rem; margin-top: 0.6rem; }
+.fig-label { color: var(--ink); font-weight: 700; margin-right: 0.3rem; }
+@media (max-width: 40rem) { .fig svg { min-width: 30rem; } }
+/* Drawing classes used inside the SVGs */
+.fig text { font-family: var(--text); fill: var(--ink); font-size: 15px; }
+.fig text.mono { font-family: var(--mono); font-size: 14px; }
+.fig text.pre { white-space: pre; }
+.fig text.small { font-size: 13px; fill: var(--muted); }
+.fig text.grad { fill: var(--grad); stroke: none; }
+.fig text.link { fill: var(--link); }
+.fig .ink { stroke: var(--ink); fill: none; stroke-width: 1.5; }
+.fig .thin { stroke: var(--muted); fill: none; stroke-width: 1; }
+.fig .rule { stroke: var(--rule); fill: none; stroke-width: 1; }
+.fig .grad { stroke: var(--grad); fill: none; stroke-width: 1.8; }
+.fig .box { stroke: var(--ink); fill: var(--paper); stroke-width: 1.5; }
+.fig .soft { stroke: var(--muted); fill: var(--code-bg); stroke-width: 1; }
+.fig .solid { fill: var(--ink); stroke: none; }
+.fig .solid-link { fill: var(--link); stroke: none; }
+.fig .solid-muted { fill: var(--muted); stroke: none; }
+.fig .solid-grad { fill: var(--grad); stroke: none; }
+.fig .fill-code { fill: var(--code-bg); stroke: none; }
+.fig .outline { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+
+/* Chapter navigation */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  border-top: 1px solid var(--rule);
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+}
+.pager a { min-height: 44px; display: inline-flex; flex-direction: column; justify-content: center; }
+.pager a span { color: var(--muted); font-size: 0.9rem; }
+.pager .up { align-self: center; }
+
+/* Glossary */
+.glossary dt { font-weight: 700; margin-top: 0.9rem; }
+.glossary dd { margin: 0.15rem 0 0; }
+
+footer.site {
+  border-top: 1px solid var(--rule);
+  margin-top: 3rem;
+  padding-block: 1rem 2rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header class="site">
+<div class="bar">
+<h1><a href="#contents">The LeanGrad Book</a></h1>
+<nav aria-label="Book">
+<a href="#contents">Contents</a>
+<a href="#glossary">Glossary</a>
+<button type="button" id="theme">Theme: system</button>
+</nav>
+</div>
+<p class="tagline">Machine learning and GPU computing, from first principles.</p>
+</header>
+<main id="main" tabindex="-1">
+<p class="missing" id="missing" hidden>There is no page at that address. Here are the contents.</p>
+<section class="view" id="contents" aria-labelledby="contents-title">
+<h2 id="contents-title" tabindex="-1">Contents</h2>
+<p>This book explains everything in this repository, assuming only that you can
+program. No calculus beyond &quot;slope of a line&quot;, no GPU experience, no Lean. Read
+it alongside the course: the course says <em>what to run and what to
+change</em>; the book says <em>why any of it works</em>. Each chapter names the code it
+explains, so you can keep a file open next to it.</p>
+
+<h3>Part I: Learning is optimization</h3>
+<ol class="toc" start="1">
+<li><a href="#ch-1">Models, data and loss</a></li>
+<li><a href="#ch-2">Derivatives and gradient descent</a></li>
+<li><a href="#ch-3">The chain rule, run backwards: automatic differentiation</a></li>
+<li><a href="#ch-4">Trusting numbers: floating point and checking</a></li>
+</ol>
+<h3>Part II: Computers that do many things at once</h3>
+<ol class="toc" start="5">
+<li><a href="#ch-5">Why GPUs</a></li>
+<li><a href="#ch-6">How a GPU runs your code</a></li>
+<li><a href="#ch-7">Talking to a GPU: Vulkan</a></li>
+<li><a href="#ch-8">Parallel patterns</a></li>
+<li><a href="#ch-9">From a tape to GPU work</a></li>
+<li><a href="#ch-10">Making it fast</a></li>
+</ol>
+<h3>Part III: Language models</h3>
+<ol class="toc" start="11">
+<li><a href="#ch-11">Text as numbers</a></li>
+<li><a href="#ch-12">The transformer</a></li>
+<li><a href="#ch-13">Training at scale</a></li>
+<li><a href="#ch-14">Generating text</a></li>
+<li><a href="#ch-15">Teaching a model: fine-tuning, distillation, reinforcement learning</a></li>
+</ol>
+<h3>Part IV: The tools around the work</h3>
+<ol class="toc" start="16">
+<li><a href="#ch-16">Lean, for this repository</a></li>
+<li><a href="#ch-17">Reproducible environments: Nix and uv</a></li>
+<li><a href="#ch-18">How the repository fits together</a></li>
+</ol>
+<h3>Reference</h3>
+<ul class="toc"><li><a href="#glossary">Glossary</a></li></ul>
+</section><section class="view chapter" id="ch-1" aria-labelledby="ch-1-title">
+<p class="part">Part I: Learning is optimization</p>
+<h2 id="ch-1-title" tabindex="-1">1. Models, data and loss</h2>
+<p>A <strong>model</strong> is a function with adjustable numbers inside it. Those numbers are
+its <strong>parameters</strong> (or <em>weights</em>). The perceptron of <code>Examples/Perceptron.lean</code>
+is about the smallest useful one:</p>
+<pre><code>prediction = σ(x · w + b)
+</code></pre>
+<ul>
+<li><code>x</code> is one example's <strong>features</strong>: a list of n numbers describing it.</li>
+<li><code>w</code> (n numbers) and <code>b</code> (one number) are the parameters.</li>
+<li><code>x · w = x₁w₁ + x₂w₂ + … + xₙwₙ</code> is the <strong>dot product</strong>: a weighted sum,
+where each weight says how much its feature matters.</li>
+<li><code>σ(z) = 1 / (1 + e^(−z))</code> is the <strong>sigmoid</strong>, which squashes any number into
+(0, 1), so the prediction reads like a probability.</li>
+</ul>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 1.1"><svg style="max-width: 680px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 250" width="680" height="250" role="img" aria-label="A perceptron: a weighted sum of the features plus b, then the sigmoid">
+<title>A perceptron: a weighted sum of the features plus b, then the sigmoid</title>
+<defs><marker id="neuron-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="neuron-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="neuron-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<circle cx="60" cy="36" r="20" class="box"/>
+<text x="60" y="41" text-anchor="middle">x₁</text>
+<line x1="82" y1="36" x2="268.3" y2="108.6" class="ink" marker-end="url(#neuron-ink)"/>
+<text x="180.1" y="66.2" class="small" text-anchor="middle">w₁</text>
+<circle cx="60" cy="86" r="20" class="box"/>
+<text x="60" y="91" text-anchor="middle">x₂</text>
+<line x1="82" y1="86" x2="266.4" y2="115.6" class="ink" marker-end="url(#neuron-ink)"/>
+<text x="180.1" y="93.8" class="small" text-anchor="middle">w₂</text>
+<circle cx="60" cy="136" r="20" class="box"/>
+<text x="60" y="141" text-anchor="middle">x₃</text>
+<line x1="82" y1="136" x2="266.1" y2="123.3" class="ink" marker-end="url(#neuron-ink)"/>
+<text x="180.1" y="121.2" class="small" text-anchor="middle">w₃</text>
+<circle cx="60" cy="206" r="20" class="box"/>
+<text x="60" y="211" text-anchor="middle">xₙ</text>
+<line x1="82" y1="206" x2="268.3" y2="133.4" class="ink" marker-end="url(#neuron-ink)"/>
+<text x="180.1" y="159.8" class="small" text-anchor="middle">wₙ</text>
+<text x="60" y="177" text-anchor="middle">⋮</text>
+<text x="60" y="244" class="small" text-anchor="middle">features</text>
+<circle cx="300" cy="121" r="32" class="box"/>
+<text x="300" y="126" text-anchor="middle">Σ + b</text>
+<text x="300" y="177" class="small" text-anchor="middle">z = x · w + b</text>
+<line x1="334" y1="121" x2="398" y2="121" class="ink" marker-end="url(#neuron-ink)"/>
+<rect x="400" y="96" width="80" height="50" rx="4" class="box"/>
+<text x="440" y="126" text-anchor="middle">σ</text>
+<line x1="482" y1="121" x2="538" y2="121" class="ink" marker-end="url(#neuron-ink)"/>
+<rect x="540" y="96" width="120" height="50" rx="4" class="box"/>
+<text x="600" y="126" text-anchor="middle">prediction</text>
+<text x="600" y="167" class="small" text-anchor="middle">between 0 and 1</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 1.1</span> The perceptron. Each feature is multiplied by its weight, the products are added up together with b, and the sigmoid squashes the sum into a prediction between 0 and 1.</figcaption>
+</figure>
+<p><strong>Data</strong> is a pile of examples with known answers: inputs <code>x</code> and targets <code>y</code>.
+Stacking B examples as rows gives a matrix X with B rows and n columns, and the
+predictions for all of them at once are <code>σ(X·w + b)</code>, one per row.</p>
+<p>A <strong>loss</strong> is one number that says how wrong the model is on the data. The
+perceptron uses the mean squared error:</p>
+<pre><code>L(w, b) = mean over examples of (prediction − target)²
+</code></pre>
+<p>It is 0 when every prediction is exact and grows with every mistake. <strong>Training</strong>
+(or <strong>learning</strong>) means changing w and b to make L small. That is the whole
+idea. Everything in machine learning is a variation on &quot;pick a model, pick a
+loss, make the loss small&quot;, including language models, which only differ in
+the function (much bigger) and the loss (lesson 10).</p>
+<p>The example generates its data from a hidden &quot;teacher&quot; perceptron with known
+weights, so we know a perfect answer exists, and can check that training finds
+it: the learned <code>b</code> comes out at 0.4988 where the teacher used 0.5.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="up" href="#contents">Contents</a><a class="next" href="#ch-2"><span>Next</span> 2. Derivatives and gradient descent</a></nav>
+</section>
+<section class="view chapter" id="ch-2" aria-labelledby="ch-2-title">
+<p class="part">Part I: Learning is optimization</p>
+<h2 id="ch-2-title" tabindex="-1">2. Derivatives and gradient descent</h2>
+<p>How do you make L smaller when you can't see the shape of the function?
+Locally, by feel: try to find which direction is &quot;downhill&quot; and take a small
+step that way.</p>
+<p>The <strong>derivative</strong> of a function at a point is its slope there: how much the
+output changes per unit change of the input, for very small changes. For
+f(w) = w², the slope at w = 3 is 6: nudging w from 3 to 3.001 changes f by
+about 0.006.</p>
+<p>With many parameters, each has its own slope: the <strong>partial derivative</strong>
+∂L/∂wᵢ is how L changes when only wᵢ moves. Together, the partial derivatives
+of all parameters form the <strong>gradient</strong>, written ∇L or ∂L/∂w. It has the same
+shape as the parameters, and it points in the direction in which L <em>increases</em>
+fastest. So stepping against it decreases L fastest:</p>
+<pre><code>w ← w − lr · ∂L/∂w            (gradient descent)
+</code></pre>
+<p><code>lr</code>, the <strong>learning rate</strong>, is the step size. Too small and training crawls;
+too large and each step overshoots the valley and L goes up instead (change
+<code>lr</code> in <code>Examples/Perceptron.lean</code> to 40 and watch the loss). The perceptron
+uses lr = 4; the language model of lesson 10 uses Adam (<a href="#ch-13">chapter 13</a>) with
+3·10⁻³.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 2.1"><svg style="max-width: 680px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="Four steps of gradient descent with learning rate 0.3">
+<title>Four steps of gradient descent with learning rate 0.3</title>
+<defs><marker id="descent-step" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker></defs>
+<line x1="30.0" y1="260.0" x2="650.0" y2="260.0" class="thin"/>
+<polyline points="30.0,32.9 34.4,38.8 38.9,44.7 43.3,50.5 47.7,56.2 52.1,61.8 56.6,67.3 61.0,72.8 65.4,78.1 69.9,83.4 74.3,88.6 78.7,93.7 83.1,98.7 87.6,103.6 92.0,108.5 96.4,113.2 100.9,117.9 105.3,122.5 109.7,127.0 114.1,131.4 118.6,135.7 123.0,140.0 127.4,144.1 131.9,148.2 136.3,152.2 140.7,156.1 145.1,159.9 149.6,163.6 154.0,167.3 158.4,170.8 162.9,174.3 167.3,177.7 171.7,181.0 176.1,184.2 180.6,187.3 185.0,190.4 189.4,193.3 193.9,196.2 198.3,199.0 202.7,201.7 207.1,204.3 211.6,206.8 216.0,209.3 220.4,211.6 224.9,213.9 229.3,216.1 233.7,218.2 238.1,220.2 242.6,222.1 247.0,224.0 251.4,225.7 255.9,227.4 260.3,229.0 264.7,230.5 269.1,231.9 273.6,233.2 278.0,234.5 282.4,235.6 286.9,236.7 291.3,237.7 295.7,238.6 300.1,239.4 304.6,240.1 309.0,240.8 313.4,241.3 317.9,241.8 322.3,242.2 326.7,242.5 331.1,242.7 335.6,242.8 340.0,242.9 344.4,242.8 348.9,242.7 353.3,242.5 357.7,242.2 362.1,241.8 366.6,241.3 371.0,240.8 375.4,240.1 379.9,239.4 384.3,238.6 388.7,237.7 393.1,236.7 397.6,235.6 402.0,234.5 406.4,233.2 410.9,231.9 415.3,230.5 419.7,229.0 424.1,227.4 428.6,225.7 433.0,224.0 437.4,222.1 441.9,220.2 446.3,218.2 450.7,216.1 455.1,213.9 459.6,211.6 464.0,209.3 468.4,206.8 472.9,204.3 477.3,201.7 481.7,199.0 486.1,196.2 490.6,193.3 495.0,190.4 499.4,187.3 503.9,184.2 508.3,181.0 512.7,177.7 517.1,174.3 521.6,170.8 526.0,167.3 530.4,163.6 534.9,159.9 539.3,156.1 543.7,152.2 548.1,148.2 552.6,144.1 557.0,140.0 561.4,135.7 565.9,131.4 570.3,127.0 574.7,122.5 579.1,117.9 583.6,113.2 588.0,108.5 592.4,103.6 596.9,98.7 601.3,93.7 605.7,88.6 610.1,83.4 614.6,78.1 619.0,72.8 623.4,67.3 627.9,61.8 632.3,56.2 636.7,50.5 641.1,44.7 645.6,38.8 650.0,32.9" class="ink"/>
+<line x1="74.3" y1="88.6" x2="233.7" y2="218.2" class="grad" marker-end="url(#descent-step)"/>
+<line x1="233.7" y1="218.2" x2="297.5" y2="238.9" class="grad" marker-end="url(#descent-step)"/>
+<line x1="297.5" y1="238.9" x2="323.0" y2="242.2" class="grad" marker-end="url(#descent-step)"/>
+<line x1="323.0" y1="242.2" x2="333.2" y2="242.8" class="grad" marker-end="url(#descent-step)"/>
+<circle cx="74.3" cy="88.6" r="4.5" class="solid"/>
+<text x="64.3" y="92.6" class="small" text-anchor="end">w₀</text>
+<circle cx="233.7" cy="218.2" r="4.5" class="solid"/>
+<text x="223.7" y="222.2" class="small" text-anchor="end">w₁</text>
+<circle cx="297.5" cy="238.9" r="4.5" class="solid"/>
+<text x="287.5" y="242.9" class="small" text-anchor="end">w₂</text>
+<circle cx="323.0" cy="242.2" r="4.5" class="solid"/>
+<circle cx="333.2" cy="242.8" r="4.5" class="solid"/>
+<text x="211.6" y="34.0" class="small" text-anchor="start">L(w) = (w − 3)² + 1,  lr = 0.3</text>
+<text x="211.6" y="58.0" class="mono pre" text-anchor="start">step 0:  w = 0.00   L = 10.00</text>
+<text x="211.6" y="78.0" class="mono pre" text-anchor="start">step 1:  w = 1.80   L =  2.44</text>
+<text x="211.6" y="98.0" class="mono pre" text-anchor="start">step 2:  w = 2.52   L =  1.23</text>
+<text x="211.6" y="118.0" class="mono pre" text-anchor="start">step 3:  w = 2.81   L =  1.04</text>
+<text x="211.6" y="138.0" class="mono pre" text-anchor="start">step 4:  w = 2.92   L =  1.01</text>
+<text x="340.0" y="284.0" class="small" text-anchor="middle">the minimum: w = 3, L = 1</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 2.1</span> Gradient descent on L(w) = (w − 3)² + 1, starting from w = 0 with learning rate 0.3. Each step moves against the slope, so the steps shrink as the curve flattens near the minimum. The values are computed, not sketched.</figcaption>
+</figure>
+<p>Why does it work? Near a point, any smooth function looks like a straight
+line (that's what having a derivative means): L(w + δ) ≈ L(w) + ∇L · δ. With
+δ = −lr·∇L, the change is −lr·|∇L|², negative for small lr. Repeat until the
+gradient is (nearly) zero: a minimum, or at least a flat spot.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-1"><span>Previous</span> 1. Models, data and loss</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-3"><span>Next</span> 3. The chain rule, run backwards: automatic differentiation</a></nav>
+</section>
+<section class="view chapter" id="ch-3" aria-labelledby="ch-3-title">
+<p class="part">Part I: Learning is optimization</p>
+<h2 id="ch-3-title" tabindex="-1">3. The chain rule, run backwards: automatic differentiation</h2>
+<p>Writing derivatives by hand for every model would be miserable. Instead, the
+program computes them, exactly, from the code that computes the loss. That is
+<strong>automatic differentiation</strong>, and its key ingredient is the <strong>chain rule</strong>:
+the derivative of a composition is the product of the derivatives of the
+parts. If z = w·x and L = z², then</p>
+<pre><code>∂L/∂w = ∂L/∂z · ∂z/∂w = 2z · x
+</code></pre>
+<h3>Recording the computation: the tape</h3>
+<p>To apply the chain rule, the program needs the computation as data, a list of
+steps it can walk over. LeanGrad records a <strong>tape</strong> (<code>LeanGrad/Tape.lean</code>):</p>
+<pre><code>%0 = input X : [256, 16]
+%2 = param w : [16]
+%4 = matvec %0 %2 : [256]      z0 = X·w
+%5 = expand %3 : [256]         b, repeated for each row
+%6 = add %4 %5 : [256]         z = X·w + b
+%7 = sigmoid %6 : [256]
+%8 = sub %7 %1 : [256]         d = σ(z) − y
+%9 = mul %8 %8 : [256]
+%10 = sum %9 : []
+%11 = scale 0.0039 %10 : []    L = mean(d²)
+</code></pre>
+<p>Each node is one operation on whole <strong>tensors</strong> (arrays with a shape:
+<code>[256, 16]</code> is a 256 × 16 matrix, <code>[]</code> a single number). Each names its inputs
+by position (<code>%4</code> is node 4). Because a node can only use earlier nodes, the
+list is automatically in a valid evaluation order. This format has many names:
+tape, Wengert list, SSA (static single assignment), jaxpr in JAX, FX graph in
+PyTorch's compiler.</p>
+<h3>Walking backwards</h3>
+<p><strong>Forward mode</strong> would push derivatives from inputs to output, once per
+input: hopeless with thousands of parameters. <strong>Reverse mode</strong> goes the other
+way: start from the loss, whose derivative with respect to itself is 1, and
+walk the tape backwards. For each node, given g = ∂L/∂(its output), compute
+how much each of its inputs contributed. That is a <strong>vector-Jacobian product</strong>
+(VJP), and for each op it's a small formula (<code>vjp</code> in
+<code>LeanGrad/Autodiff.lean</code>):</p>
+<div class="scroll" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>op</th>
+<th>output</th>
+<th>gradient flowing to the inputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>add</td>
+<td>a + b</td>
+<td>a gets g, b gets g</td>
+</tr>
+<tr>
+<td>mul</td>
+<td>a ⊙ b</td>
+<td>a gets g ⊙ b, b gets g ⊙ a</td>
+</tr>
+<tr>
+<td>sigmoid</td>
+<td>s = σ(a)</td>
+<td>a gets g ⊙ s ⊙ (1 − s)</td>
+</tr>
+<tr>
+<td>matvec</td>
+<td>A·x</td>
+<td>x gets Aᵀ·g, A gets g ⊗ x</td>
+</tr>
+<tr>
+<td>sum</td>
+<td>Σ a</td>
+<td>every entry of a gets g</td>
+</tr>
+</tbody>
+</table></div>
+<p>(⊙ is entry-by-entry multiplication; Aᵀ is A transposed, rows swapped with
+columns; ⊗ is the outer product, a matrix of all products uᵢvⱼ.)</p>
+<p>One pass, in reverse, gives the gradient of <em>every</em> parameter at a cost of
+about two to three forward passes, whatever the number of parameters. That is
+why every neural network is trained with reverse mode, which is also called
+<strong>backpropagation</strong>.</p>
+<p>Two details matter:</p>
+<ul>
+<li><strong>Accumulation.</strong> If a value is used twice (<code>%9 = mul %8 %8</code> uses d twice),
+its gradient is the <em>sum</em> of the contributions from both uses. That's the
+multivariate chain rule, and forgetting it is a classic bug.</li>
+<li><strong>Pruning.</strong> Only nodes that lead back to a parameter need a gradient. The
+data X doesn't, so its gradient (as big as X itself, 512 MiB) is never built.</li>
+</ul>
+<h3>The backward pass is more tape</h3>
+<p>LeanGrad's <code>grad</code> doesn't compute numbers. It <em>appends nodes</em> to the tape that
+will compute the gradient when the tape runs. The backward pass is just more
+tape, so everything that runs tapes (CPU, GPU, the fusion pass of <a href="#ch-10">chapter 10</a>)
+handles it for free. JAX works the same way; PyTorch's eager mode instead
+builds the graph as code runs and executes the backward functions directly.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 3.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 322" width="700" height="322" role="img" aria-label="The perceptron's tape: the forward nodes, and the backward nodes that grad appends">
+<title>The perceptron's tape: the forward nodes, and the backward nodes that grad appends</title>
+<defs><marker id="tape-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="tape-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="tape-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="10" y="14" class="small" text-anchor="start">forward: recorded by the example</text>
+<rect x="10" y="24" width="44" height="26" rx="4" class="soft"/>
+<text x="32" y="42" class="mono" text-anchor="middle">X</text>
+<rect x="10" y="62" width="44" height="26" rx="4" class="soft"/>
+<text x="32" y="80" class="mono" text-anchor="middle">w</text>
+<line x1="56" y1="37" x2="78" y2="50" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="56" y1="75" x2="78" y2="64" class="ink" marker-end="url(#tape-ink)"/>
+<rect x="80" y="40" width="70" height="34" rx="4" class="box"/>
+<text x="115" y="62" class="mono" text-anchor="middle">matvec</text>
+<rect x="170" y="40" width="62" height="34" rx="4" class="box"/>
+<text x="201" y="62" class="mono" text-anchor="middle">add</text>
+<rect x="252" y="40" width="50" height="34" rx="4" class="box"/>
+<text x="277" y="62" class="mono" text-anchor="middle">σ</text>
+<rect x="322" y="40" width="56" height="34" rx="4" class="box"/>
+<text x="350" y="62" class="mono" text-anchor="middle">sub</text>
+<rect x="412" y="40" width="56" height="34" rx="4" class="box"/>
+<text x="440" y="62" class="mono" text-anchor="middle">mul</text>
+<rect x="488" y="40" width="56" height="34" rx="4" class="box"/>
+<text x="516" y="62" class="mono" text-anchor="middle">sum</text>
+<rect x="564" y="40" width="62" height="34" rx="4" class="box"/>
+<text x="595" y="62" class="mono" text-anchor="middle">scale</text>
+<line x1="152" y1="57" x2="168" y2="57" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="234" y1="57" x2="250" y2="57" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="304" y1="57" x2="320" y2="57" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="380" y1="51" x2="410" y2="51" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="380" y1="63" x2="410" y2="63" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="470" y1="57" x2="486" y2="57" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="546" y1="57" x2="562" y2="57" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="628" y1="57" x2="650" y2="57" class="ink" marker-end="url(#tape-ink)"/>
+<text x="664" y="62" class="mono" text-anchor="middle">L</text>
+<rect x="110" y="112" width="40" height="28" rx="4" class="soft"/>
+<text x="130" y="131" class="mono" text-anchor="middle">b</text>
+<line x1="152" y1="126" x2="168" y2="126" class="ink" marker-end="url(#tape-ink)"/>
+<rect x="170" y="110" width="62" height="32" rx="4" class="box"/>
+<text x="201" y="131" class="mono" text-anchor="middle">expand</text>
+<line x1="201" y1="108" x2="201" y2="76" class="ink" marker-end="url(#tape-ink)"/>
+<rect x="329" y="112" width="42" height="28" rx="4" class="soft"/>
+<text x="350" y="131" class="mono" text-anchor="middle">y</text>
+<line x1="350" y1="110" x2="350" y2="76" class="ink" marker-end="url(#tape-ink)"/>
+<line x1="10" y1="166" x2="690" y2="166" class="rule"/>
+<text x="10" y="188" class="small grad" text-anchor="start">backward: appended by grad, runs from right to left</text>
+<rect x="632" y="204" width="40" height="32" rx="4" class="box"/>
+<text x="652" y="225" class="mono" text-anchor="middle">1</text>
+<text x="652" y="256" class="small grad" text-anchor="middle">∂L/∂L</text>
+<rect x="552" y="204" width="60" height="32" rx="4" class="box"/>
+<text x="582" y="225" class="mono" text-anchor="middle">scale</text>
+<rect x="466" y="204" width="66" height="32" rx="4" class="box"/>
+<text x="499" y="225" class="mono" text-anchor="middle">expand</text>
+<rect x="388" y="190" width="58" height="28" rx="4" class="box"/>
+<text x="417" y="209" class="mono" text-anchor="middle">mul</text>
+<rect x="388" y="236" width="58" height="28" rx="4" class="box"/>
+<text x="417" y="255" class="mono" text-anchor="middle">mul</text>
+<rect x="314" y="204" width="54" height="32" rx="4" class="box"/>
+<text x="341" y="225" class="mono" text-anchor="middle">add</text>
+<rect x="222" y="204" width="72" height="32" rx="4" class="box"/>
+<text x="258" y="225" class="mono" text-anchor="middle">σ back</text>
+<rect x="150" y="190" width="52" height="28" rx="4" class="box"/>
+<text x="176" y="209" class="mono" text-anchor="middle">sum</text>
+<rect x="132" y="236" width="74" height="28" rx="4" class="box"/>
+<text x="169" y="255" class="mono" text-anchor="middle">mattvec</text>
+<text x="144" y="209" class="mono grad" text-anchor="end">∂L/∂b =</text>
+<text x="126" y="255" class="mono grad" text-anchor="end">∂L/∂w =</text>
+<line x1="630" y1="220" x2="614" y2="220" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="550" y1="220" x2="534" y2="220" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="464" y1="214" x2="448" y2="206" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="464" y1="226" x2="448" y2="248" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="386" y1="206" x2="370" y2="214" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="386" y1="248" x2="370" y2="226" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="312" y1="220" x2="296" y2="220" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="220" y1="214" x2="204" y2="206" class="grad" marker-end="url(#tape-grad)"/>
+<line x1="220" y1="226" x2="208" y2="246" class="grad" marker-end="url(#tape-grad)"/>
+<text x="417" y="286" class="small grad" text-anchor="middle">d was used twice: add both parts</text>
+<text x="10" y="312" class="small" text-anchor="start">X and y need no gradient, so none is built for them (pruning)</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 3.1</span> The perceptron's real tape. Top: the forward nodes the example records. Bottom: the nodes grad appends, read from right to left, starting from ∂L/∂L = 1. d is used twice, so its two contributions are added; X and y get no gradient at all.</figcaption>
+</figure>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-2"><span>Previous</span> 2. Derivatives and gradient descent</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-4"><span>Next</span> 4. Trusting numbers: floating point and checking</a></nav>
+</section>
+<section class="view chapter" id="ch-4" aria-labelledby="ch-4-title">
+<p class="part">Part I: Learning is optimization</p>
+<h2 id="ch-4-title" tabindex="-1">4. Trusting numbers: floating point and checking</h2>
+<p>Computers store real numbers as <strong>floating point</strong>: a sign, a few digits (the
+<em>mantissa</em>) and an exponent, like 6.02 × 10²³ but in binary. <code>float32</code> keeps
+about 7 decimal digits and <code>float64</code> about 16. Every operation rounds, which
+has odd consequences:</p>
+<ul>
+<li>(a + b) + c and a + (b + c) can differ in the last digits. Addition isn't
+associative, so any change in the order of a sum (more threads, a different
+kernel) changes results slightly. &quot;Correct&quot; means &quot;within a tolerance&quot;, never
+&quot;bit-identical&quot;, unless you fix the order (our GPU sums do).</li>
+<li>Subtracting nearly equal numbers loses digits (&quot;cancellation&quot;).</li>
+<li>exp(90) overflows float32. Softmax and cross-entropy subtract a row's
+maximum before exponentiating for this reason (chapters <a href="#ch-11">11</a> and <a href="#ch-12">12</a>).</li>
+</ul>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 4.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 236" width="700" height="236" role="img" aria-label="Bit layouts of float32, bfloat16 and float64, drawn to scale">
+<title>Bit layouts of float32, bfloat16 and float64, drawn to scale</title>
+<defs><marker id="floats-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="floats-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="floats-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="100" y="10" width="14" height="14" class="solid"/>
+<text x="120" y="22" class="small" text-anchor="start">sign</text>
+<rect x="172" y="10" width="14" height="14" class="solid-muted"/>
+<text x="192" y="22" class="small" text-anchor="start">exponent: the range</text>
+<rect x="349" y="10" width="14" height="14" class="outline"/>
+<text x="369" y="22" class="small" text-anchor="start">mantissa: the digits</text>
+<text x="10" y="65" class="mono" text-anchor="start">float32</text>
+<rect x="100" y="46" width="6" height="26" class="solid"/>
+<rect x="108" y="46" width="48" height="26" class="solid-muted"/>
+<rect x="158" y="46" width="138" height="26" class="outline"/>
+<text x="100" y="92" class="small" text-anchor="start">1 + 8 + 23 bits: about 7 decimal digits, numbers up to about 3·10³⁸</text>
+<text x="10" y="129" class="mono" text-anchor="start">bf16</text>
+<rect x="100" y="110" width="6" height="26" class="solid"/>
+<rect x="108" y="110" width="48" height="26" class="solid-muted"/>
+<rect x="158" y="110" width="42" height="26" class="outline"/>
+<text x="100" y="156" class="small" text-anchor="start">1 + 8 + 7 bits: 2 to 3 digits, but float32's range</text>
+<text x="10" y="193" class="mono" text-anchor="start">float64</text>
+<rect x="100" y="174" width="6" height="26" class="solid"/>
+<rect x="108" y="174" width="66" height="26" class="solid-muted"/>
+<rect x="176" y="174" width="312" height="26" class="outline"/>
+<text x="100" y="220" class="small" text-anchor="start">1 + 11 + 52 bits: about 16 digits, numbers up to about 10³⁰⁸</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 4.1</span> Three floating-point formats, drawn to scale. The exponent sets the range; the mantissa sets how many digits survive. bf16 (<a href="#ch-13">chapter 13</a>) keeps float32's range and gives up digits.</figcaption>
+</figure>
+<p>So how do we know <code>grad</code> is right? Two ways, both in this repository:</p>
+<ol>
+<li><strong>A reference interpreter</strong> (<code>LeanGrad/Cpu.lean</code>, <code>leangrad/cpu.py</code>) runs a
+tape in float64, one node at a time, as plainly as possible. Every fast path
+(GPU, fused, transformer) is compared against it.</li>
+<li><strong>Central differences</strong> (<code>LeanGrad/GradCheck.lean</code>): nudge one parameter
+entry by ±h and see how the loss moves:
+∂L/∂x ≈ (L(x + h) − L(x − h)) / 2h. With h = 10⁻⁵ this agrees with the
+true derivative to about 10⁻¹⁰, which is enough to catch any wrong VJP.
+<code>lake exe check</code> and <code>uv run --group test pytest</code> do it for every op.</li>
+</ol>
+<p>Errors are reported as <code>max |a − b| / max(1, |a|, |b|)</code>: relative error for
+big numbers and absolute error for small ones, so values near zero don't
+produce huge ratios.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-3"><span>Previous</span> 3. The chain rule, run backwards: automatic differentiation</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-5"><span>Next</span> 5. Why GPUs</a></nav>
+</section>
+<section class="view chapter" id="ch-5" aria-labelledby="ch-5-title">
+<p class="part">Part II: Computers that do many things at once</p>
+<h2 id="ch-5-title" tabindex="-1">5. Why GPUs</h2>
+<p>A CPU core runs one stream of instructions very fast, with big caches and
+clever prediction so that each instruction waits as little as possible.
+That's ideal for branchy, sequential code. A <strong>GPU</strong> makes the opposite trade.
+It has thousands of simple lanes that run the same instruction on different
+data, and it hides the wait for memory by switching to other work instead of
+predicting. That's ideal for &quot;the same arithmetic on millions of numbers&quot;,
+which is exactly what model training is.</p>
+<p>Two numbers describe any machine for this kind of work:</p>
+<ul>
+<li><strong>Memory bandwidth</strong>: how many bytes per second can move between memory and
+the processor. The Radeon 8060S in this machine shares 256-bit LPDDR5X-8000
+memory with the CPU: 256 GB/s on paper, about 200 GB/s in practice.</li>
+<li><strong>Peak compute</strong>: how many floating-point operations per second (FLOP/s).
+The 8060S has 40 compute units, and tens of TFLOP/s (10¹² FLOP/s) in
+float32, more in 16-bit formats.</li>
+</ul>
+<p>Their ratio decides everything. A kernel that does few operations per byte
+it reads is <strong>memory-bound</strong>: it finishes when the bytes have moved, and
+faster arithmetic wouldn't help. One that does many is <strong>compute-bound</strong>. The
+crossover here is around 100 FLOP per byte. <a href="#ch-10">Chapter 10</a>'s two case studies are
+one of each: the perceptron (0.5 FLOP/byte, memory-bound) and the matrix
+product (up to hundreds of FLOP/byte, compute-bound). This picture, time ≥
+max(bytes / bandwidth, FLOPs / peak), is called the <strong>roofline</strong>.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 5.1"><svg style="max-width: 680px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 380" width="680" height="380" role="img" aria-label="Roofline of this machine with four measured kernels">
+<title>Roofline of this machine with four measured kernels</title>
+<line x1="70.0" y1="20.0" x2="70.0" y2="324.0" class="rule"/>
+<text x="70.0" y="344.0" class="small" text-anchor="middle">0.1</text>
+<line x1="217.5" y1="20.0" x2="217.5" y2="324.0" class="rule"/>
+<text x="217.5" y="344.0" class="small" text-anchor="middle">1</text>
+<line x1="365.0" y1="20.0" x2="365.0" y2="324.0" class="rule"/>
+<text x="365.0" y="344.0" class="small" text-anchor="middle">10</text>
+<line x1="512.5" y1="20.0" x2="512.5" y2="324.0" class="rule"/>
+<text x="512.5" y="344.0" class="small" text-anchor="middle">100</text>
+<line x1="660.0" y1="20.0" x2="660.0" y2="324.0" class="rule"/>
+<text x="660.0" y="344.0" class="small" text-anchor="middle">1000</text>
+<line x1="70.0" y1="324.0" x2="660.0" y2="324.0" class="rule"/>
+<text x="62.0" y="329.0" class="small" text-anchor="end">10</text>
+<line x1="70.0" y1="248.0" x2="660.0" y2="248.0" class="rule"/>
+<text x="62.0" y="253.0" class="small" text-anchor="end">100</text>
+<line x1="70.0" y1="172.0" x2="660.0" y2="172.0" class="rule"/>
+<text x="62.0" y="177.0" class="small" text-anchor="end">1,000</text>
+<line x1="70.0" y1="96.0" x2="660.0" y2="96.0" class="rule"/>
+<text x="62.0" y="101.0" class="small" text-anchor="end">10,000</text>
+<line x1="70.0" y1="20.0" x2="660.0" y2="20.0" class="rule"/>
+<text x="62.0" y="25.0" class="small" text-anchor="end">100,000</text>
+<text x="365.0" y="372.0" class="small" text-anchor="middle">arithmetic intensity: FLOP per byte moved</text>
+<text x="16.0" y="172.0" class="small" text-anchor="middle" transform="rotate(-90.0 16.0 172.0)">GFLOP/s</text>
+<line x1="70.0" y1="293.0" x2="599.8" y2="20.0" class="ink"/>
+<text x="239.1" y="197.9" class="small" text-anchor="start" transform="rotate(-27.3 239.1 197.9)">memory roof: 256 GB/s</text>
+<line x1="70.0" y1="122.1" x2="660.0" y2="122.1" class="thin" stroke-dasharray="5 4"/>
+<text x="78.0" y="114.1" class="small" text-anchor="start">our fastest kernel: 4.5 TFLOP/s</text>
+<circle cx="217.5" cy="224.2" r="5" class="solid-link"/>
+<text x="227.5" y="242.2" class="small" text-anchor="start">perceptron step, fused</text>
+<circle cx="173.1" cy="249.4" r="5" class="solid-muted"/>
+<text x="183.1" y="269.4" class="small" text-anchor="start">perceptron step, unfused</text>
+<circle cx="546.7" cy="122.1" r="5" class="solid-link"/>
+<text x="536.7" y="144.1" class="small" text-anchor="end">tiled GEMM, n = 1024</text>
+<circle cx="546.7" cy="182.4" r="5" class="solid-muted"/>
+<text x="536.7" y="187.4" class="small" text-anchor="end">naive GEMM, n = 1024</text>
+<circle cx="591.1" cy="83.2" r="5" class="solid-muted"/>
+<text x="591.1" y="71.2" class="small" text-anchor="middle">PyTorch bf16, n = 1024</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 5.1</span> The roofline of this machine with five measured kernels (log scales). Kernels near the diagonal are limited by memory bandwidth. Fusing the perceptron step halved its bytes, which moved it right and up. The matrix products sit far from the diagonal: their limit is arithmetic, and how well the kernel organizes it. PyTorch's bfloat16 product uses the matrix cores, a higher ceiling than our float32 kernel can reach (16-bit numbers also halve the bytes, so its point sits further right).</figcaption>
+</figure>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-4"><span>Previous</span> 4. Trusting numbers: floating point and checking</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-6"><span>Next</span> 6. How a GPU runs your code</a></nav>
+</section>
+<section class="view chapter" id="ch-6" aria-labelledby="ch-6-title">
+<p class="part">Part II: Computers that do many things at once</p>
+<h2 id="ch-6-title" tabindex="-1">6. How a GPU runs your code</h2>
+<p>You write one function, the <strong>kernel</strong>, and launch it over a grid of
+<strong>threads</strong> (also called <em>invocations</em>). Each thread runs the same code and
+uses its index to pick its piece of work, like a loop body where the loop
+runs in parallel:</p>
+<pre><code>// elementwise.comp: thread i computes entry i
+uint i = gl_GlobalInvocationID.x;
+if (i &lt; n) o[i] = a[i] + b[i];
+</code></pre>
+<p>Threads are grouped:</p>
+<ul>
+<li>A <strong>workgroup</strong> is a block of threads (64 or 256 here) that runs on one
+<strong>compute unit</strong> (CU). Its threads can share fast on-chip memory (<code>shared</code>
+in GLSL; AMD calls it LDS) and wait for each other with <code>barrier()</code>.
+Different workgroups can't synchronize within one launch.</li>
+<li>Inside a workgroup, the hardware runs threads in <strong>subgroups</strong> that execute
+in lockstep: AMD calls them <em>waves</em> (64 lanes on this GPU), NVIDIA <em>warps</em>
+(32). Lanes of a subgroup can exchange values directly (<code>subgroupAdd</code> sums a
+value across all 64 lanes in a few instructions, no memory involved). If
+lanes of a subgroup take different branches of an <code>if</code>, both branches run
+with some lanes masked off: <strong>divergence</strong>, which costs time.</li>
+</ul>
+<p>Memory comes in levels, from fastest and smallest to slowest and biggest:</p>
+<div class="scroll" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>level</th>
+<th>where</th>
+<th>size</th>
+<th>used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>registers</td>
+<td>per thread</td>
+<td>~100 floats</td>
+<td>a thread's local variables</td>
+</tr>
+<tr>
+<td>shared memory (LDS)</td>
+<td>per workgroup</td>
+<td>64 KB</td>
+<td>data a workgroup works on together</td>
+</tr>
+<tr>
+<td>caches (L0, L1, L2, Infinity Cache)</td>
+<td>automatic</td>
+<td>KB to tens of MB</td>
+<td>recently used data</td>
+</tr>
+<tr>
+<td>DRAM</td>
+<td>the system's RAM</td>
+<td>GBs</td>
+<td>everything else</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 6.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 284" width="700" height="284" role="img" aria-label="How GPU threads are grouped, and the memory levels from fastest to largest">
+<title>How GPU threads are grouped, and the memory levels from fastest to largest</title>
+<defs><marker id="gpu-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="gpu-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="gpu-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="10" y="10" width="384" height="264" rx="4" class="soft"/>
+<text x="202" y="34" text-anchor="middle">the GPU: 40 compute units (CUs)</text>
+<rect x="26" y="48" width="70" height="38" rx="4" class="box"/>
+<text x="61" y="72" text-anchor="middle">CU 0</text>
+<rect x="106" y="48" width="70" height="38" rx="4" class="box"/>
+<text x="141" y="72" text-anchor="middle">CU 1</text>
+<rect x="186" y="48" width="70" height="38" rx="4" class="box"/>
+<text x="221" y="72" text-anchor="middle">CU 2</text>
+<text x="281" y="72" text-anchor="middle">…</text>
+<rect x="306" y="48" width="72" height="38" rx="4" class="box"/>
+<text x="342" y="72" text-anchor="middle">CU 39</text>
+<rect x="26" y="102" width="352" height="158" rx="4" class="box"/>
+<text x="202" y="124" class="small" text-anchor="middle">one workgroup of 256 threads, on one CU</text>
+<rect x="38" y="136" width="76" height="58" rx="4" class="soft"/>
+<text x="76" y="161.5" text-anchor="middle">subgroup</text>
+<text x="76" y="178.5" text-anchor="middle">64 lanes</text>
+<rect x="122" y="136" width="76" height="58" rx="4" class="soft"/>
+<text x="160" y="161.5" text-anchor="middle">subgroup</text>
+<text x="160" y="178.5" text-anchor="middle">64 lanes</text>
+<rect x="206" y="136" width="76" height="58" rx="4" class="soft"/>
+<text x="244" y="161.5" text-anchor="middle">subgroup</text>
+<text x="244" y="178.5" text-anchor="middle">64 lanes</text>
+<rect x="290" y="136" width="76" height="58" rx="4" class="soft"/>
+<text x="328" y="161.5" text-anchor="middle">subgroup</text>
+<text x="328" y="178.5" text-anchor="middle">64 lanes</text>
+<text x="202" y="220" class="small" text-anchor="middle">a subgroup's lanes run in lockstep</text>
+<text x="202" y="242" class="small" text-anchor="middle">the workgroup shares 64 KB of shared memory</text>
+<text x="560" y="22" class="small" text-anchor="middle">memory, fastest and smallest first</text>
+<rect x="490" y="34" width="140" height="50" rx="4" class="box"/>
+<text x="560" y="55.5" text-anchor="middle">registers</text>
+<text x="560" y="72.5" text-anchor="middle">per thread</text>
+<rect x="470" y="94" width="180" height="50" rx="4" class="box"/>
+<text x="560" y="115.5" text-anchor="middle">shared memory</text>
+<text x="560" y="132.5" text-anchor="middle">per workgroup, 64 KB</text>
+<rect x="450" y="154" width="220" height="50" rx="4" class="box"/>
+<text x="560" y="175.5" text-anchor="middle">caches</text>
+<text x="560" y="192.5" text-anchor="middle">automatic</text>
+<rect x="430" y="214" width="260" height="50" rx="4" class="box"/>
+<text x="560" y="235.5" text-anchor="middle">DRAM</text>
+<text x="560" y="252.5" text-anchor="middle">the system's memory</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 6.1</span> Left: how threads are grouped, from 64-lane subgroups to workgroups on one of the 40 compute units. Right: the memory levels, fastest and smallest at the top.</figcaption>
+</figure>
+<p>Three rules follow:</p>
+<ol>
+<li><strong>Coalescing.</strong> When neighbouring threads read neighbouring addresses, the
+hardware merges their reads into a few wide transactions. Every kernel here
+arranges its loops so that consecutive threads touch consecutive floats.</li>
+<li><strong>Latency hiding.</strong> A read from DRAM takes on the order of a microsecond.
+A CU keeps many subgroups resident and switches to another one while a
+subgroup waits. The number of resident subgroups is the <strong>occupancy</strong>, and
+it is limited by how many registers and how much shared memory each one
+needs. <a href="#ch-10">Chapter 10</a> shows a kernel that slowed down by 11% when launched
+with more subgroups than fit at once.</li>
+<li><strong>Reuse.</strong> Data loaded into registers or shared memory should be used as
+many times as possible before being thrown away. This is the whole idea of
+the tiled matrix product (<a href="#ch-10">chapter 10</a>).</li>
+</ol>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-5"><span>Previous</span> 5. Why GPUs</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-7"><span>Next</span> 7. Talking to a GPU: Vulkan</a></nav>
+</section>
+<section class="view chapter" id="ch-7" aria-labelledby="ch-7-title">
+<p class="part">Part II: Computers that do many things at once</p>
+<h2 id="ch-7-title" tabindex="-1">7. Talking to a GPU: Vulkan</h2>
+<p>The CPU can't call a kernel like a function. It <strong>records</strong> work into a
+<strong>command buffer</strong> (launch this kernel on these buffers; then wait; then
+launch that one), <strong>submits</strong> the buffer to a <strong>queue</strong>, and waits on a
+<strong>fence</strong>, a flag the GPU raises when it is done. <strong>Vulkan</strong> is the
+vendor-neutral standard API for this; CUDA (NVIDIA) and HIP (AMD) are
+vendor-specific ones with more conveniences. <code>gpu/tape_vk.c</code> is a complete
+runtime in about 500 lines, in six steps:</p>
+<ol>
+<li><strong>Devices.</strong> An <em>instance</em> (the Vulkan library), a <em>physical device</em> (a
+GPU, as the driver describes it), a <em>logical device</em> (our session with it),
+and a <em>queue</em> that accepts compute work.</li>
+<li><strong>Buffers.</strong> A buffer is a GPU array. Memory comes in <em>types</em> with
+properties: <code>DEVICE_LOCAL</code> (fast for the GPU), <code>HOST_VISIBLE</code> (the CPU can
+map it into its address space), <code>HOST_COHERENT</code> (no explicit flushes). On
+an integrated GPU like this one, a single type has all three, so the CPU
+writes inputs straight into the buffers kernels read and reads results the
+same way: <strong>zero-copy</strong>. A discrete GPU needs a staging copy across PCIe.</li>
+<li><strong>Layouts.</strong> Every kernel here shares one signature: up to 8 buffers at
+numbered <em>bindings</em>, plus 16 bytes of <strong>push constants</strong> (small arguments
+stored in the command buffer).</li>
+<li><strong>Pipelines.</strong> A kernel compiled for this GPU. Kernels are written in GLSL
+and compiled ahead of time to <strong>SPIR-V</strong>, a portable bytecode
+(<code>glslc</code>, driven by <code>lakefile.lean</code>). The driver compiles SPIR-V to machine
+code when the pipeline is created. <strong>Specialization constants</strong> are values
+fixed at that moment, so the driver can optimize for them (<a href="#ch-10">chapter 10</a>).</li>
+<li><strong>Dispatch.</strong> Record &quot;run kernel K with these buffers and push constants,
+on G workgroups&quot;. GPUs overlap consecutive kernels unless told not to, so
+when one kernel reads what an earlier one wrote, a <strong>barrier</strong> must sit
+between them. Barriers also stop useful overlap, so the runtime inserts one
+only where a dispatch touches a buffer written since the last barrier.</li>
+<li><strong>Run.</strong> Submit, wait on the fence. The recording is made once and replayed
+at every training step, so per-step CPU work is one submit and one wait.
+This is the same idea as CUDA Graphs.</li>
+</ol>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 7.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 292" width="700" height="292" role="img" aria-label="Set up once, record once, replay every training step">
+<title>Set up once, record once, replay every training step</title>
+<defs><marker id="vulkan-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="vulkan-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="vulkan-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="10" y="16" class="small" text-anchor="start">set up once</text>
+<rect x="10" y="26" width="90" height="48" rx="4" class="box"/>
+<text x="55" y="55" text-anchor="middle">instance</text>
+<rect x="120" y="26" width="90" height="48" rx="4" class="box"/>
+<text x="165" y="46.5" text-anchor="middle">physical</text>
+<text x="165" y="63.5" text-anchor="middle">device</text>
+<rect x="230" y="26" width="90" height="48" rx="4" class="box"/>
+<text x="275" y="55" text-anchor="middle">device</text>
+<rect x="340" y="26" width="90" height="48" rx="4" class="box"/>
+<text x="385" y="55" text-anchor="middle">queue</text>
+<line x1="102" y1="50" x2="118" y2="50" class="ink" marker-end="url(#vulkan-ink)"/>
+<line x1="212" y1="50" x2="228" y2="50" class="ink" marker-end="url(#vulkan-ink)"/>
+<line x1="322" y1="50" x2="338" y2="50" class="ink" marker-end="url(#vulkan-ink)"/>
+<rect x="470" y="26" width="100" height="48" rx="4" class="box"/>
+<text x="520" y="55" text-anchor="middle">buffers</text>
+<rect x="590" y="26" width="100" height="48" rx="4" class="box"/>
+<text x="640" y="46.5" text-anchor="middle">pipelines</text>
+<text x="640" y="63.5" text-anchor="middle">(SPIR-V)</text>
+<text x="10" y="106" class="small" text-anchor="start">record once: the command buffer</text>
+<rect x="10" y="116" width="86" height="36" rx="4" class="box"/>
+<text x="53" y="139" text-anchor="middle">dispatch</text>
+<rect x="104" y="116" width="86" height="36" rx="4" class="box"/>
+<text x="147" y="139" text-anchor="middle">dispatch</text>
+<rect x="198" y="116" width="66" height="36" rx="4" class="soft"/>
+<text x="231" y="139" class="small" text-anchor="middle">barrier</text>
+<rect x="272" y="116" width="86" height="36" rx="4" class="box"/>
+<text x="315" y="139" text-anchor="middle">dispatch</text>
+<rect x="366" y="116" width="66" height="36" rx="4" class="soft"/>
+<text x="399" y="139" class="small" text-anchor="middle">barrier</text>
+<rect x="440" y="116" width="86" height="36" rx="4" class="box"/>
+<text x="483" y="139" text-anchor="middle">dispatch</text>
+<rect x="534" y="116" width="40" height="36" rx="4" class="soft"/>
+<text x="554" y="139" text-anchor="middle">…</text>
+<text x="10" y="186" class="small" text-anchor="start">every training step</text>
+<rect x="10" y="196" width="130" height="44" rx="4" class="box"/>
+<text x="75" y="223" text-anchor="middle">write inputs</text>
+<rect x="190" y="196" width="110" height="44" rx="4" class="box"/>
+<text x="245" y="223" text-anchor="middle">submit</text>
+<rect x="350" y="196" width="140" height="44" rx="4" class="box"/>
+<text x="420" y="223" text-anchor="middle">wait on the fence</text>
+<rect x="540" y="196" width="140" height="44" rx="4" class="box"/>
+<text x="610" y="223" text-anchor="middle">read results</text>
+<line x1="142" y1="218" x2="188" y2="218" class="ink" marker-end="url(#vulkan-ink)"/>
+<line x1="302" y1="218" x2="348" y2="218" class="ink" marker-end="url(#vulkan-ink)"/>
+<line x1="492" y1="218" x2="538" y2="218" class="ink" marker-end="url(#vulkan-ink)"/>
+<path d="M 610 242 C 610 272, 75 272, 75 244" class="thin" marker-end="url(#vulkan-thin)"/>
+<text x="342" y="286" class="small" text-anchor="middle">replay for the next step</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 7.1</span> The life of the Vulkan runtime. Devices, buffers and pipelines are set up once; the command buffer is recorded once; every training step writes inputs, replays it, and reads results.</figcaption>
+</figure>
+<p>The repository also runs everything through <strong>Kompute</strong>, a C++ library that
+wraps Vulkan (<code>gpu/lean_kompute.cpp</code>), to show what an abstraction costs:
+staging copies and a barrier after every dispatch. On small problems it is
+about 2× slower than the direct runtime.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-6"><span>Previous</span> 6. How a GPU runs your code</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-8"><span>Next</span> 8. Parallel patterns</a></nav>
+</section>
+<section class="view chapter" id="ch-8" aria-labelledby="ch-8-title">
+<p class="part">Part II: Computers that do many things at once</p>
+<h2 id="ch-8-title" tabindex="-1">8. Parallel patterns</h2>
+<p>Almost every kernel is one of a handful of patterns (<code>gpu/kernels/</code>):</p>
+<ul>
+<li><strong>Map</strong> (element-wise): one thread per output entry. <code>add</code>, <code>mul</code>,
+<code>sigmoid</code>, <code>silu</code>. Trivially parallel, memory-bound.</li>
+<li><strong>Reduce</strong> (sum, max): combine many values into one. Within a workgroup,
+threads first reduce their own slice, then combine pairwise in log₂(threads)
+rounds through shared memory (<code>sum.comp</code>, <code>rows.glsl</code>), or across a
+subgroup with <code>subgroupAdd</code> (<code>matvec.comp</code>).</li>
+<li><strong>Two-pass reduce.</strong> To reduce across workgroups, which can't synchronize,
+each writes a partial result, and a second kernel adds the partials
+(<code>mattvec_partial.comp</code> then <code>segsum.comp</code>). Float <strong>atomics</strong>
+(<code>atomicAdd</code>) would do it in one pass, but in whatever order threads arrive,
+so results would change from run to run. We keep a fixed order.</li>
+<li><strong>Row-wise</strong>: one workgroup per row of a matrix, for ops that need a whole
+row (softmax needs the row's max and sum; RMSNorm its mean square)
+(<code>softmax.comp</code>, <code>rmsnorm.comp</code>, <code>cross_entropy.comp</code>).</li>
+<li><strong>Gather / scatter</strong>: read or write at computed indices. An embedding lookup
+gathers table rows by token id (<code>embed.comp</code>); its gradient scatters rows
+back, adding where several tokens hit the same row.</li>
+<li><strong>Tiled matrix product</strong>: <a href="#ch-10">chapter 10</a>.</li>
+</ul>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 8.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 244" width="700" height="244" role="img" aria-label="Tree reduction: 8 values summed in 3 rounds">
+<title>Tree reduction: 8 values summed in 3 rounds</title>
+<defs><marker id="reduce-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="reduce-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="reduce-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="20" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="34" class="mono" text-anchor="middle">3</text>
+<rect x="72" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="92" y="34" class="mono" text-anchor="middle">1</text>
+<rect x="124" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="144" y="34" class="mono" text-anchor="middle">4</text>
+<rect x="176" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="196" y="34" class="mono" text-anchor="middle">1</text>
+<rect x="228" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="248" y="34" class="mono" text-anchor="middle">5</text>
+<rect x="280" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="300" y="34" class="mono" text-anchor="middle">9</text>
+<rect x="332" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="352" y="34" class="mono" text-anchor="middle">2</text>
+<rect x="384" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="404" y="34" class="mono" text-anchor="middle">6</text>
+<text x="450" y="34" class="small" text-anchor="start">8 threads, one value each</text>
+<rect x="20" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="94" class="mono" text-anchor="middle">8</text>
+<line x1="40" y1="44" x2="40" y2="74" class="thin"/>
+<line x1="248" y1="44" x2="40" y2="74" class="thin"/>
+<rect x="72" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="92" y="94" class="mono" text-anchor="middle">10</text>
+<line x1="92" y1="44" x2="92" y2="74" class="thin"/>
+<line x1="300" y1="44" x2="92" y2="74" class="thin"/>
+<rect x="124" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="144" y="94" class="mono" text-anchor="middle">6</text>
+<line x1="144" y1="44" x2="144" y2="74" class="thin"/>
+<line x1="352" y1="44" x2="144" y2="74" class="thin"/>
+<rect x="176" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="196" y="94" class="mono" text-anchor="middle">7</text>
+<line x1="196" y1="44" x2="196" y2="74" class="thin"/>
+<line x1="404" y1="44" x2="196" y2="74" class="thin"/>
+<text x="450" y="94" class="small" text-anchor="start">round 1: thread t adds value t + 4</text>
+<rect x="20" y="134" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="154" class="mono" text-anchor="middle">14</text>
+<line x1="40" y1="104" x2="40" y2="134" class="thin"/>
+<line x1="144" y1="104" x2="40" y2="134" class="thin"/>
+<rect x="72" y="134" width="40" height="30" rx="4" class="box"/>
+<text x="92" y="154" class="mono" text-anchor="middle">17</text>
+<line x1="92" y1="104" x2="92" y2="134" class="thin"/>
+<line x1="196" y1="104" x2="92" y2="134" class="thin"/>
+<text x="450" y="154" class="small" text-anchor="start">round 2: thread t adds value t + 2</text>
+<rect x="20" y="194" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="214" class="mono" text-anchor="middle">31</text>
+<line x1="40" y1="164" x2="40" y2="194" class="thin"/>
+<line x1="92" y1="164" x2="40" y2="194" class="thin"/>
+<text x="450" y="214" class="small" text-anchor="start">round 3: thread 0 holds the sum</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 8.1</span> A tree reduction of 8 numbers, as sum.comp does it in shared memory. In each round, thread t adds the value half a row away into its own, then all threads wait at a barrier. log₂ 8 = 3 rounds.</figcaption>
+</figure>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-7"><span>Previous</span> 7. Talking to a GPU: Vulkan</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-9"><span>Next</span> 9. From a tape to GPU work</a></nav>
+</section>
+<section class="view chapter" id="ch-9" aria-labelledby="ch-9-title">
+<p class="part">Part II: Computers that do many things at once</p>
+<h2 id="ch-9-title" tabindex="-1">9. From a tape to GPU work</h2>
+<p><code>LeanGrad/Gpu/Plan.lean</code> turns a tape into a <strong>plan</strong>: buffers and dispatches.</p>
+<ul>
+<li><strong>Lowering.</strong> Each node becomes one or two dispatches and gets its own
+buffer. Every buffer is written exactly once per run, because the tape is SSA
+and so is the plan. That makes dependencies easy (&quot;who writes buffer b?&quot; has
+one answer) and leaves read-after-write as the only hazard.</li>
+<li><strong>Dead code.</strong> Starting from the requested outputs, walk back through the
+writers; dispatches never reached are dropped.</li>
+<li><strong>Levels.</strong> A dispatch's level is one more than the deepest level among the
+writers of its inputs. Dispatches on the same level are independent, so
+sorting by level lets the runtime put one barrier between consecutive
+levels and nowhere else. The unfused perceptron step has 18 dispatches on
+9 levels, so 8 barriers.</li>
+</ul>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 9.1"><svg style="max-width: 676px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 676 172" width="676" height="172" role="img" aria-label="The unfused perceptron step: 18 dispatches on 9 dependency levels">
+<title>The unfused perceptron step: 18 dispatches on 9 dependency levels</title>
+<text x="42.0" y="18.0" class="small" text-anchor="middle">level 0</text>
+<rect x="10" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="42.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">matvec</text>
+<rect x="10" y="66" width="64" height="28" rx="3" class="box"/>
+<text x="42.0" y="85.0" class="mono" style="font-size: 12px" text-anchor="middle">expand</text>
+<rect x="10" y="102" width="64" height="28" rx="3" class="box"/>
+<text x="42.0" y="121.0" class="mono" style="font-size: 12px" text-anchor="middle">fill</text>
+<text x="116.0" y="18.0" class="small" text-anchor="middle">level 1</text>
+<rect x="84" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="116.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">add</text>
+<rect x="84" y="66" width="64" height="28" rx="3" class="box"/>
+<text x="116.0" y="85.0" class="mono" style="font-size: 12px" text-anchor="middle">scale</text>
+<line x1="79.0" y1="26.0" x2="79.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="190.0" y="18.0" class="small" text-anchor="middle">level 2</text>
+<rect x="158" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="190.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">σ</text>
+<rect x="158" y="66" width="64" height="28" rx="3" class="box"/>
+<text x="190.0" y="85.0" class="mono" style="font-size: 12px" text-anchor="middle">expand</text>
+<line x1="153.0" y1="26.0" x2="153.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="264.0" y="18.0" class="small" text-anchor="middle">level 3</text>
+<rect x="232" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="264.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">sub</text>
+<line x1="227.0" y1="26.0" x2="227.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="338.0" y="18.0" class="small" text-anchor="middle">level 4</text>
+<rect x="306" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="338.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">mul</text>
+<rect x="306" y="66" width="64" height="28" rx="3" class="box"/>
+<text x="338.0" y="85.0" class="mono" style="font-size: 12px" text-anchor="middle">mul</text>
+<rect x="306" y="102" width="64" height="28" rx="3" class="box"/>
+<text x="338.0" y="121.0" class="mono" style="font-size: 12px" text-anchor="middle">mul</text>
+<line x1="301.0" y1="26.0" x2="301.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="412.0" y="18.0" class="small" text-anchor="middle">level 5</text>
+<rect x="380" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="412.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">sum</text>
+<rect x="380" y="66" width="64" height="28" rx="3" class="box"/>
+<text x="412.0" y="85.0" class="mono" style="font-size: 12px" text-anchor="middle">add</text>
+<line x1="375.0" y1="26.0" x2="375.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="486.0" y="18.0" class="small" text-anchor="middle">level 6</text>
+<rect x="454" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="486.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">scale</text>
+<rect x="454" y="66" width="64" height="28" rx="3" class="box"/>
+<text x="486.0" y="85.0" class="mono" style="font-size: 12px" text-anchor="middle">σ back</text>
+<line x1="449.0" y1="26.0" x2="449.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="560.0" y="18.0" class="small" text-anchor="middle">level 7</text>
+<rect x="528" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="560.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">sum</text>
+<rect x="528" y="66" width="64" height="28" rx="3" class="box"/>
+<text x="560.0" y="85.0" class="mono" style="font-size: 12px" text-anchor="middle">mattvec</text>
+<line x1="523.0" y1="26.0" x2="523.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="634.0" y="18.0" class="small" text-anchor="middle">level 8</text>
+<rect x="602" y="30" width="64" height="28" rx="3" class="box"/>
+<text x="634.0" y="49.0" class="mono" style="font-size: 12px" text-anchor="middle">segsum</text>
+<line x1="597.0" y1="26.0" x2="597.0" y2="142.0" class="grad" stroke-dasharray="4 3"/>
+<text x="10.0" y="164.0" class="small" text-anchor="start">18 dispatches; a dashed line is a barrier (8 in all). Dispatches in one column never depend on each other.</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 9.1</span> The unfused perceptron step as the planner orders it: 18 dispatches on 9 dependency levels, with a barrier only between levels.</figcaption>
+</figure>
+<p><code>LeanGrad/Gpu/Backend.lean</code> then records the plan on a backend once, and
+<code>Compiled.run</code> replays it.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-8"><span>Previous</span> 8. Parallel patterns</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-10"><span>Next</span> 10. Making it fast</a></nav>
+</section>
+<section class="view chapter" id="ch-10" aria-labelledby="ch-10-title">
+<p class="part">Part II: Computers that do many things at once</p>
+<h2 id="ch-10-title" tabindex="-1">10. Making it fast</h2>
+<p>The rule is to <strong>measure first</strong>: find what limits the program, and only then
+change it. Two case studies follow.</p>
+<h3>Case 1: the perceptron, a memory-bound step</h3>
+<p>One training step on X = 131072 × 1024 float32 (512 MiB) costs, on this
+machine:</p>
+<div class="scroll" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>engine</th>
+<th>ms/step</th>
+<th>passes over X</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyTorch eager</td>
+<td>6.66</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>torch.compile</code></td>
+<td>5.17</td>
+<td>2</td>
+</tr>
+<tr>
+<td>LeanGrad, one kernel per node</td>
+<td>5.60</td>
+<td>2</td>
+</tr>
+<tr>
+<td>LeanGrad, fused</td>
+<td><strong>2.61</strong></td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<p>PyTorch and our unfused plan both read X twice: forward in X·w, backward in
+Xᵀ·g. That's the whole cost, because everything else is a vector 1,024× smaller.
+The faster engines just move those 1 GiB more efficiently.</p>
+<p><strong>Fusion</strong> changes the algorithm instead. Between the two reads, every
+operation is <em>row-local</em>: row r's numbers depend only on row r. So a single
+kernel can load row r once, compute its dot product, run the per-row part of
+the forward and backward passes on single numbers, and add the row's
+contribution to Xᵀ·g while the row is still in registers. X is read once, and
+the step runs about twice as fast as anything that reads it twice.
+<code>LeanGrad/Gpu/Fusion.lean</code> finds such regions on the tape automatically and
+compiles them into a small per-row program that the <code>rowfused</code> kernel runs.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 10.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 286" width="700" height="286" role="img" aria-label="Unfused, the step reads X twice; fused, it reads each row once">
+<title>Unfused, the step reads X twice; fused, it reads each row once</title>
+<defs><marker id="fusion-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="fusion-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="fusion-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="10" y="18" class="small" text-anchor="start">one kernel per node: X is read twice</text>
+<rect x="10" y="30" width="110" height="60" rx="4" class="soft"/>
+<text x="65" y="56.5" text-anchor="middle">X in memory</text>
+<text x="65" y="73.5" text-anchor="middle">512 MiB</text>
+<rect x="160" y="42" width="90" height="36" rx="4" class="box"/>
+<text x="205" y="65" class="mono" text-anchor="middle">matvec</text>
+<rect x="290" y="42" width="150" height="36" rx="4" class="box"/>
+<text x="365" y="65" text-anchor="middle">row-wise nodes</text>
+<rect x="480" y="42" width="100" height="36" rx="4" class="box"/>
+<text x="530" y="65" class="mono" text-anchor="middle">mattvec</text>
+<line x1="122" y1="60" x2="158" y2="60" class="ink" marker-end="url(#fusion-ink)"/>
+<line x1="252" y1="60" x2="288" y2="60" class="ink" marker-end="url(#fusion-ink)"/>
+<line x1="442" y1="60" x2="478" y2="60" class="ink" marker-end="url(#fusion-ink)"/>
+<path d="M 65 92 C 65 128, 530 128, 530 82" class="ink" marker-end="url(#fusion-ink)"/>
+<text x="300" y="142" class="small" text-anchor="middle">the second read of X: 512 MiB more</text>
+<text x="10" y="172" class="small" text-anchor="start">fused (rowfused.comp): X is read once</text>
+<rect x="10" y="186" width="110" height="60" rx="4" class="soft"/>
+<text x="65" y="212.5" text-anchor="middle">X in memory</text>
+<text x="65" y="229.5" text-anchor="middle">512 MiB</text>
+<rect x="160" y="186" width="530" height="90" rx="4" class="box"/>
+<text x="425" y="206" class="small" text-anchor="middle">for each row r, in one subgroup's registers:</text>
+<rect x="176" y="218" width="150" height="40" rx="4" class="soft"/>
+<text x="251" y="243" class="mono" text-anchor="middle">z = X[r] · w</text>
+<rect x="348" y="218" width="150" height="40" rx="4" class="soft"/>
+<text x="423" y="243" class="mono" text-anchor="middle">row program</text>
+<line x1="328" y1="238" x2="346" y2="238" class="ink" marker-end="url(#fusion-ink)"/>
+<rect x="520" y="218" width="150" height="40" rx="4" class="soft"/>
+<text x="595" y="243" class="mono" text-anchor="middle">Xᵀg += g·X[r]</text>
+<line x1="500" y1="238" x2="518" y2="238" class="ink" marker-end="url(#fusion-ink)"/>
+<line x1="122" y1="216" x2="174" y2="236" class="ink" marker-end="url(#fusion-ink)"/>
+<text x="65" y="266" class="small" text-anchor="middle">each row read once</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 10.1</span> Why fusion halves the time of this step. Unfused, X is read by the forward matvec and again by the backward mattvec. Fused, each row is read once and everything between the two reads happens in registers.</figcaption>
+</figure>
+<p>Getting the fused kernel fast took three measured steps (the full story is
+in lesson 8):</p>
+<ol>
+<li><strong>The interpreter was slow</strong> (141 GB/s). Reading the machine code
+(<code>RADV_DEBUG=shaders</code>) showed why: indexing registers with values read from
+memory compiled into branch trees, 3,555 instructions in all.</li>
+<li><strong>Specialization constants</strong> gave the program to the driver's compiler as
+constants. It unrolled the interpreter and folded every branch, leaving 728
+instructions: 154 GB/s.</li>
+<li><strong>Launch size.</strong> A sweep over the number of subgroups found the best
+launch: 448 to 512 subgroups, 2.69 ms. Fewer leave memory idle (256: 3.31
+ms). More don't all fit on the GPU at once (occupancy), so the extras wait
+for a second round, and each adds partial results to combine (1024: 3.27
+ms). Along the way, a build bug meant one &quot;improvement&quot; was never actually
+compiled, and its &quot;no effect&quot; measurement was wrong. Lesson 8 tells the
+story: always check that the code you measure is the code you changed.</li>
+</ol>
+<h3>Case 2: the matrix product, a compute-bound kernel</h3>
+<p>C = A·B for n × n matrices does 2n³ operations on 3n² numbers, so each number
+can be reused about n times. The naive kernel (one thread per entry of C)
+reads every input from memory again at each use, and is far from the
+hardware's capability. The <strong>tiled</strong> kernel (<code>gemm.comp</code>):</p>
+<ul>
+<li>each workgroup computes a 64 × 64 tile of C;</li>
+<li>it walks the inner dimension 16 at a time, loading a 64 × 16 block of A and
+a 16 × 64 block of B into shared memory once;</li>
+<li>each of its 256 threads computes a 4 × 4 block of the tile from those, in
+registers.</li>
+</ul>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 10.2"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 306" width="700" height="306" role="img" aria-label="Tiled matrix product: one workgroup computes one 64 × 64 tile of C">
+<title>Tiled matrix product: one workgroup computes one 64 × 64 tile of C</title>
+<defs><marker id="tiling-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="tiling-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="tiling-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="190" y="20" width="160" height="120" rx="4" class="soft"/>
+<rect x="240" y="20" width="40" height="120" class="solid-link" fill-opacity="0.3"/>
+<rect x="240" y="60" width="40" height="22" class="solid-link" fill-opacity="0.85"/>
+<text x="270" y="13" class="small" text-anchor="middle">B (k × n)</text>
+<rect x="20" y="160" width="120" height="120" rx="4" class="soft"/>
+<rect x="20" y="180" width="120" height="40" class="solid-link" fill-opacity="0.3"/>
+<rect x="60" y="180" width="22" height="40" class="solid-link" fill-opacity="0.85"/>
+<text x="80" y="298" class="small" text-anchor="middle">A (m × k)</text>
+<rect x="190" y="160" width="160" height="120" rx="4" class="soft"/>
+<rect x="240" y="180" width="40" height="40" class="solid-link"/>
+<text x="270" y="298" class="small" text-anchor="middle">C (m × n)</text>
+<line x1="142" y1="200" x2="236" y2="200" class="ink" marker-end="url(#tiling-ink)"/>
+<line x1="260" y1="142" x2="260" y2="176" class="ink" marker-end="url(#tiling-ink)"/>
+<rect x="400" y="40" width="290" height="96" rx="4" class="box"/>
+<text x="545" y="64" class="small" text-anchor="middle">each step, into shared memory:</text>
+<text x="545" y="90" class="mono" text-anchor="middle">a 64 × 16 slice of A and</text>
+<text x="545" y="110" class="mono" text-anchor="middle">a 16 × 64 slice of B</text>
+<rect x="400" y="166" width="290" height="96" rx="4" class="box"/>
+<text x="545" y="190" class="small" text-anchor="middle">then each of the 256 threads:</text>
+<text x="545" y="216" class="mono" text-anchor="middle">updates a 4 × 4 block</text>
+<text x="545" y="236" class="mono" text-anchor="middle">of the tile, in registers</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 10.2</span> The tiled kernel. The shaded rows of A and columns of B produce the dark tile of C. At each step the workgroup copies one 64 × 16 slice of A and one 16 × 64 slice of B (dark) into shared memory, and every thread updates its 4 × 4 block of the tile.</figcaption>
+</figure>
+<p>So every number loaded from memory is used 64 times from shared memory and
+every number in shared memory 4 times from registers. Measured, in GFLOP/s
+(ours in float32; PyTorch in float32 and in bfloat16):</p>
+<div class="scroll" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>n</th>
+<th style="text-align:right">naive</th>
+<th style="text-align:right">tiled</th>
+<th style="text-align:right">PyTorch float32</th>
+<th style="text-align:right">PyTorch bfloat16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>256</td>
+<td style="text-align:right">375</td>
+<td style="text-align:right">544</td>
+<td style="text-align:right">630</td>
+<td style="text-align:right">725</td>
+</tr>
+<tr>
+<td>512</td>
+<td style="text-align:right">879</td>
+<td style="text-align:right"><strong>2,567</strong></td>
+<td style="text-align:right">1,156</td>
+<td style="text-align:right">2,076</td>
+</tr>
+<tr>
+<td>1024</td>
+<td style="text-align:right">729</td>
+<td style="text-align:right"><strong>4,536</strong></td>
+<td style="text-align:right">1,430</td>
+<td style="text-align:right">14,747</td>
+</tr>
+<tr>
+<td>2048</td>
+<td style="text-align:right">445</td>
+<td style="text-align:right"><strong>3,920</strong></td>
+<td style="text-align:right">3,044</td>
+<td style="text-align:right">22,609</td>
+</tr>
+<tr>
+<td>4096</td>
+<td style="text-align:right">skipped (too slow)</td>
+<td style="text-align:right"><strong>3,784</strong></td>
+<td style="text-align:right">3,132</td>
+<td style="text-align:right">23,657</td>
+</tr>
+</tbody>
+</table></div>
+<p>Median of three runs. PyTorch's numbers move a lot from run to run (float32
+at n = 1024: 572 to 1,932), ours by up to 16%. The tiled kernel matches numpy
+within 4e-4 at every size.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 10.3"><svg style="max-width: 680px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 340" width="680" height="340" role="img" aria-label="Matrix multiplication speed in GFLOP/s, by matrix size">
+<title>Matrix multiplication speed in GFLOP/s, by matrix size</title>
+<line x1="70.0" y1="290.0" x2="530.0" y2="290.0" class="rule"/>
+<text x="62.0" y="295.0" class="small" text-anchor="end">300</text>
+<line x1="70.0" y1="219.4" x2="530.0" y2="219.4" class="rule"/>
+<text x="62.0" y="224.4" class="small" text-anchor="end">1,000</text>
+<line x1="70.0" y1="155.0" x2="530.0" y2="155.0" class="rule"/>
+<text x="62.0" y="160.0" class="small" text-anchor="end">3,000</text>
+<line x1="70.0" y1="84.4" x2="530.0" y2="84.4" class="rule"/>
+<text x="62.0" y="89.4" class="small" text-anchor="end">10,000</text>
+<line x1="70.0" y1="20.0" x2="530.0" y2="20.0" class="rule"/>
+<text x="62.0" y="25.0" class="small" text-anchor="end">30,000</text>
+<text x="70.0" y="312.0" class="small" text-anchor="middle">256</text>
+<text x="185.0" y="312.0" class="small" text-anchor="middle">512</text>
+<text x="300.0" y="312.0" class="small" text-anchor="middle">1024</text>
+<text x="415.0" y="312.0" class="small" text-anchor="middle">2048</text>
+<text x="530.0" y="312.0" class="small" text-anchor="middle">4096</text>
+<text x="300.0" y="334.0" class="small" text-anchor="middle">n: multiplying two n × n matrices</text>
+<text x="16.0" y="155.0" class="small" text-anchor="middle" transform="rotate(-90.0 16.0 155.0)">GFLOP/s (log scale)</text>
+<polyline points="70.0,276.9 185.0,227.0 300.0,237.9 415.0,266.9" class="thin" stroke-dasharray="5 4"/>
+<circle cx="70.0" cy="276.9" r="3.5" class="solid-muted"/>
+<circle cx="185.0" cy="227.0" r="3.5" class="solid-muted"/>
+<circle cx="300.0" cy="237.9" r="3.5" class="solid-muted"/>
+<circle cx="415.0" cy="266.9" r="3.5" class="solid-muted"/>
+<polyline points="70.0,246.5 185.0,210.9 300.0,198.4 415.0,154.1 530.0,152.5" class="thin"/>
+<circle cx="70.0" cy="246.5" r="3.5" class="solid-muted"/>
+<circle cx="185.0" cy="210.9" r="3.5" class="solid-muted"/>
+<circle cx="300.0" cy="198.4" r="3.5" class="solid-muted"/>
+<circle cx="415.0" cy="154.1" r="3.5" class="solid-muted"/>
+<circle cx="530.0" cy="152.5" r="3.5" class="solid-muted"/>
+<polyline points="70.0,238.3 185.0,176.6 300.0,61.6 415.0,36.6 530.0,33.9" class="thin" stroke-dasharray="1 3" stroke-linecap="round"/>
+<circle cx="70.0" cy="238.3" r="3.5" class="solid-muted"/>
+<circle cx="185.0" cy="176.6" r="3.5" class="solid-muted"/>
+<circle cx="300.0" cy="61.6" r="3.5" class="solid-muted"/>
+<circle cx="415.0" cy="36.6" r="3.5" class="solid-muted"/>
+<circle cx="530.0" cy="33.9" r="3.5" class="solid-muted"/>
+<polyline points="70.0,255.1 185.0,164.1 300.0,130.8 415.0,139.3 530.0,141.4" class="ink" style="stroke: var(--link); stroke-width: 2.5"/>
+<circle cx="70.0" cy="255.1" r="3.5" class="solid-link"/>
+<circle cx="185.0" cy="164.1" r="3.5" class="solid-link"/>
+<circle cx="300.0" cy="130.8" r="3.5" class="solid-link"/>
+<circle cx="415.0" cy="139.3" r="3.5" class="solid-link"/>
+<circle cx="530.0" cy="141.4" r="3.5" class="solid-link"/>
+<text x="540.0" y="38.9" class="small" text-anchor="start">PyTorch bfloat16</text>
+<text x="540.0" y="146.4" class="link" text-anchor="start">LeanGrad tiled</text>
+<text x="540.0" y="164.4" class="small" text-anchor="start">PyTorch float32</text>
+<text x="425.0" y="271.9" class="small" text-anchor="start">LeanGrad naive</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 10.3</span> Measured speed of four ways to multiply n × n matrices (median of three runs, log scale). Our tiled float32 kernel beats PyTorch's float32 from n = 512 on; PyTorch in bfloat16, on the matrix cores, is in another league.</figcaption>
+</figure>
+<p>In float32, the tiled kernel beats PyTorch from n = 512 on. In bfloat16,
+PyTorch is 3 to 6 times faster still, because it uses what this course leaves
+for later: the matrix-core instructions (WMMA, exposed in Vulkan as
+cooperative matrices), which multiply small blocks of 16-bit numbers in one
+instruction. Production GEMMs also use double buffering (loading the next
+tile while computing the current one), careful register allocation, and
+per-GPU tuning.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-9"><span>Previous</span> 9. From a tape to GPU work</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-11"><span>Next</span> 11. Text as numbers</a></nav>
+</section>
+<section class="view chapter" id="ch-11" aria-labelledby="ch-11-title">
+<p class="part">Part III: Language models</p>
+<h2 id="ch-11-title" tabindex="-1">11. Text as numbers</h2>
+<p>A language model predicts the next piece of text. To compute with text, we
+cut it into <strong>tokens</strong> and number them.</p>
+<ul>
+<li><strong>Character-level</strong> (lesson 10's tiny model): each character is a token; the
+vocabulary is the ~155 distinct characters of this repository.</li>
+<li><strong>Byte-pair encoding</strong> (BPE, real models): start from bytes, repeatedly merge
+the most frequent adjacent pair into a new token. Frequent words become
+single tokens. Qwen's vocabulary has 248,320 entries.</li>
+</ul>
+<p>A model can't do arithmetic on token <em>numbers</em> (token 51 isn't &quot;more&quot; than
+token 50). So the first layer, the <strong>embedding</strong>, looks each token up in a
+table E of shape [vocabulary, d] and replaces it with a learned vector of d
+numbers (d = 64 for the tiny model, 1,024 for Qwen3.5-0.8B).</p>
+<p>The last layer produces one score per vocabulary entry, called a <strong>logit</strong>.
+<strong>Softmax</strong> turns scores into probabilities:</p>
+<pre><code>p_i = e^(z_i) / Σ_j e^(z_j)
+</code></pre>
+<p>Higher scores get exponentially more probability, and the probabilities sum
+to 1. Subtracting the maximum score first doesn't change the result (it
+cancels in the fraction) but avoids overflow.</p>
+<p>The training loss is the <strong>cross-entropy</strong>: −log p(the actual next token),
+averaged over positions. It is 0 for a confident correct prediction and
+grows without bound as the right token's probability goes to 0. Uniform
+guessing over V tokens costs log V: 5.04 nats for the tiny model's 155
+characters. <strong>Perplexity</strong> is e^(cross-entropy): &quot;as uncertain as choosing
+uniformly among this many tokens&quot;. Its gradient is famously simple: softmax
+minus the one-hot vector of the right token (<code>cross_entropy.comp</code>).</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 11.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 216" width="700" height="216" role="img" aria-label="From text to a loss: token ids, embedding rows, the model, logits, probabilities, cross-entropy">
+<title>From text to a loss: token ids, embedding rows, the model, logits, probabilities, cross-entropy</title>
+<defs><marker id="lm-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="lm-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="lm-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="10" y="30" width="34" height="38" rx="4" class="box"/>
+<text x="27" y="54" class="mono" text-anchor="middle">t</text>
+<rect x="50" y="30" width="34" height="38" rx="4" class="box"/>
+<text x="67" y="54" class="mono" text-anchor="middle">h</text>
+<rect x="90" y="30" width="34" height="38" rx="4" class="box"/>
+<text x="107" y="54" class="mono" text-anchor="middle">e</text>
+<text x="60" y="88" class="small" text-anchor="middle">characters</text>
+<line x1="132" y1="49" x2="162" y2="49" class="ink" marker-end="url(#lm-ink)"/>
+<rect x="164" y="24" width="104" height="50" rx="4" class="box"/>
+<text x="216" y="45.5" text-anchor="middle">embedding</text>
+<text x="216" y="62.5" text-anchor="middle">lookup</text>
+<line x1="270" y1="49" x2="300" y2="49" class="ink" marker-end="url(#lm-ink)"/>
+<rect x="302" y="24" width="112" height="50" rx="4" class="box"/>
+<text x="358" y="45.5" text-anchor="middle">transformer</text>
+<text x="358" y="62.5" text-anchor="middle">blocks</text>
+<line x1="416" y1="49" x2="446" y2="49" class="ink" marker-end="url(#lm-ink)"/>
+<rect x="450" y="56" width="13" height="18" class="solid-muted"/>
+<rect x="468" y="44" width="13" height="30" class="solid-muted"/>
+<rect x="486" y="24" width="13" height="50" class="solid-muted"/>
+<rect x="504" y="52" width="13" height="22" class="solid-muted"/>
+<rect x="522" y="62" width="13" height="12" class="solid-muted"/>
+<rect x="540" y="34" width="13" height="40" class="solid-muted"/>
+<rect x="558" y="48" width="13" height="26" class="solid-muted"/>
+<text x="512" y="92" class="small" text-anchor="middle">logits: one per entry</text>
+<line x1="512" y1="100" x2="512" y2="124" class="ink" marker-end="url(#lm-ink)"/>
+<rect x="450" y="188.3" width="13" height="1.7" class="solid-muted"/>
+<rect x="468" y="184.5" width="13" height="5.5" class="solid-muted"/>
+<rect x="486" y="149.3" width="13" height="40.7" class="solid-link"/>
+<rect x="504" y="187.5" width="13" height="2.5" class="solid-muted"/>
+<rect x="522" y="189.1" width="13" height="0.9" class="solid-muted"/>
+<rect x="540" y="175.0" width="13" height="15.0" class="solid-muted"/>
+<rect x="558" y="186.3" width="13" height="3.7" class="solid-muted"/>
+<text x="512" y="208" class="small" text-anchor="middle">softmax: probabilities</text>
+<text x="250" y="160" class="mono" text-anchor="middle">loss = −log p(right next token)</text>
+<text x="250" y="184" class="small" text-anchor="middle">small when the highlighted bar is tall</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 11.1</span> From text to a loss. Characters become token ids, ids become embedding rows, the model turns them into one logit per vocabulary entry, softmax makes probabilities, and the loss is −log of the probability given to the right next character.</figcaption>
+</figure>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-10"><span>Previous</span> 10. Making it fast</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-12"><span>Next</span> 12. The transformer</a></nav>
+</section>
+<section class="view chapter" id="ch-12" aria-labelledby="ch-12-title">
+<p class="part">Part III: Language models</p>
+<h2 id="ch-12-title" tabindex="-1">12. The transformer</h2>
+<p>Every current LLM is a stack of <strong>transformer blocks</strong> (Vaswani et al.,
+2017) around a <strong>residual stream</strong>: a [T, d] matrix with one row per token
+position. Each block <em>adds</em> its output to the stream rather than replacing it,
+which lets gradients flow through deep stacks unchanged.</p>
+<pre><code>x = embed(tokens)
+for each block:
+    x = x + attention(rmsnorm(x))
+    x = x + feedforward(rmsnorm(x))
+logits = rmsnorm(x) · W_out
+</code></pre>
+<p>(<code>python/src/leangrad/transformer.py</code> is exactly this, built from tape ops.)</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 12.1"><svg style="max-width: 680px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 330" width="680" height="330" role="img" aria-label="One transformer block: two sub-layers, each added back into the residual stream">
+<title>One transformer block: two sub-layers, each added back into the residual stream</title>
+<defs><marker id="block-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="block-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="block-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="120" y1="24" x2="120" y2="316" class="ink"/>
+<text x="120" y="16" class="small" text-anchor="middle">residual stream x</text>
+<line x1="120" y1="70" x2="218" y2="70" class="ink" marker-end="url(#block-ink)"/>
+<rect x="220" y="50" width="110" height="40" rx="4" class="box"/>
+<text x="275" y="75" text-anchor="middle">RMSNorm</text>
+<line x1="332" y1="70" x2="378" y2="70" class="ink" marker-end="url(#block-ink)"/>
+<rect x="380" y="42" width="150" height="56" rx="4" class="box"/>
+<text x="455" y="66.5" text-anchor="middle">attention</text>
+<text x="455" y="83.5" text-anchor="middle">(causal, RoPE)</text>
+<path d="M 455 100 C 455 145, 160 145, 135 136" class="ink" marker-end="url(#block-ink)"/>
+<circle cx="120" cy="134" r="13" class="box"/>
+<text x="120" y="140" text-anchor="middle">+</text>
+<text x="548" y="64" class="small" text-anchor="start">tokens look at</text>
+<text x="548" y="82" class="small" text-anchor="start">earlier tokens</text>
+<line x1="120" y1="210" x2="218" y2="210" class="ink" marker-end="url(#block-ink)"/>
+<rect x="220" y="190" width="110" height="40" rx="4" class="box"/>
+<text x="275" y="215" text-anchor="middle">RMSNorm</text>
+<line x1="332" y1="210" x2="378" y2="210" class="ink" marker-end="url(#block-ink)"/>
+<rect x="380" y="182" width="150" height="56" rx="4" class="box"/>
+<text x="455" y="206.5" text-anchor="middle">SwiGLU</text>
+<text x="455" y="223.5" text-anchor="middle">feed-forward</text>
+<path d="M 455 240 C 455 285, 160 285, 135 276" class="ink" marker-end="url(#block-ink)"/>
+<circle cx="120" cy="274" r="13" class="box"/>
+<text x="120" y="280" text-anchor="middle">+</text>
+<text x="548" y="204" class="small" text-anchor="start">each token</text>
+<text x="548" y="222" class="small" text-anchor="start">on its own</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 12.1</span> One transformer block. Each sub-layer reads a normalized copy of the residual stream and adds its result back, so the stream itself only ever gets additions.</figcaption>
+</figure>
+<p><strong>RMSNorm</strong> divides each row by its root mean square, so every token's
+vector has about the same size going into each sub-layer. Without it, sizes
+drift from layer to layer and training becomes unstable.</p>
+<p><strong>Attention</strong> is how tokens use each other. Each token's vector is projected
+three ways:</p>
+<ul>
+<li>a <strong>query</strong> q (&quot;what am I looking for&quot;),</li>
+<li>a <strong>key</strong> k (&quot;what do I contain&quot;),</li>
+<li>a <strong>value</strong> v (&quot;what I'll pass on&quot;).</li>
+</ul>
+<p>Token t's attention weights are softmax(q_t · k_j / √d_h) over the tokens j,
+and its output is the weighted average of their values. The
+√d_h keeps the dot products near unit size. A <strong>causal mask</strong> sets the weights
+for j &gt; t to zero, so a token can only look at itself and the past: the model
+is trained to predict the future, so it must not see it.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 12.2"><svg style="max-width: 530px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 530" width="530" height="530" role="img" aria-label="Attention weights of the trained tiny model on the text 'the tape is data'">
+<title>Attention weights of the trained tiny model on the text 'the tape is data'</title>
+<text x="54.0" y="30.0" class="mono" text-anchor="middle">t</text>
+<text x="28.0" y="59.0" class="mono" text-anchor="middle">t</text>
+<text x="84.0" y="30.0" class="mono" text-anchor="middle">h</text>
+<text x="28.0" y="89.0" class="mono" text-anchor="middle">h</text>
+<text x="114.0" y="30.0" class="mono" text-anchor="middle">e</text>
+<text x="28.0" y="119.0" class="mono" text-anchor="middle">e</text>
+<text x="144.0" y="30.0" class="mono" text-anchor="middle">␣</text>
+<text x="28.0" y="149.0" class="mono" text-anchor="middle">␣</text>
+<text x="174.0" y="30.0" class="mono" text-anchor="middle">t</text>
+<text x="28.0" y="179.0" class="mono" text-anchor="middle">t</text>
+<text x="204.0" y="30.0" class="mono" text-anchor="middle">a</text>
+<text x="28.0" y="209.0" class="mono" text-anchor="middle">a</text>
+<text x="234.0" y="30.0" class="mono" text-anchor="middle">p</text>
+<text x="28.0" y="239.0" class="mono" text-anchor="middle">p</text>
+<text x="264.0" y="30.0" class="mono" text-anchor="middle">e</text>
+<text x="28.0" y="269.0" class="mono" text-anchor="middle">e</text>
+<text x="294.0" y="30.0" class="mono" text-anchor="middle">␣</text>
+<text x="28.0" y="299.0" class="mono" text-anchor="middle">␣</text>
+<text x="324.0" y="30.0" class="mono" text-anchor="middle">i</text>
+<text x="28.0" y="329.0" class="mono" text-anchor="middle">i</text>
+<text x="354.0" y="30.0" class="mono" text-anchor="middle">s</text>
+<text x="28.0" y="359.0" class="mono" text-anchor="middle">s</text>
+<text x="384.0" y="30.0" class="mono" text-anchor="middle">␣</text>
+<text x="28.0" y="389.0" class="mono" text-anchor="middle">␣</text>
+<text x="414.0" y="30.0" class="mono" text-anchor="middle">d</text>
+<text x="28.0" y="419.0" class="mono" text-anchor="middle">d</text>
+<text x="444.0" y="30.0" class="mono" text-anchor="middle">a</text>
+<text x="28.0" y="449.0" class="mono" text-anchor="middle">a</text>
+<text x="474.0" y="30.0" class="mono" text-anchor="middle">t</text>
+<text x="28.0" y="479.0" class="mono" text-anchor="middle">t</text>
+<text x="504.0" y="30.0" class="mono" text-anchor="middle">a</text>
+<text x="28.0" y="509.0" class="mono" text-anchor="middle">a</text>
+<rect x="40" y="40" width="28" height="28" class="solid-link" fill-opacity="1.00"/>
+<rect x="40" y="70" width="28" height="28" class="solid-link" fill-opacity="0.94"/>
+<rect x="70" y="70" width="28" height="28" class="solid-link" fill-opacity="0.24"/>
+<rect x="40" y="100" width="28" height="28" class="solid-link" fill-opacity="0.22"/>
+<rect x="70" y="100" width="28" height="28" class="solid-link" fill-opacity="0.95"/>
+<rect x="100" y="100" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="40" y="130" width="28" height="28" class="solid-link" fill-opacity="0.46"/>
+<rect x="70" y="130" width="28" height="28" class="solid-link" fill-opacity="0.22"/>
+<rect x="100" y="130" width="28" height="28" class="solid-link" fill-opacity="0.45"/>
+<rect x="130" y="130" width="28" height="28" class="solid-link" fill-opacity="0.56"/>
+<rect x="40" y="160" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="160" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="160" width="28" height="28" class="solid-link" fill-opacity="0.27"/>
+<rect x="130" y="160" width="28" height="28" class="solid-link" fill-opacity="0.88"/>
+<rect x="160" y="160" width="28" height="28" class="solid-link" fill-opacity="0.20"/>
+<rect x="40" y="190" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="190" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="190" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="190" width="28" height="28" class="solid-link" fill-opacity="0.59"/>
+<rect x="160" y="190" width="28" height="28" class="solid-link" fill-opacity="0.71"/>
+<rect x="190" y="190" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="40" y="220" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="220" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="220" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="220" width="28" height="28" class="solid-link" fill-opacity="0.16"/>
+<rect x="160" y="220" width="28" height="28" class="solid-link" fill-opacity="0.28"/>
+<rect x="190" y="220" width="28" height="28" class="solid-link" fill-opacity="0.24"/>
+<rect x="220" y="220" width="28" height="28" class="solid-link" fill-opacity="0.81"/>
+<rect x="40" y="250" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="250" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="250" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="250" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="160" y="250" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="190" y="250" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="220" y="250" width="28" height="28" class="solid-link" fill-opacity="0.99"/>
+<rect x="250" y="250" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="40" y="280" width="28" height="28" class="solid-link" fill-opacity="0.17"/>
+<rect x="70" y="280" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="280" width="28" height="28" class="solid-link" fill-opacity="0.28"/>
+<rect x="130" y="280" width="28" height="28" class="solid-link" fill-opacity="0.38"/>
+<rect x="160" y="280" width="28" height="28" class="solid-link" fill-opacity="0.33"/>
+<rect x="190" y="280" width="28" height="28" class="solid-link" fill-opacity="0.15"/>
+<rect x="220" y="280" width="28" height="28" class="solid-link" fill-opacity="0.18"/>
+<rect x="250" y="280" width="28" height="28" class="solid-link" fill-opacity="0.28"/>
+<rect x="280" y="280" width="28" height="28" class="solid-link" fill-opacity="0.44"/>
+<rect x="40" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="160" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="190" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="220" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="250" y="310" width="28" height="28" class="solid-link" fill-opacity="0.38"/>
+<rect x="280" y="310" width="28" height="28" class="solid-link" fill-opacity="0.86"/>
+<rect x="310" y="310" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="40" y="340" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="340" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="340" width="28" height="28" class="solid-link" fill-opacity="0.17"/>
+<rect x="130" y="340" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="160" y="340" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="190" y="340" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="220" y="340" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="250" y="340" width="28" height="28" class="solid-link" fill-opacity="0.72"/>
+<rect x="280" y="340" width="28" height="28" class="solid-link" fill-opacity="0.40"/>
+<rect x="310" y="340" width="28" height="28" class="solid-link" fill-opacity="0.14"/>
+<rect x="340" y="340" width="28" height="28" class="solid-link" fill-opacity="0.21"/>
+<rect x="40" y="370" width="28" height="28" class="solid-link" fill-opacity="0.20"/>
+<rect x="70" y="370" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="370" width="28" height="28" class="solid-link" fill-opacity="0.21"/>
+<rect x="130" y="370" width="28" height="28" class="solid-link" fill-opacity="0.18"/>
+<rect x="160" y="370" width="28" height="28" class="solid-link" fill-opacity="0.16"/>
+<rect x="190" y="370" width="28" height="28" class="solid-link" fill-opacity="0.11"/>
+<rect x="220" y="370" width="28" height="28" class="solid-link" fill-opacity="0.13"/>
+<rect x="250" y="370" width="28" height="28" class="solid-link" fill-opacity="0.36"/>
+<rect x="280" y="370" width="28" height="28" class="solid-link" fill-opacity="0.41"/>
+<rect x="310" y="370" width="28" height="28" class="solid-link" fill-opacity="0.28"/>
+<rect x="340" y="370" width="28" height="28" class="solid-link" fill-opacity="0.18"/>
+<rect x="370" y="370" width="28" height="28" class="solid-link" fill-opacity="0.23"/>
+<rect x="40" y="400" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="400" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="400" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="400" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="160" y="400" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="190" y="400" width="28" height="28" class="solid-link" fill-opacity="0.21"/>
+<rect x="220" y="400" width="28" height="28" class="solid-link" fill-opacity="0.29"/>
+<rect x="250" y="400" width="28" height="28" class="solid-link" fill-opacity="0.14"/>
+<rect x="280" y="400" width="28" height="28" class="solid-link" fill-opacity="0.22"/>
+<rect x="310" y="400" width="28" height="28" class="solid-link" fill-opacity="0.11"/>
+<rect x="340" y="400" width="28" height="28" class="solid-link" fill-opacity="0.29"/>
+<rect x="370" y="400" width="28" height="28" class="solid-link" fill-opacity="0.32"/>
+<rect x="400" y="400" width="28" height="28" class="solid-link" fill-opacity="0.52"/>
+<rect x="40" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="160" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="190" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="220" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="250" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="280" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="310" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="340" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="370" y="430" width="28" height="28" class="solid-link" fill-opacity="0.88"/>
+<rect x="400" y="430" width="28" height="28" class="solid-link" fill-opacity="0.29"/>
+<rect x="430" y="430" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="40" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="160" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="190" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="220" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="250" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="280" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="310" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="340" y="460" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="370" y="460" width="28" height="28" class="solid-link" fill-opacity="0.50"/>
+<rect x="400" y="460" width="28" height="28" class="solid-link" fill-opacity="0.16"/>
+<rect x="430" y="460" width="28" height="28" class="solid-link" fill-opacity="0.11"/>
+<rect x="460" y="460" width="28" height="28" class="solid-link" fill-opacity="0.71"/>
+<rect x="40" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="70" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="100" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="130" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="160" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="190" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="220" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="250" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="280" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="310" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="340" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="370" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="400" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="430" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+<rect x="460" y="490" width="28" height="28" class="solid-link" fill-opacity="1.00"/>
+<rect x="490" y="490" width="28" height="28" class="solid-link" fill-opacity="0.10"/>
+</svg></div>
+<figcaption><span class="fig-label">Figure 12.2</span> Real attention weights of the trained tiny model (last layer, first head) on the text “the tape is data”. Row t shows how the character at position t spreads its attention over positions 0 to t: the stronger the colour, the more weight. The empty triangle above the diagonal is the causal mask.</figcaption>
+</figure>
+<p><strong>Multi-head</strong> attention runs several smaller attentions (4 heads of 16
+columns here) side by side, each free to look for different things, and adds
+their projected outputs.</p>
+<p><strong>Positions.</strong> Dot products don't know where tokens are. <strong>RoPE</strong> (rotary
+position embedding) rotates each query and key by an angle proportional to its
+position, in many planes at different frequencies. The dot product of two
+rotated vectors then depends on how far apart the tokens are. Its gradient is
+simply the opposite rotation (<code>rope.comp</code>).</p>
+<p><strong>The feed-forward layer</strong> transforms each token on its own. Modern models use
+<strong>SwiGLU</strong>: (silu(x·W1) ⊙ (x·W3))·W2, where silu(x) = x·σ(x) is a smooth gate.</p>
+<p><strong>Costs.</strong> For a model with N parameters, a forward pass costs about 2N
+FLOPs per token (a multiply and an add per weight), and training about 6N:
+the forward pass plus a backward pass that needs two matrix products for each
+one in the forward. Attention adds a term that grows with sequence length.</p>
+<p>In LeanGrad every one of these is an op with a hand-written VJP, a CPU
+reference and a GPU kernel, and each is gradient-checked. The whole tiny
+model is also gradient-checked end to end (lesson 10).</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-11"><span>Previous</span> 11. Text as numbers</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-13"><span>Next</span> 13. Training at scale</a></nav>
+</section>
+<section class="view chapter" id="ch-13" aria-labelledby="ch-13-title">
+<p class="part">Part III: Language models</p>
+<h2 id="ch-13-title" tabindex="-1">13. Training at scale</h2>
+<p>The tiny model trains with a loop like the perceptron's. Real training adds
+techniques that all show up in <code>python/llm/distill.py</code> (lesson 13):</p>
+<ul>
+<li><strong>Adam / AdamW.</strong> Plain gradient descent uses one step size for every
+parameter. Adam keeps running averages of each parameter's gradient and
+squared gradient, and gives every parameter a step of about lr whatever its
+gradient's scale. AdamW adds weight decay (a pull toward zero), applied to
+weight matrices only.</li>
+<li><strong>Learning-rate schedule.</strong> Warm up linearly for the first few percent of
+steps (Adam's averages start out noisy), then decay along a cosine.</li>
+<li><strong>Batches and gradient accumulation.</strong> The gradient of a batch is the
+average over its examples. When a batch doesn't fit in memory, run it in
+pieces and add the gradients. Weight every token equally in the step, not
+per piece.</li>
+<li><strong>Gradient clipping.</strong> If the gradient's overall length exceeds 1, scale it
+down to 1. One bad batch then can't wreck the model.</li>
+<li><strong>Mixed precision.</strong> Matrix products in <strong>bf16</strong> (16-bit floats with
+float32's exponent range): half the memory traffic, and much faster on
+matrix hardware. The weights and optimizer state stay in float32.</li>
+<li><strong>Activation checkpointing.</strong> The backward pass needs the forward pass's
+intermediate values (activations), which dominate memory for long
+sequences. Keep only each block's input, and recompute the rest during the
+backward pass: about 30% more compute for a fraction of the memory.</li>
+<li><strong>Chunked loss.</strong> The logits for 8k positions over a 248k vocabulary would
+take 8 GB in float32. Compute the output layer and the loss a chunk of
+positions at a time, recomputed in the backward pass. This is the fusion
+idea of <a href="#ch-10">chapter 10</a> again: don't store what you can cheaply recompute.</li>
+<li><strong>Evaluation</strong> on held-out data the model never trained on. Training loss
+alone can't tell learning from memorizing.</li>
+</ul>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 13.1"><svg style="max-width: 680px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 260" width="680" height="260" role="img" aria-label="The learning rate over the distillation run">
+<title>The learning rate over the distillation run</title>
+<line x1="80.0" y1="214.0" x2="650.0" y2="214.0" class="rule"/>
+<text x="72.0" y="219.0" class="small" text-anchor="end">0</text>
+<line x1="80.0" y1="149.3" x2="650.0" y2="149.3" class="rule"/>
+<text x="72.0" y="154.3" class="small" text-anchor="end">1·10⁻⁵</text>
+<line x1="80.0" y1="84.7" x2="650.0" y2="84.7" class="rule"/>
+<text x="72.0" y="89.7" class="small" text-anchor="end">2·10⁻⁵</text>
+<line x1="80.0" y1="20.0" x2="650.0" y2="20.0" class="rule"/>
+<text x="72.0" y="25.0" class="small" text-anchor="end">3·10⁻⁵</text>
+<text x="80.0" y="234.0" class="small" text-anchor="middle">0%</text>
+<text x="222.5" y="234.0" class="small" text-anchor="middle">25%</text>
+<text x="365.0" y="234.0" class="small" text-anchor="middle">50%</text>
+<text x="507.5" y="234.0" class="small" text-anchor="middle">75%</text>
+<text x="650.0" y="234.0" class="small" text-anchor="middle">100%</text>
+<text x="365.0" y="254.0" class="small" text-anchor="middle">progress through training (steps)</text>
+<polyline points="80.0,210.1 82.3,194.6 84.6,179.1 86.8,163.6 89.1,148.0 91.4,132.5 93.7,117.0 96.0,101.5 98.2,86.0 100.5,70.4 102.8,54.9 105.1,39.4 107.4,23.9 109.6,20.0 111.9,20.0 114.2,20.0 116.5,20.1 118.8,20.2 121.0,20.2 123.3,20.3 125.6,20.4 127.9,20.6 130.2,20.7 132.4,20.8 134.7,21.0 137.0,21.2 139.3,21.4 141.6,21.6 143.8,21.8 146.1,22.1 148.4,22.3 150.7,22.6 153.0,22.9 155.2,23.2 157.5,23.5 159.8,23.8 162.1,24.2 164.4,24.5 166.6,24.9 168.9,25.3 171.2,25.7 173.5,26.1 175.8,26.6 178.0,27.0 180.3,27.5 182.6,27.9 184.9,28.4 187.2,28.9 189.4,29.4 191.7,30.0 194.0,30.5 196.3,31.1 198.6,31.6 200.8,32.2 203.1,32.8 205.4,33.4 207.7,34.1 210.0,34.7 212.2,35.3 214.5,36.0 216.8,36.7 219.1,37.4 221.4,38.1 223.6,38.8 225.9,39.5 228.2,40.2 230.5,41.0 232.8,41.7 235.0,42.5 237.3,43.3 239.6,44.1 241.9,44.9 244.2,45.7 246.4,46.5 248.7,47.3 251.0,48.2 253.3,49.0 255.6,49.9 257.8,50.8 260.1,51.7 262.4,52.5 264.7,53.5 267.0,54.4 269.2,55.3 271.5,56.2 273.8,57.2 276.1,58.1 278.4,59.1 280.6,60.0 282.9,61.0 285.2,62.0 287.5,63.0 289.8,64.0 292.0,65.0 294.3,66.0 296.6,67.0 298.9,68.1 301.2,69.1 303.4,70.1 305.7,71.2 308.0,72.2 310.3,73.3 312.6,74.4 314.8,75.4 317.1,76.5 319.4,77.6 321.7,78.7 324.0,79.8 326.2,80.9 328.5,82.0 330.8,83.1 333.1,84.2 335.4,85.3 337.6,86.4 339.9,87.6 342.2,88.7 344.5,89.8 346.8,90.9 349.0,92.1 351.3,93.2 353.6,94.4 355.9,95.5 358.2,96.6 360.4,97.8 362.7,98.9 365.0,100.1 367.3,101.2 369.6,102.4 371.8,103.5 374.1,104.7 376.4,105.9 378.7,107.0 381.0,108.2 383.2,109.3 385.5,110.5 387.8,111.6 390.1,112.8 392.4,113.9 394.6,115.1 396.9,116.2 399.2,117.4 401.5,118.5 403.8,119.7 406.0,120.8 408.3,122.0 410.6,123.1 412.9,124.2 415.2,125.4 417.4,126.5 419.7,127.6 422.0,128.7 424.3,129.8 426.6,131.0 428.8,132.1 431.1,133.2 433.4,134.3 435.7,135.4 438.0,136.5 440.2,137.5 442.5,138.6 444.8,139.7 447.1,140.8 449.4,141.8 451.6,142.9 453.9,143.9 456.2,145.0 458.5,146.0 460.8,147.1 463.0,148.1 465.3,149.1 467.6,150.1 469.9,151.1 472.2,152.1 474.4,153.1 476.7,154.1 479.0,155.0 481.3,156.0 483.6,157.0 485.8,157.9 488.1,158.8 490.4,159.8 492.7,160.7 495.0,161.6 497.2,162.5 499.5,163.4 501.8,164.3 504.1,165.1 506.4,166.0 508.6,166.9 510.9,167.7 513.2,168.5 515.5,169.3 517.8,170.1 520.0,170.9 522.3,171.7 524.6,172.5 526.9,173.3 529.2,174.0 531.4,174.7 533.7,175.5 536.0,176.2 538.3,176.9 540.6,177.6 542.8,178.3 545.1,178.9 547.4,179.6 549.7,180.2 552.0,180.9 554.2,181.5 556.5,182.1 558.8,182.7 561.1,183.2 563.4,183.8 565.6,184.4 567.9,184.9 570.2,185.4 572.5,185.9 574.8,186.4 577.0,186.9 579.3,187.4 581.6,187.8 583.9,188.3 586.2,188.7 588.4,189.1 590.7,189.5 593.0,189.9 595.3,190.2 597.6,190.6 599.8,190.9 602.1,191.3 604.4,191.6 606.7,191.9 609.0,192.1 611.2,192.4 613.5,192.7 615.8,192.9 618.1,193.1 620.4,193.3 622.6,193.5 624.9,193.7 627.2,193.8 629.5,194.0 631.8,194.1 634.0,194.2 636.3,194.3 638.6,194.4 640.9,194.5 643.2,194.5 645.4,194.6 647.7,194.6" class="ink" style="stroke: var(--link); stroke-width: 2.5"/>
+<text x="118.5" y="117.0" class="small" text-anchor="start">← warmup: the first 5%</text>
+<text x="393.5" y="102.5" class="small" text-anchor="start">cosine decay</text>
+<text x="646.0" y="184.6" class="small" text-anchor="end">ends at 10%</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 13.1</span> The learning-rate schedule of the distillation run (distill.py's lr_at): a linear warmup over the first 5% of steps, then a cosine down to 10% of the peak learning rate of 3·10⁻⁵.</figcaption>
+</figure>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-12"><span>Previous</span> 12. The transformer</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-14"><span>Next</span> 14. Generating text</a></nav>
+</section>
+<section class="view chapter" id="ch-14" aria-labelledby="ch-14-title">
+<p class="part">Part III: Language models</p>
+<h2 id="ch-14-title" tabindex="-1">14. Generating text</h2>
+<p>To generate text, a model <strong>decodes</strong> autoregressively. It reads the text so
+far, produces probabilities for the next token, <strong>samples</strong> one, appends it,
+and repeats.</p>
+<p><strong>Sampling.</strong></p>
+<ul>
+<li><em>Greedy</em> (always the most likely token) is repetitive.</li>
+<li><em>Temperature</em> divides the logits before softmax: below 1 it sharpens the
+distribution, above 1 it flattens it.</li>
+<li><em>Top-k</em> and <em>top-p</em> keep only the most likely tokens.</li>
+</ul>
+<p><strong>The KV cache.</strong> In a causal transformer, an earlier token's keys and values
+never change. So instead of rerunning the whole sequence for each new token,
+keep them in a cache, and process only the new token, attending over the
+cache. The work per token drops from a whole sequence's worth to one token's.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 14.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 262" width="700" height="262" role="img" aria-label="One decoding step with a KV cache">
+<title>One decoding step with a KV cache</title>
+<defs><marker id="kvcache-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="kvcache-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="kvcache-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="10" y="106" width="90" height="44" rx="4" class="box"/>
+<text x="55" y="124.5" text-anchor="middle">q</text>
+<text x="55" y="141.5" text-anchor="middle">(token t)</text>
+<text x="225" y="30" class="small" text-anchor="middle">K cache</text>
+<rect x="150" y="40" width="150" height="24" rx="3" class="soft"/>
+<rect x="150" y="70" width="150" height="24" rx="3" class="soft"/>
+<rect x="150" y="100" width="150" height="24" rx="3" class="soft"/>
+<rect x="150" y="130" width="150" height="24" rx="3" class="soft"/>
+<rect x="150" y="160" width="150" height="24" rx="3" class="soft"/>
+<rect x="150" y="190" width="150" height="24" rx="3" class="solid-link" fill-opacity="0.7"/>
+<text x="475" y="30" class="small" text-anchor="middle">V cache</text>
+<rect x="400" y="40" width="150" height="24" rx="3" class="soft"/>
+<rect x="400" y="70" width="150" height="24" rx="3" class="soft"/>
+<rect x="400" y="100" width="150" height="24" rx="3" class="soft"/>
+<rect x="400" y="130" width="150" height="24" rx="3" class="soft"/>
+<rect x="400" y="160" width="150" height="24" rx="3" class="soft"/>
+<rect x="400" y="190" width="150" height="24" rx="3" class="solid-link" fill-opacity="0.7"/>
+<text x="140" y="57" class="small" text-anchor="end">0</text>
+<text x="140" y="207" class="small" text-anchor="end">t</text>
+<line x1="102" y1="128" x2="148" y2="52" class="thin"/>
+<line x1="102" y1="128" x2="148" y2="82" class="thin"/>
+<line x1="102" y1="128" x2="148" y2="112" class="thin"/>
+<line x1="102" y1="128" x2="148" y2="142" class="thin"/>
+<line x1="102" y1="128" x2="148" y2="172" class="thin"/>
+<line x1="102" y1="128" x2="148" y2="202" class="thin"/>
+<line x1="304" y1="130" x2="396" y2="130" class="ink" marker-end="url(#kvcache-ink)"/>
+<text x="350" y="92" class="small" text-anchor="middle">softmax:</text>
+<text x="350" y="108" class="small" text-anchor="middle">one weight</text>
+<text x="350" y="124" class="small" text-anchor="middle">per row</text>
+<line x1="552" y1="52" x2="598" y2="128" class="thin"/>
+<line x1="552" y1="82" x2="598" y2="128" class="thin"/>
+<line x1="552" y1="112" x2="598" y2="128" class="thin"/>
+<line x1="552" y1="142" x2="598" y2="128" class="thin"/>
+<line x1="552" y1="172" x2="598" y2="128" class="thin"/>
+<line x1="552" y1="202" x2="598" y2="128" class="thin"/>
+<rect x="600" y="106" width="90" height="44" rx="4" class="box"/>
+<text x="645" y="133" text-anchor="middle">output</text>
+<text x="350" y="246" class="small" text-anchor="middle">row t is new this step; rows 0 to t − 1 were stored by earlier steps</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 14.1</span> One decoding step with a KV cache. The new token's query is compared with every cached key, the softmax of those scores weights the cached values, and only row t (the new token's key and value) is computed this step.</figcaption>
+</figure>
+<p><strong>Why decoding is different.</strong> One token's work is tiny: one row through
+every weight matrix. So decoding is limited by reading the weights once per
+token (memory-bound), or, for a model as small as ours, by kernel launches and
+the delays between dependent steps (latency-bound). Two fixes follow:</p>
+<ul>
+<li><strong>Fusion.</strong> <code>decode_block.comp</code> runs a whole transformer block for one token
+in a single dispatch.</li>
+<li><strong>Batching.</strong> Serving systems decode many requests at once, sharing each
+weight read.</li>
+</ul>
+<div class="scroll" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>decoder (lesson 11's tiny model)</th>
+<th style="text-align:right">tokens/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>no cache: rerun the whole window for every token</td>
+<td style="text-align:right">1,049</td>
+</tr>
+<tr>
+<td>KV cache + one fused block kernel per layer</td>
+<td style="text-align:right">6,897 (6.6×)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Median of four runs. At this size a quarter of each token's time is fixed:
+submitting the work and waiting for it (33 µs of about 130).</p>
+<p><strong>Quantization.</strong> Since decoding reads every weight per token, smaller
+weights mean faster decoding and bigger models in the same memory. <strong>GGUF</strong>,
+llama.cpp's file format, stores weights in blocks of, say, 32 numbers that
+share a scale. Each number keeps 4 or 5 bits, about 4.5 bits per weight with
+the scales. The teacher in lesson 13 is 35 billion parameters in 22 GB.</p>
+<p><strong>Mixture of experts (MoE).</strong> That teacher is &quot;35B-A3B&quot;: each layer has
+hundreds of feed-forward &quot;experts&quot;, and a small router picks a few per token.
+All 35B weights must sit in memory, but each token uses only about 3B, so it
+computes like a 3B model and knows like a much bigger one.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-13"><span>Previous</span> 13. Training at scale</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-15"><span>Next</span> 15. Teaching a model: fine-tuning, distillation, reinforcement learning</a></nav>
+</section>
+<section class="view chapter" id="ch-15" aria-labelledby="ch-15-title">
+<p class="part">Part III: Language models</p>
+<h2 id="ch-15-title" tabindex="-1">15. Teaching a model: fine-tuning, distillation, reinforcement learning</h2>
+<p>A model pretrained on text imitates text. Turning it into something useful
+takes further training, in three main styles.</p>
+<p><strong>Supervised fine-tuning (SFT).</strong> Train on examples of the behaviour you
+want, such as questions with good answers, with the ordinary cross-entropy
+loss on the answer tokens.</p>
+<p><strong>Distillation.</strong> A big <strong>teacher</strong> model gives, at every position, its whole
+probability distribution over the next token, and the small <strong>student</strong> is
+trained to match it (lesson 13). Those soft targets carry more information than
+one correct token: which wrong answers were nearly right, and how sure to be.
+Hinton called this the teacher's &quot;dark knowledge&quot;. The loss is the <strong>KL
+divergence</strong> KL(teacher ‖ student) = Σ p_T (log p_T − log p_S), zero when the
+two distributions match. Storing 248k probabilities per position is
+impossible at scale, so we keep the teacher's top 32 tokens plus one &quot;tail&quot;
+bucket for the rest.</p>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 15.1"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 262" width="700" height="262" role="img" aria-label="Distillation: the teacher's top-32 log-probabilities, saved once, train the student">
+<title>Distillation: the teacher's top-32 log-probabilities, saved once, train the student</title>
+<defs><marker id="distill-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="distill-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="distill-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="10" y="16" class="small" text-anchor="start">once, ahead of time (llm/teacher.py)</text>
+<rect x="10" y="28" width="120" height="50" rx="4" class="soft"/>
+<text x="70" y="49.5" text-anchor="middle">training text</text>
+<text x="70" y="66.5" text-anchor="middle">4,000 chats</text>
+<line x1="132" y1="53" x2="168" y2="53" class="ink" marker-end="url(#distill-ink)"/>
+<rect x="170" y="22" width="160" height="62" rx="4" class="box"/>
+<text x="250" y="41" text-anchor="middle">teacher</text>
+<text x="250" y="58" text-anchor="middle">Qwen3.6-35B-A3B</text>
+<text x="250" y="75" text-anchor="middle">4-bit, llama.cpp</text>
+<line x1="332" y1="53" x2="368" y2="53" class="ink" marker-end="url(#distill-ink)"/>
+<rect x="370" y="28" width="150" height="50" rx="4" class="soft"/>
+<text x="445" y="49.5" text-anchor="middle">top-32 log-probs</text>
+<text x="445" y="66.5" text-anchor="middle">+ tail, on disk</text>
+<text x="10" y="134" class="small" text-anchor="start">every training step (llm/distill.py)</text>
+<rect x="10" y="146" width="120" height="50" rx="4" class="soft"/>
+<text x="70" y="176" text-anchor="middle">the same text</text>
+<line x1="132" y1="171" x2="168" y2="171" class="ink" marker-end="url(#distill-ink)"/>
+<rect x="170" y="140" width="160" height="62" rx="4" class="box"/>
+<text x="250" y="159" text-anchor="middle">student</text>
+<text x="250" y="176" text-anchor="middle">Qwen3.5-0.8B</text>
+<text x="250" y="193" text-anchor="middle">PyTorch, bf16</text>
+<line x1="332" y1="171" x2="368" y2="171" class="ink" marker-end="url(#distill-ink)"/>
+<rect x="370" y="146" width="150" height="50" rx="4" class="box"/>
+<text x="445" y="167.5" text-anchor="middle">student's</text>
+<text x="445" y="184.5" text-anchor="middle">log-probs</text>
+<rect x="560" y="94" width="130" height="54" rx="4" class="box"/>
+<text x="625" y="117.5" class="small" text-anchor="middle">loss:</text>
+<text x="625" y="134.5" class="small" text-anchor="middle">KL(teacher ‖ student)</text>
+<line x1="522" y1="60" x2="572" y2="92" class="ink" marker-end="url(#distill-ink)"/>
+<line x1="522" y1="164" x2="572" y2="150" class="ink" marker-end="url(#distill-ink)"/>
+<path d="M 625 150 C 625 246, 250 246, 250 206" class="grad" marker-end="url(#distill-grad)"/>
+<text x="440" y="256" class="small grad" text-anchor="middle">the gradient updates the student</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 15.1</span> The distillation pipeline of lesson 13. The teacher runs once over the training text and its top-32 log-probabilities are saved. Training then needs only the student and those files.</figcaption>
+</figure>
+<p>In lesson 13, one epoch over 4,000 chats (1.27 million answer tokens, 33
+minutes here) moved the 0.8B student 7% closer to the 35B teacher (held-out
+KL from 0.543 to 0.503 nats per token) and lowered its cross-entropy on real
+answers from 1.385 to 1.343 (the teacher's: 1.032). Its greedy answers changed
+style more than substance, and one got worse. An average can improve while a
+sample regresses, which is why evaluation needs many samples, not a few.</p>
+<p><strong>Reinforcement learning (RL).</strong> Here no one shows the right answer. The model
+generates, a <strong>reward</strong> scores the result, and training makes high-reward
+generations more likely (lesson 12). The basic estimator is the <strong>policy
+gradient</strong>: increase log p of each generated token in proportion to how good
+its sequence was relative to a baseline. <strong>GRPO</strong> samples a group of answers
+to the same prompt and uses the group's average reward as the baseline, with
+no extra value network. Where the reward comes from:</p>
+<ul>
+<li><strong>RLHF</strong> (reinforcement learning from human feedback): a model of human
+preferences;</li>
+<li><strong>RLVR</strong> (verifiable rewards): a checker, such as a math answer key or unit
+tests. This is how today's &quot;reasoning&quot; models are trained.</li>
+<li><strong>DPO</strong> skips RL by training directly on preference pairs.</li>
+</ul>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 15.2"><svg style="max-width: 700px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 276" width="700" height="276" role="img" aria-label="One GRPO step: sample a group, score it, weigh each sample by its advantage, update">
+<title>One GRPO step: sample a group, score it, weigh each sample by its advantage, update</title>
+<defs><marker id="grpo-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="grpo-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="grpo-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="10" y="92" width="90" height="44" rx="4" class="box"/>
+<text x="55" y="119" text-anchor="middle">prompt</text>
+<line x1="102" y1="114" x2="138" y2="114" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="140" y="20" width="130" height="40" rx="4" class="soft"/>
+<text x="205" y="45" text-anchor="middle">sample 1</text>
+<line x1="272" y1="40" x2="338" y2="40" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="340" y="20" width="70" height="40" rx="4" class="box"/>
+<text x="375" y="45" class="mono" text-anchor="middle">r₁</text>
+<rect x="140" y="72" width="130" height="40" rx="4" class="soft"/>
+<text x="205" y="97" text-anchor="middle">sample 2</text>
+<line x1="272" y1="92" x2="338" y2="92" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="340" y="72" width="70" height="40" rx="4" class="box"/>
+<text x="375" y="97" class="mono" text-anchor="middle">r₂</text>
+<text x="205" y="150" text-anchor="middle">⋮</text>
+<text x="375" y="150" text-anchor="middle">⋮</text>
+<rect x="140" y="176" width="130" height="40" rx="4" class="soft"/>
+<text x="205" y="201" text-anchor="middle">sample G</text>
+<line x1="272" y1="196" x2="338" y2="196" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="340" y="176" width="70" height="40" rx="4" class="box"/>
+<text x="375" y="201" class="mono" text-anchor="middle">r<tspan baseline-shift="sub" font-size="11">G</tspan></text>
+<text x="305" y="14" class="small" text-anchor="middle">reward</text>
+<line x1="412" y1="114" x2="448" y2="114" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="450" y="70" width="140" height="88" rx="4" class="box"/>
+<text x="520" y="102" text-anchor="middle">advantage:</text>
+<text x="520" y="119" text-anchor="middle">(r − mean)</text>
+<text x="520" y="136" text-anchor="middle">÷ std</text>
+<line x1="592" y1="114" x2="618" y2="114" class="grad" marker-end="url(#grpo-grad)"/>
+<rect x="620" y="64" width="70" height="100" rx="4" class="box"/>
+<text x="655" y="102" text-anchor="middle">update</text>
+<text x="655" y="119" text-anchor="middle">the</text>
+<text x="655" y="136" text-anchor="middle">model</text>
+<path d="M 655 166 C 655 264, 55 264, 55 138" class="thin" marker-end="url(#grpo-thin)"/>
+<text x="355" y="268" class="small" text-anchor="middle">the next step samples from the updated model</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 15.2</span> One GRPO step. Each sample's advantage says how much better than its group it scored; the update raises the log-probability of above-average samples and lowers the rest.</figcaption>
+</figure>
+<p>Optimizing a reward will exploit any flaw in it (<strong>reward hacking</strong>). A
+<strong>KL penalty</strong> that keeps the model close to its starting point is the
+standard defence. In lesson 12, <code>--beta 0</code> shows what happens without it.</p>
+<p>In lesson 12's experiment the reward counts the word &quot;the&quot;. Without the
+penalty (β = 0), and with too weak a one (β = 0.05), the tiny model learns to
+write nothing but &quot;the the the&quot; within 20 steps: maximum reward, no language.
+At β = 0.2 the reward still rises from 0.14 to 4.8 per continuation while the
+text stays the model's own.</p>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-14"><span>Previous</span> 14. Generating text</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-16"><span>Next</span> 16. Lean, for this repository</a></nav>
+</section>
+<section class="view chapter" id="ch-16" aria-labelledby="ch-16-title">
+<p class="part">Part IV: The tools around the work</p>
+<h2 id="ch-16-title" tabindex="-1">16. Lean, for this repository</h2>
+<p>Lean 4 is a programming language and a proof assistant. You can write a
+program in it, and also state and prove facts about that program, and the
+compiler checks the proofs. This repository uses it as a programming language
+so far; the readme's long-term goal is to prove the autodiff engine correct.
+What you need to read the code:</p>
+<ul>
+<li><strong><code>def f (x : Nat) : Nat := x + 1</code></strong> defines a function. Types follow
+colons.</li>
+<li><strong><code>structure</code></strong> is a record type (a struct), <strong><code>inductive</code></strong> a tagged union
+(an enum whose cases carry data). <code>Op</code> in <code>Tape.lean</code> is an inductive with
+one case per operation; <code>match</code> picks the case and names its fields.</li>
+<li><strong>Purity.</strong> Functions can't have side effects; <code>IO α</code> marks a computation
+that can (print, call C, fail).</li>
+<li><strong><code>do</code> notation</strong> writes such computations sequentially. Inside <code>do</code>, the
+following work:
+<ul>
+<li><code>let x ← action</code> runs an action and names its result;</li>
+<li><code>let mut</code> and <code>for</code> give imperative-style loops (inside <code>Id.run do</code> for
+pure code).</li>
+</ul>
+</li>
+<li><strong>Monads</strong>, briefly: <code>Trace := StateT Tape (Except String)</code> means &quot;a
+computation that reads and updates a tape, and may fail with a message&quot;.
+<code>do</code> notation hides the plumbing, so the builders in <code>Tape.lean</code> read like
+ordinary code.</li>
+<li><strong>Modules.</strong> <code>module</code> + <code>public section</code> means only public declarations are
+visible to importers. <code>namespace LeanGrad</code> prefixes names.</li>
+<li><strong>FFI.</strong> <code>@[extern &quot;c_name&quot;] opaque f : ...</code> declares a function implemented
+in C (<code>gpu/lean_vk.c</code>). Lean objects are reference-counted: <code>@&amp;</code> marks a
+borrowed argument.</li>
+<li><strong>Lake</strong> is the build tool. <code>lakefile.lean</code> is itself Lean code: it defines
+the library, the executables, and custom targets that compile GLSL and C.</li>
+</ul>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-15"><span>Previous</span> 15. Teaching a model: fine-tuning, distillation, reinforcement learning</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-17"><span>Next</span> 17. Reproducible environments: Nix and uv</a></nav>
+</section>
+<section class="view chapter" id="ch-17" aria-labelledby="ch-17-title">
+<p class="part">Part IV: The tools around the work</p>
+<h2 id="ch-17-title" tabindex="-1">17. Reproducible environments: Nix and uv</h2>
+<p>A project like this needs exact versions of many tools: the Vulkan loader,
+glslc, Kompute, llama.cpp, a Python, and PyTorch built for ROCm.</p>
+<ul>
+<li><strong>Nix</strong> builds every package from a precise recipe into its own directory
+(<code>/nix/store/&lt;hash&gt;-name</code>), so versions never clash, and <code>shell.nix</code>
+describes an environment that <code>nix-shell</code> reproduces exactly. NixOS, the
+operating system here, is built the same way. <code>nix/kompute.nix</code> shows how to
+adjust a package: build options, a patch, a Python module.</li>
+<li><strong>uv</strong> manages the Python project: <code>python/pyproject.toml</code> lists
+dependencies in groups (<code>bench</code>, <code>llm</code>, <code>test</code>), and <code>uv.lock</code> pins exact
+versions. PyTorch comes from pytorch.org's official ROCm index. uv is told to
+use Nix's Python, because interpreters downloaded by uv can't run on NixOS.</li>
+<li>Native libraries that Python wheels expect (libstdc++, zlib) are put on
+<code>LD_LIBRARY_PATH</code> by the shell, again because NixOS has no global <code>/usr/lib</code>.</li>
+</ul>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-16"><span>Previous</span> 16. Lean, for this repository</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-18"><span>Next</span> 18. How the repository fits together</a></nav>
+</section>
+<section class="view chapter" id="ch-18" aria-labelledby="ch-18-title">
+<p class="part">Part IV: The tools around the work</p>
+<h2 id="ch-18-title" tabindex="-1">18. How the repository fits together</h2>
+<p>Follow one training step of the perceptron through every layer:</p>
+<ol>
+<li><code>Examples/Perceptron.lean</code> builds a tape with the builders in
+<code>LeanGrad/Tape.lean</code>, then appends the backward pass with <code>grad</code>
+(<code>LeanGrad/Autodiff.lean</code>).</li>
+<li><code>LeanGrad/Cpu.lean</code> evaluates it in float64 as the reference;
+<code>LeanGrad/GradCheck.lean</code> checks the gradients against central differences.</li>
+<li><code>Gpu.compile</code> (<code>LeanGrad/Gpu/Backend.lean</code>) asks <code>Plan.ofTape</code>
+(<code>LeanGrad/Gpu/Plan.lean</code>) for buffers and dispatches. <code>Fusion.find</code>
+(<code>LeanGrad/Gpu/Fusion.lean</code>) turns the matvec … Xᵀg region into one
+<code>rowfused</code> pass.</li>
+<li>The backend (<code>LeanGrad/Gpu/Vulkan.lean</code>) calls C through <code>gpu/lean_vk.c</code>.
+<code>gpu/tape_vk.c</code> creates buffers and pipelines and records the command
+buffer, with the kernels' SPIR-V compiled in from <code>gpu/kernels/</code> by
+<code>lakefile.lean</code>.</li>
+<li>Each step, the example writes w and b into their buffers, replays the
+recording, reads the gradients, and updates w and b.</li>
+</ol>
+<figure class="fig">
+<div class="scroll" role="region" aria-label="Figure 18.1"><svg style="max-width: 680px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 408" width="680" height="408" role="img" aria-label="One training step of the perceptron, through the files that handle it">
+<title>One training step of the perceptron, through the files that handle it</title>
+<defs><marker id="map-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="map-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="map-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="10" y="14" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="35" class="mono" text-anchor="middle">Examples/Perceptron.lean</text>
+<text x="276" y="35" class="small" text-anchor="start">builds the tape; grad appends the backward pass</text>
+<rect x="10" y="60" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="81" class="mono" text-anchor="middle">LeanGrad/Tape.lean</text>
+<text x="276" y="81" class="small" text-anchor="start">the builders: one function per op</text>
+<line x1="135" y1="47" x2="135" y2="59" class="ink" marker-end="url(#map-ink)"/>
+<rect x="10" y="106" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="127" class="mono" text-anchor="middle">LeanGrad/Autodiff.lean</text>
+<text x="276" y="127" class="small" text-anchor="start">grad: one VJP rule per op</text>
+<line x1="135" y1="93" x2="135" y2="105" class="ink" marker-end="url(#map-ink)"/>
+<rect x="10" y="152" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="173" class="mono" text-anchor="middle">LeanGrad/Gpu/Plan.lean</text>
+<text x="276" y="173" class="small" text-anchor="start">buffers, dispatches, levels, fusion</text>
+<line x1="135" y1="139" x2="135" y2="151" class="ink" marker-end="url(#map-ink)"/>
+<rect x="10" y="198" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="219" class="mono" text-anchor="middle">LeanGrad/Gpu/Backend.lean</text>
+<text x="276" y="219" class="small" text-anchor="start">compiles the plan once, replays it</text>
+<line x1="135" y1="185" x2="135" y2="197" class="ink" marker-end="url(#map-ink)"/>
+<rect x="10" y="244" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="265" class="mono" text-anchor="middle">gpu/lean_vk.c</text>
+<text x="276" y="265" class="small" text-anchor="start">from Lean values to C</text>
+<line x1="135" y1="231" x2="135" y2="243" class="ink" marker-end="url(#map-ink)"/>
+<rect x="10" y="290" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="311" class="mono" text-anchor="middle">gpu/tape_vk.c</text>
+<text x="276" y="311" class="small" text-anchor="start">the Vulkan runtime</text>
+<line x1="135" y1="277" x2="135" y2="289" class="ink" marker-end="url(#map-ink)"/>
+<rect x="10" y="336" width="250" height="32" rx="4" class="box"/>
+<text x="135" y="357" class="mono" text-anchor="middle">gpu/kernels/*.comp</text>
+<text x="276" y="357" class="small" text-anchor="start">the kernels, compiled to SPIR-V</text>
+<line x1="135" y1="323" x2="135" y2="335" class="ink" marker-end="url(#map-ink)"/>
+<text x="10" y="400" class="small" text-anchor="start">python/src/leangrad/ follows the same steps, file for file</text>
+</svg></div>
+<figcaption><span class="fig-label">Figure 18.1</span> One training step of the perceptron, through the files that handle it.</figcaption>
+</figure>
+<p>Python mirrors steps 1 to 5 file for file (<code>python/src/leangrad/</code>), driving the
+same C runtime through ctypes. That's why Lean and Python print identical
+numbers. On top of the engine, <code>leangrad/transformer.py</code> builds a language
+model and <code>leangrad/infer.py</code> generates with it, while <code>python/llm/</code> does the
+same with real models and real tools.</p>
+<p>The checks run at three levels:</p>
+<ul>
+<li>every op: <code>lake exe check</code>, <code>uv run --group test pytest</code>;</li>
+<li>every example compares GPU against CPU before it trains;</li>
+<li>every benchmark compares against PyTorch before it times anything.</li>
+</ul>
+<nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-17"><span>Previous</span> 17. Reproducible environments: Nix and uv</a><a class="up" href="#contents">Contents</a></nav>
+</section>
+<section class="view" id="glossary" aria-labelledby="glossary-title">
+<h2 id="glossary-title" tabindex="-1">Glossary</h2>
+<dl class="glossary">
+<dt>Activation</dt><dd>an intermediate value computed in the forward pass (and kept for the backward pass).</dd>
+<dt>Adam / AdamW</dt><dd>optimizers with per-parameter step sizes from running averages of the gradient and its square; AdamW adds decoupled weight decay.</dd>
+<dt>Adjoint</dt><dd>∂L/∂(a node's value): the gradient flowing back into a node.</dd>
+<dt>Advantage</dt><dd>in RL, how much better a sample's reward is than a baseline.</dd>
+<dt>Attention</dt><dd>tokens combining each other's values, weighted by query-key similarity.</dd>
+<dt>Autoregressive</dt><dd>generating one token at a time, each conditioned on the previous ones.</dd>
+<dt>Backpropagation</dt><dd>reverse-mode automatic differentiation applied to neural networks.</dd>
+<dt>Bandwidth</dt><dd>bytes per second between memory and processor.</dd>
+<dt>Barrier</dt><dd>a synchronization point: work after it sees all writes before it.</dd>
+<dt>bf16</dt><dd>16-bit float with float32's exponent range (8 bits) and a 7-bit mantissa.</dd>
+<dt>Binding</dt><dd>a numbered slot through which a kernel accesses a buffer.</dd>
+<dt>Buffer</dt><dd>an array in GPU-accessible memory.</dd>
+<dt>Causal mask</dt><dd>zeroing attention to future positions.</dd>
+<dt>Chain rule</dt><dd>the derivative of a composition is the product of the parts' derivatives.</dd>
+<dt>Coalescing</dt><dd>neighbouring threads accessing neighbouring addresses, so accesses merge into few memory transactions.</dd>
+<dt>Command buffer</dt><dd>recorded GPU work, submitted to a queue.</dd>
+<dt>Compute unit (CU)</dt><dd>one of the GPU's cores; runs workgroups.</dd>
+<dt>Cross-entropy</dt><dd>−log of the probability given to the right answer.</dd>
+<dt>Decode</dt><dd>generating tokens with a trained model.</dd>
+<dt>Derivative</dt><dd>the slope of a function at a point.</dd>
+<dt>Dispatch</dt><dd>one kernel launch over a grid of workgroups.</dd>
+<dt>Distillation</dt><dd>training a student to match a teacher's output distributions.</dd>
+<dt>Embedding</dt><dd>a learned vector per token, looked up from a table.</dd>
+<dt>Epoch</dt><dd>one pass over the training data.</dd>
+<dt>Fence</dt><dd>a flag the GPU sets when submitted work finishes.</dd>
+<dt>FLOP</dt><dd>a floating-point operation; FLOP/s, operations per second.</dd>
+<dt>Fusion</dt><dd>merging several operations into one kernel to avoid memory round trips.</dd>
+<dt>GEMM</dt><dd>general matrix-matrix multiplication.</dd>
+<dt>GGUF</dt><dd>llama.cpp's model file format, usually quantized.</dd>
+<dt>GLSL</dt><dd>the C-like language our kernels are written in.</dd>
+<dt>Gradient</dt><dd>the vector of partial derivatives; points uphill.</dd>
+<dt>Gradient checking</dt><dd>comparing analytic gradients with finite differences.</dd>
+<dt>GRPO</dt><dd>group relative policy optimization: policy gradient with a per-prompt group as the baseline.</dd>
+<dt>KL divergence</dt><dd>a measure of how one probability distribution differs from another; 0 when equal.</dd>
+<dt>KV cache</dt><dd>stored keys and values of earlier tokens, so decoding doesn't recompute them.</dd>
+<dt>Kernel</dt><dd>a function the GPU runs in parallel over many threads.</dd>
+<dt>Learning rate</dt><dd>the step size of gradient descent.</dd>
+<dt>Logit</dt><dd>an unnormalized score; softmax turns logits into probabilities.</dd>
+<dt>Loss</dt><dd>the number training makes small.</dd>
+<dt>Memory-bound / compute-bound</dt><dd>limited by bytes moved / by arithmetic.</dd>
+<dt>MoE (mixture of experts)</dt><dd>a layer where a router sends each token to a few of many sub-networks.</dd>
+<dt>Occupancy</dt><dd>how many subgroups are resident on a compute unit at once.</dd>
+<dt>Parameter</dt><dd>a number the training adjusts (a weight).</dd>
+<dt>Perplexity</dt><dd>e^(cross-entropy).</dd>
+<dt>Pipeline</dt><dd>a kernel compiled for a specific GPU (and specialization constants).</dd>
+<dt>Policy gradient</dt><dd>raising the log-probability of actions in proportion to their (relative) reward.</dd>
+<dt>Push constants</dt><dd>small kernel arguments stored in the command buffer.</dd>
+<dt>Quantization</dt><dd>storing numbers with fewer bits.</dd>
+<dt>Queue</dt><dd>where command buffers are submitted.</dd>
+<dt>Residual stream</dt><dd>the per-token vector every transformer block adds to.</dd>
+<dt>Reverse mode</dt><dd>automatic differentiation from the output backwards; one pass gives all gradients.</dd>
+<dt>RMSNorm</dt><dd>dividing a vector by its root mean square.</dd>
+<dt>RoPE</dt><dd>rotary position embedding: position-dependent rotations of queries and keys.</dd>
+<dt>Roofline</dt><dd>time ≥ max(bytes / bandwidth, FLOPs / peak).</dd>
+<dt>Shared memory (LDS)</dt><dd>fast on-chip memory shared by a workgroup.</dd>
+<dt>Sigmoid</dt><dd>σ(z) = 1 / (1 + e^(−z)), squashing to (0, 1).</dd>
+<dt>SiLU / SwiGLU</dt><dd>x·σ(x), and the gated feed-forward layer built on it.</dd>
+<dt>Softmax</dt><dd>exponentiate and normalize: scores to probabilities.</dd>
+<dt>Specialization constants</dt><dd>kernel constants fixed when the pipeline is compiled.</dd>
+<dt>SPIR-V</dt><dd>the portable bytecode Vulkan kernels are shipped in.</dd>
+<dt>SSA</dt><dd>static single assignment: every value assigned exactly once.</dd>
+<dt>Subgroup (wave, warp)</dt><dd>threads that execute in lockstep.</dd>
+<dt>Tape</dt><dd>the recorded list of operations of a computation.</dd>
+<dt>Temperature</dt><dd>divides logits before sampling; sharpens or flattens.</dd>
+<dt>Tensor</dt><dd>an n-dimensional array with a shape.</dd>
+<dt>Token / tokenizer</dt><dd>a unit of text / the program that cuts text into tokens.</dd>
+<dt>Transformer</dt><dd>the architecture of current LLMs: attention + feed-forward blocks on a residual stream.</dd>
+<dt>VJP</dt><dd>vector-Jacobian product: an op's rule for passing gradients back.</dd>
+<dt>Vulkan</dt><dd>the cross-vendor API for GPU graphics and compute.</dd>
+<dt>Workgroup</dt><dd>a block of threads that share memory and can synchronize.</dd>
+<dt>Zero-copy</dt><dd>CPU and GPU using the same memory, no transfers.</dd>
+</dl>
+<nav class="pager" aria-label="Chapter navigation"><a class="up" href="#contents">Contents</a></nav>
+</section>
+</main>
+<footer class="site">
+<p>Generated from <code>docs/book.md</code> in the LeanGrad repository. Every measurement was made
+on the machine the book describes (a Radeon 8060S); the course in <code>docs/README.md</code> says how
+to reproduce each one.</p>
+</footer>
+<script>
+// The LeanGrad Book: the small amount of script the site uses. The chapters
+// themselves switch without it (CSS :target, see style.css).
+//
+// 1. The theme button cycles system -> light -> dark. "System" follows the
+//    operating system; the other two set data-theme on <html>, which the
+//    colour tokens in style.css read. The choice is remembered in this browser.
+// 2. After moving to another chapter, the view starts at its top, the tab
+//    title names the chapter, keyboard focus moves to its heading (so a
+//    screen reader announces it), and an address that names no page shows a note.
+// 3. The skip link (see below).
+// 4. A table, figure or code block wider than the screen scrolls sideways in its own box;
+//    such a box gets a tab stop, so it can be scrolled with the keyboard.
+(function () {
+  var root = document.documentElement;
+  var button = document.getElementById("theme");
+  var modes = ["system", "light", "dark"];
+
+  function apply(mode) {
+    if (mode === "system") root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", mode);
+    button.textContent = "Theme: " + mode;
+    // The accessible name starts with the visible text (WCAG 2.5.3, label in name).
+    button.setAttribute("aria-label", "Theme: " + mode + (mode === "system" ? ", as the operating system" : "") +
+      ". Activate to switch to " + modes[(modes.indexOf(mode) + 1) % modes.length] + ".");
+  }
+
+  var saved = "system";
+  try { saved = localStorage.getItem("leangrad-theme") || "system"; } catch (e) { /* storage blocked: use the system theme */ }
+  if (modes.indexOf(saved) < 0) saved = "system";
+  apply(saved);
+
+  button.addEventListener("click", function () {
+    var current = root.getAttribute("data-theme") || "system";
+    var next = modes[(modes.indexOf(current) + 1) % modes.length];
+    apply(next);
+    try { localStorage.setItem("leangrad-theme", next); } catch (e) { /* not remembered: fine */ }
+  });
+
+  // 3. The "skip to the text" link moves focus to the text without changing
+  //    the address (which would change the chapter shown).
+  var main = document.getElementById("main");
+  document.querySelector(".skip").addEventListener("click", function (e) {
+    e.preventDefault();
+    main.focus();
+  });
+
+  var missing = document.getElementById("missing");
+  function show(event) {
+    var id = location.hash.slice(1);
+    var view = id ? document.getElementById(id) : null;
+    var known = view && view.classList.contains("view");
+    missing.hidden = !id || !!known || id === "main";
+    var heading = known ? view.querySelector("h2") : null;
+    document.title = heading && id !== "contents" ? heading.textContent + " · The LeanGrad Book" : "The LeanGrad Book";
+    window.scrollTo(0, 0);
+    if (event && heading) heading.focus({ preventScroll: true });
+    markScrollable();
+  }
+
+  function markScrollable() {
+    var boxes = document.querySelectorAll(".scroll, pre");
+    for (var i = 0; i < boxes.length; i++) {
+      var box = boxes[i];
+      if (box.scrollWidth > box.clientWidth + 1) box.setAttribute("tabindex", "0");
+      else box.removeAttribute("tabindex");
+    }
+  }
+
+  window.addEventListener("hashchange", show);
+  window.addEventListener("resize", markScrollable);
+  window.addEventListener("load", markScrollable); // the #target is only known once the page has loaded
+  show();
+})();
+</script>
+</body>
+</html>

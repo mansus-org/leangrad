@@ -1,0 +1,12 @@
+# Deploy settings for this repo on the mansus.org k3s cluster: the book's
+# website, served by the Dockerfile at the root (busybox httpd on port 8080).
+# Having this file is what makes the cluster deploy the repo.
+# All options: charts/app/values.yaml in mansus-org/k3s-hetzner-gitops.
+
+ingress:
+  host: leangrad.mansus.org   # the public URL; *.mansus.org already points at the cluster
+
+port: 8080                    # busybox httpd, see Dockerfile
+
+healthCheck:
+  path: /                     # answers 200 with the book

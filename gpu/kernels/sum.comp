@@ -1,0 +1,37 @@
+#version 450
+// sum: o[0] = a[0] + a[1] + ... + a[n-1]. Lesson 5 (docs/05-kernels.md).
+//
+// Uses ONE workgroup of 256 threads, in two steps:
+//  1. Thread t adds a[t], a[t + 256], a[t + 512], ... into its own total.
+//  2. The 256 totals go into *shared memory*: fast on-chip memory that all
+//     threads of one workgroup can read and write. They are then added
+//     pairwise in log2(256) = 8 rounds: in the first round thread t < 128
+//     adds partial[t + 128] into partial[t], then t < 64 adds partial[t + 64],
+//     and so on until partial[0] holds everything (a "tree reduction").
+//     `barrier()` makes every thread of the workgroup wait until all the
+//     writes of a round are done before the next round reads them.
+//
+// One workgroup runs on one of the GPU's 40 compute units, so this is only a
+// good idea for short vectors (here: a few thousand entries at most). For
+// long ones, see the two-pass pattern (mattvec_partial + segsum).
+//
+// Launch: 1 workgroup. pc.n = number of entries.
+#include "common.glsl"
+#define GROUP 256
+layout(local_size_x = GROUP) in;
+layout(set = 0, binding = 1) readonly buffer In { float a[]; };
+
+shared float partial[GROUP];
+
+void main() {
+  uint t = gl_LocalInvocationID.x;
+  float s = 0.0;
+  for (uint i = t; i < pc.n; i += GROUP) s += a[i];
+  partial[t] = s;
+  barrier();
+  for (uint stride = GROUP / 2; stride > 0; stride /= 2) {
+    if (t < stride) partial[t] += partial[t + stride];
+    barrier();
+  }
+  if (t == 0) o[0] = partial[0];
+}

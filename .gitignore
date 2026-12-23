@@ -1,0 +1,14 @@
+# Build outputs and caches: lake, uv and pytest recreate them.
+.lake/
+python/.venv/
+__pycache__/
+.pytest_cache/
+
+# Written by the examples: the tiny model, and lesson 13's data, teacher
+# logits and fine-tuned student (gigabytes). Rerun the steps to recreate them.
+python/examples/work/
+python/llm/work/
+
+# Nix
+result
+.direnv/

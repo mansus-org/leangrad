@@ -1,0 +1,38 @@
+--- a/python/src/main.cpp
++++ b/python/src/main.cpp
+@@ -119,6 +119,35 @@
+                     const std::shared_ptr<kp::Algorithm>&>(),
+            DOC(kp, OpMult, OpMult));
+ 
++    // leangrad: expose OpMemoryBarrier. OpAlgoDispatch only waits on transfers,
++    // so chained dispatches need an explicit compute -> compute barrier.
++    // Arguments are raw VkAccessFlagBits / VkPipelineStageFlagBits values.
++    py::class_<kp::OpMemoryBarrier,
++               kp::OpBase,
++               std::shared_ptr<kp::OpMemoryBarrier>>(m, "OpMemoryBarrier")
++      .def(py::init([](const std::vector<std::shared_ptr<kp::Tensor>>& tensors,
++                       uint32_t srcAccess,
++                       uint32_t dstAccess,
++                       uint32_t srcStage,
++                       uint32_t dstStage) {
++               return std::make_shared<kp::OpMemoryBarrier>(
++                 tensors,
++                 static_cast<vk::AccessFlagBits>(srcAccess),
++                 static_cast<vk::AccessFlagBits>(dstAccess),
++                 static_cast<vk::PipelineStageFlagBits>(srcStage),
++                 static_cast<vk::PipelineStageFlagBits>(dstStage),
++                 true);
++           }),
++           py::arg("tensors"),
++           py::arg("src_access") =
++             static_cast<uint32_t>(vk::AccessFlagBits::eShaderWrite),
++           py::arg("dst_access") =
++             static_cast<uint32_t>(vk::AccessFlagBits::eShaderRead),
++           py::arg("src_stage") =
++             static_cast<uint32_t>(vk::PipelineStageFlagBits::eComputeShader),
++           py::arg("dst_stage") =
++             static_cast<uint32_t>(vk::PipelineStageFlagBits::eComputeShader));
++
+     py::class_<kp::Algorithm, std::shared_ptr<kp::Algorithm>>(
+       m, "Algorithm", DOC(kp, Algorithm, Algorithm))
+       .def("get_tensors",

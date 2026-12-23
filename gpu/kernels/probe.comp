@@ -1,0 +1,17 @@
+#version 450
+// probe: writes the subgroup size kernels actually run with into o[0].
+//
+// The planner needs it: the fused kernel keeps a whole row of the matrix in
+// one subgroup's registers, so the longest row it can take depends on how
+// many lanes a subgroup has (64 on the Radeon 8060S, 8 on llvmpipe). Drivers
+// report a size, but measuring it inside a kernel gives the one kernels see.
+// See `probeSubgroupSize` in LeanGrad/Gpu/Backend.lean.
+//
+// Launch: 1 workgroup of 64 threads.
+#extension GL_KHR_shader_subgroup_basic : require
+#include "common.glsl"
+layout(local_size_x = 64) in;
+
+void main() {
+  if (gl_GlobalInvocationID.x == 0) o[0] = float(gl_SubgroupSize);
+}

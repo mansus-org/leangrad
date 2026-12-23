@@ -1,0 +1,44 @@
+#version 450
+// segsum: pass 2 of a two-pass sum. Lessons 5 and 8 (docs/).
+//
+// The input holds pc.m rows of pc.n floats (partial results, one row per
+// chunk or per subgroup). For j < pc.u:
+//
+//     o[j] = Σ over rows i of a[i·n + k + j]
+//
+// i.e. add up the segment [k, k + u) of every row. With k = 0 and u = n it
+// adds whole rows (pass 2 of Aᵀ·y); the fused kernel's results sit in
+// different segments of each row (rowfused.comp).
+//
+// A workgroup covers 64 columns with PHASES threads per column: thread p of a
+// column adds rows p, p + PHASES, p + 2·PHASES, ... (neighbouring threads
+// read neighbouring columns, so reads are coalesced), then the PHASES partial
+// sums of a column meet in shared memory. One thread per column would leave
+// too few threads to keep memory busy when there are many rows.
+//
+// Every sum here adds in a fixed order, so results are identical run to run.
+// (Float atomics would add in whatever order threads happen to finish.)
+//
+// Launch: ceil(u / 64) workgroups of 64·PHASES threads.
+// pc.m = rows, pc.n = row length, pc.k = segment start, pc.u = segment length.
+#include "common.glsl"
+#define PHASES 8
+layout(local_size_x = 64 * PHASES) in;
+layout(set = 0, binding = 1) readonly buffer In { float a[]; };
+
+shared float part[PHASES][64];
+
+void main() {
+  uint c = gl_LocalInvocationID.x % 64, p = gl_LocalInvocationID.x / 64;
+  uint j = gl_WorkGroupID.x * 64 + c;
+  float s = 0.0;
+  if (j < pc.u)
+    for (uint i = p; i < pc.m; i += PHASES) s += a[i * pc.n + pc.k + j];
+  part[p][c] = s;
+  barrier();
+  if (p == 0 && j < pc.u) {
+    float total = 0.0;
+    for (uint q = 0; q < PHASES; ++q) total += part[q][c];
+    o[j] = total;
+  }
+}

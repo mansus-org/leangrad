@@ -1,0 +1,23 @@
+#version 450
+// matmul_naive: C = A·B, the obvious way. Lesson 9 (docs/09-gemm.md).
+//
+// One thread per entry of C: thread (i, j) walks row i of A and column j of B,
+// k multiply-adds. Correct, simple, and slow: every thread reads 2k numbers
+// from memory to do k multiply-adds, and neighbouring threads re-read the same
+// rows and columns. The planner doesn't use it; bench/gemm.py compares it with
+// the tiled kernel (gemm.comp) and with PyTorch.
+//
+// Launch: ceil(m·n / 64) workgroups. pc.m, pc.n = C's rows and columns, pc.k = inner size.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 1) readonly buffer MatA { float A[]; };  // m × k
+layout(set = 0, binding = 2) readonly buffer MatB { float B[]; };  // k × n
+
+void main() {
+  uint e = gl_GlobalInvocationID.x;
+  if (e >= pc.m * pc.n) return;
+  uint i = e / pc.n, j = e % pc.n;
+  float s = 0.0;
+  for (uint r = 0; r < pc.k; ++r) s += A[i * pc.k + r] * B[r * pc.n + j];
+  o[e] = s;
+}

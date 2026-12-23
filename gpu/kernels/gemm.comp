@@ -1,0 +1,110 @@
+#version 450
+// matmul, matmul_nt, matmul_tn: C = A·B, A·Bᵀ and Aᵀ·B. Lesson 9 (docs/09-gemm.md).
+//
+// WHY NOT ONE THREAD PER ENTRY
+//
+// C = A·B with A : m × k and B : k × n does m·n·k multiply-adds on only
+// (m·k + k·n) inputs: every input number is used n (or m) times. The naive
+// kernel (gemm_naive.comp) still fetches every input from memory once per use,
+// so it is memory-bound on work that needn't be. The fix is REUSE: load a
+// block of A and a block of B into fast memory once, and do many
+// multiply-adds per number loaded.
+//
+// THE TILING, TWO LEVELS
+//
+// 1. Shared memory. Each workgroup computes one 64 × 64 tile of C. It walks
+//    the inner dimension in slices of KT = 16: the 256 threads together load
+//    a 64 × 16 block of A and a 16 × 64 block of B into shared memory
+//    (As, Bs), wait at a barrier, then every thread reads them as often as it
+//    likes at on-chip speed. Each loaded number is reused 64 times.
+// 2. Registers. Each thread computes 4 × 4 entries of the tile, not one: per
+//    step it reads 4 numbers of A and 4 of B from shared memory and does 16
+//    multiply-adds with them, held in registers (acc).
+//
+// Thread (tx, ty) of the 16 × 16 workgroup owns rows ty, ty + 16, ty + 32,
+// ty + 48 and columns tx, tx + 16, ... of the tile: neighbouring threads own
+// neighbouring columns, so the final writes to C are coalesced.
+//
+// THE TRANSPOSED VARIANTS
+//
+// The backward pass of a matmul needs A·Bᵀ and Aᵀ·B (LeanGrad/Autodiff.lean).
+// Instead of transposing in memory, `left` and `right` read A or B with the
+// indices swapped (-DK_MATMUL_NT, -DK_MATMUL_TN); the tile loads pick the
+// thread layout that keeps neighbouring threads on neighbouring addresses.
+//
+// Launch: ceil(m / 64) · ceil(n / 64) workgroups of 16 × 16 threads; workgroup
+// w computes tile (w / tilesN, w % tilesN). pc.m, pc.n = C's rows and
+// columns, pc.k = the inner dimension.
+#include "common.glsl"
+#define TILE 64  // C tile per workgroup: 64 × 64
+#define KT 16    // inner-dimension slice per step
+layout(local_size_x = 16, local_size_y = 16) in;
+layout(set = 0, binding = 1) readonly buffer MatA { float A[]; };
+layout(set = 0, binding = 2) readonly buffer MatB { float B[]; };
+
+shared float As[KT][TILE];  // As[kk][r] = L[row0 + r, k0 + kk]
+shared float Bs[KT][TILE];  // Bs[kk][c] = R[k0 + kk, col0 + c]
+
+// Entry (r, c) of the left operand L, which is m × k: A, or Aᵀ for matmul_tn.
+float left(uint r, uint c) {
+#if defined(K_MATMUL_TN)
+  return A[c * pc.m + r];  // A is k × m
+#else
+  return A[r * pc.k + c];  // A is m × k
+#endif
+}
+
+// Entry (r, c) of the right operand R, which is k × n: B, or Bᵀ for matmul_nt.
+float right(uint r, uint c) {
+#if defined(K_MATMUL_NT)
+  return B[c * pc.k + r];  // B is n × k
+#else
+  return B[r * pc.n + c];  // B is k × n
+#endif
+}
+
+void main() {
+  uint M = pc.m, N = pc.n, K = pc.k;
+  uint tilesN = (N + TILE - 1) / TILE;
+  uint row0 = (gl_WorkGroupID.x / tilesN) * TILE, col0 = (gl_WorkGroupID.x % tilesN) * TILE;
+  uint tx = gl_LocalInvocationID.x, ty = gl_LocalInvocationID.y, tid = ty * 16 + tx;
+
+  float acc[4][4];
+  for (uint i = 0; i < 4; ++i)
+    for (uint j = 0; j < 4; ++j) acc[i][j] = 0.0;
+
+  for (uint k0 = 0; k0 < K; k0 += KT) {
+    // Load this step's slices: 64 × 16 = 1024 numbers of each operand, 4 per
+    // thread. Out-of-range entries (at the matrix edges) load as 0.
+    for (uint q = 0; q < 4; ++q) {
+      uint idx = tid + q * 256;
+#if defined(K_MATMUL_TN)
+      uint kk = idx / TILE, r = idx % TILE;  // A is k × m: neighbours along r are adjacent
+#else
+      uint r = idx / KT, kk = idx % KT;      // A is m × k: neighbours along kk are adjacent
+#endif
+      As[kk][r] = (row0 + r < M && k0 + kk < K) ? left(row0 + r, k0 + kk) : 0.0;
+#if defined(K_MATMUL_NT)
+      uint c = idx / KT, kc = idx % KT;      // B is n × k
+#else
+      uint kc = idx / TILE, c = idx % TILE;  // B is k × n
+#endif
+      Bs[kc][c] = (col0 + c < N && k0 + kc < K) ? right(k0 + kc, col0 + c) : 0.0;
+    }
+    barrier();  // the slices are complete before anyone reads them
+    for (uint kk = 0; kk < KT; ++kk) {
+      float a[4], b[4];
+      for (uint i = 0; i < 4; ++i) a[i] = As[kk][ty + 16 * i];
+      for (uint j = 0; j < 4; ++j) b[j] = Bs[kk][tx + 16 * j];
+      for (uint i = 0; i < 4; ++i)
+        for (uint j = 0; j < 4; ++j) acc[i][j] += a[i] * b[j];
+    }
+    barrier();  // everyone is done reading before the next slices overwrite them
+  }
+
+  for (uint i = 0; i < 4; ++i)
+    for (uint j = 0; j < 4; ++j) {
+      uint r = row0 + ty + 16 * i, c = col0 + tx + 16 * j;
+      if (r < M && c < N) o[r * N + c] = acc[i][j];
+    }
+}

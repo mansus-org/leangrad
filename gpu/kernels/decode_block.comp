@@ -1,0 +1,207 @@
+#version 450
+// decode_block: one whole transformer block, for ONE new token, in ONE dispatch.
+// Lesson 11 (docs/11-inference.md).
+//
+// WHY. Generating text means running the model once per new token. Training
+// processes whole sequences, so its kernels are big. Generating one token at a
+// time instead gives tiny work per kernel (vectors of 64 numbers), and the
+// cost becomes the number of kernel launches and the barriers between them.
+// Run the block op by op and it takes ~50 dispatches; here it is one. A single
+// workgroup does every step, keeping intermediate vectors in shared memory.
+// (Production engines fuse more selectively, because their models are too
+// large for one workgroup; the idea is the same.)
+//
+// THE KV CACHE. Attention for token `pos` needs the keys and values of every
+// earlier token. They don't change once computed, so instead of recomputing
+// them each step, each token appends its own k and v to per-layer caches
+// (K, V : [max positions, d]) and reads the earlier ones.
+//
+// The block, for the token's residual-stream vector x (d numbers):
+//   1. h = rmsnorm(x)
+//   2. q, k, v = h·Wq, h·Wk, h·Wv     all heads at once: head i owns columns i·dh .. i·dh + dh − 1
+//   3. rotate q and k for position pos (RoPE, as in rope.comp)
+//   4. append k and v to the caches at row pos
+//   5. per head: scores over rows 0..pos, softmax, weighted sum of the cached values
+//   6. x += attention · Wo
+//   7. h = rmsnorm(x); hidden = silu(h·W1) ⊙ (h·W3)
+//   8. x += hidden · W2
+// exactly the math of leangrad/transformer.py, so the logits must match the
+// training tape's (examples/generate.py checks it).
+//
+// KEEPING 256 THREADS BUSY. One workgroup runs on ONE of the GPU's 40 compute
+// units, so this kernel lives or dies by how much of its work runs in
+// parallel. The first version gave each output column to one thread, which
+// then walked a 64- or 128-long dot product alone; for attention's weighted
+// sum, 16 threads walked every cached position: ~0.8 ms per block. Here every
+// matrix-vector product splits each output column over several threads
+// (`partialDot`), whose partial sums meet in shared memory (`columnTotal`), and
+// the weighted sum splits the positions the same way.
+//
+// Bindings: 0 = x (read and written), 1 = this layer's weights, packed as
+// [Wq | Wk | Wv | Wo | W1 | W3 | W2] (leangrad/infer.py packs them), 2 = K
+// cache, 3 = V cache, 4 = state (state[0] = pos). The position comes from a
+// buffer, not a push constant, so the recording can be replayed every step.
+// Push constants: pc.m = d, pc.n = heads, pc.k = hidden size f.
+// Launch: 1 workgroup of 256 threads.
+#define NO_OUTPUT_BINDING
+#define ROW_THREADS 256
+#include "common.glsl"
+#include "rows.glsl"
+#define MAXD 256    // d       (both must be <= ROW_THREADS: one thread per column at least)
+#define MAXF 256    // hidden size
+#define MAXT 1024   // cache rows (positions)
+#define RMS_EPS 1e-5
+#define ROPE_BASE 10000.0
+
+layout(set = 0, binding = 0) buffer Stream { float x[]; };
+layout(set = 0, binding = 1) readonly buffer Weights { float W[]; };
+layout(set = 0, binding = 2) buffer KCache { float K[]; };
+layout(set = 0, binding = 3) buffer VCache { float V[]; };
+layout(set = 0, binding = 4) readonly buffer State { float state[]; };
+
+shared float xs[MAXD], hs[MAXD], qs[MAXD], ks[MAXD], vs[MAXD], att[MAXD], hid[MAXF];
+shared float scores[MAXT], partial[ROW_THREADS];
+
+// The vectors a matrix-vector product can read from (GLSL can't pass a
+// shared array to a function, so we name it instead).
+#define FROM_H 0
+#define FROM_ATT 1
+#define FROM_HID 2
+float input_(uint from, uint i) {
+  switch (from) {
+    case FROM_H: return hs[i];
+    case FROM_ATT: return att[i];
+    default: return hid[i];
+  }
+}
+
+// This thread's share of  Σ_i in[i] · W[off + i·cols + c]: thread t works on
+// column c = t % cols and sums every `parts`-th input, starting at t / cols.
+float partialDot(uint from, uint rows, uint off, uint cols) {
+  uint t = gl_LocalInvocationID.x, parts = ROW_THREADS / cols, c = t % cols, part = t / cols;
+  float s = 0.0;
+  if (part < parts)
+    for (uint i = part; i < rows; i += parts) s += input_(from, i) * W[off + i * cols + c];
+  return s;
+}
+
+// Column c's full sum (for thread c < cols), after every thread stored its
+// partialDot in partial[] and passed a barrier.
+float columnTotal(uint cols) {
+  uint parts = ROW_THREADS / cols, c = gl_LocalInvocationID.x;
+  float s = 0.0;
+  for (uint p = 0; p < parts; ++p) s += partial[p * cols + c];
+  return s;
+}
+
+// hs = rmsnorm(xs), for the d entries of the token's vector.
+void normalize(uint d) {
+  uint t = gl_LocalInvocationID.x;
+  float squares = 0.0;
+  for (uint j = t; j < d; j += ROW_THREADS) squares += xs[j] * xs[j];
+  float r = 1.0 / sqrt(rowSum(squares) / float(d) + RMS_EPS);
+  for (uint j = t; j < d; j += ROW_THREADS) hs[j] = xs[j] * r;
+  barrier();
+}
+
+void main() {
+  uint t = gl_LocalInvocationID.x;
+  uint d = pc.m, heads = pc.n, f = pc.k, dh = d / heads;
+  uint pos = uint(state[0]);
+  // Where each matrix starts in the packed weights.
+  uint wq = 0, wk = d * d, wv = 2 * d * d, wo = 3 * d * d, w1 = 4 * d * d, w3 = w1 + d * f, w2 = w3 + d * f;
+
+  // 1. h = rmsnorm(x)
+  for (uint j = t; j < d; j += ROW_THREADS) xs[j] = x[j];
+  barrier();
+  normalize(d);
+
+  // 2. q, k, v = h·Wq, h·Wk, h·Wv
+  partial[t] = partialDot(FROM_H, d, wq, d);
+  barrier();
+  if (t < d) qs[t] = columnTotal(d);
+  barrier();
+  partial[t] = partialDot(FROM_H, d, wk, d);
+  barrier();
+  if (t < d) ks[t] = columnTotal(d);
+  barrier();
+  partial[t] = partialDot(FROM_H, d, wv, d);
+  barrier();
+  if (t < d) vs[t] = columnTotal(d);
+  barrier();
+
+  // 3. RoPE at position pos: pair i of each head turns by pos · base^(−2i/dh).
+  uint pairs = dh / 2;  // column pairs per head
+  for (uint p = t; p < d / 2; p += ROW_THREADS) {
+    uint i = p % pairs, e = (p / pairs) * dh + 2 * i;
+    float angle = float(pos) * pow(ROPE_BASE, -2.0 * float(i) / float(dh));
+    float c = cos(angle), s = sin(angle);
+    float q0 = qs[e], q1 = qs[e + 1], k0 = ks[e], k1 = ks[e + 1];
+    qs[e] = q0 * c - q1 * s;
+    qs[e + 1] = q0 * s + q1 * c;
+    ks[e] = k0 * c - k1 * s;
+    ks[e + 1] = k0 * s + k1 * c;
+  }
+  barrier();
+
+  // 4. Append this token's key and value to the caches.
+  for (uint c = t; c < d; c += ROW_THREADS) {
+    K[pos * d + c] = ks[c];
+    V[pos * d + c] = vs[c];
+  }
+  memoryBarrierBuffer();  // our own cache writes become visible to step 5's reads
+  barrier();
+
+  // 5. Attention, head by head, over positions 0..pos: scores, softmax, then
+  // the weighted sum of values, split over positions like partialDot.
+  // (Fusing the three is what FlashAttention does for whole sequences: the
+  // scores never leave the chip.)
+  float scale = 1.0 / sqrt(float(dh));
+  uint parts = ROW_THREADS / dh, c = t % dh, part = t / dh;
+  for (uint head = 0; head < heads; ++head) {
+    uint base = head * dh;
+    float mx = MINUS_INFINITY;
+    for (uint j = t; j <= pos; j += ROW_THREADS) {
+      float s = 0.0;
+      for (uint e = 0; e < dh; ++e) s += qs[base + e] * K[j * d + base + e];
+      scores[j] = s * scale;
+      mx = max(mx, scores[j]);
+    }
+    mx = rowMax(mx);
+    float total = 0.0;
+    for (uint j = t; j <= pos; j += ROW_THREADS) {
+      scores[j] = exp(scores[j] - mx);
+      total += scores[j];
+    }
+    total = rowSum(total);  // (its barriers also make every score visible)
+    float o = 0.0;
+    if (part < parts)
+      for (uint j = part; j <= pos; j += parts) o += scores[j] * V[j * d + base + c];
+    partial[t] = o;
+    barrier();
+    if (t < dh) att[base + t] = columnTotal(dh) / total;
+    barrier();  // done with scores and partial before the next head
+  }
+
+  // 6. x += attention · Wo  (the heads' outputs side by side, times the stacked Wo's)
+  partial[t] = partialDot(FROM_ATT, d, wo, d);
+  barrier();
+  if (t < d) xs[t] += columnTotal(d);
+  barrier();
+
+  // 7. Feed-forward: h = rmsnorm(x), hidden = silu(h·W1) ⊙ (h·W3)
+  normalize(d);
+  partial[t] = partialDot(FROM_H, d, w1, f);
+  barrier();
+  float gate = t < f ? columnTotal(f) : 0.0;
+  barrier();
+  partial[t] = partialDot(FROM_H, d, w3, f);
+  barrier();
+  if (t < f) hid[t] = gate / (1.0 + exp(-gate)) * columnTotal(f);
+  barrier();
+
+  // 8. x += hidden · W2, back to memory for the next block.
+  partial[t] = partialDot(FROM_HID, f, w2, d);
+  barrier();
+  if (t < d) x[t] = xs[t] + columnTotal(d);
+}

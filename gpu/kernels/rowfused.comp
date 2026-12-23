@@ -1,0 +1,168 @@
+#version 450
+// rowfused: a forward and a backward pass in ONE read of a matrix.
+// Lesson 8 (docs/08-fusion.md) tells the whole story; this is the kernel.
+//
+// WHAT IT COMPUTES
+//
+// The perceptron's tape reads the matrix A (= X, 512 MiB) twice: forward in
+// z = A·x, backward in Aᵀ·g. Between the two, every step is "row-local": row
+// r's value depends only on row r (z_r, then σ(z_r + b), then the loss and
+// gradient terms of row r). So this kernel, for each row r:
+//
+//   1. loads row r of A and computes z_r = A[r]·x (register 0 of the program);
+//   2. runs a short *row program*: the tape's row-local nodes, compiled by the
+//      host (LeanGrad/Gpu/Fusion.lean) into instructions on single numbers;
+//      it produces contributions to up to MAXSUMS sums over all rows, and
+//      g_r, this row's weight in Aᵀ·g;
+//   3. adds g_r · A[r] into its running Aᵀ·g while the row is still in
+//      registers.
+//
+// So A crosses the memory bus once instead of twice.
+//
+// HOW THE WORK IS SPLIT
+//
+// One subgroup (64 threads on the Radeon) per row, like matvec.comp, and
+// grid-strided: each subgroup loops over rows s, s + S, s + 2S, ... Lane l
+// holds the columns l, l + 64, l + 128, ... of: the vector x (myVec), the
+// current row (myRow), and this subgroup's share of Aᵀ·g (myAcc). Up to
+// MAXK = 16 columns per lane, so rows can have at most 16 × 64 = 1,024
+// entries on this GPU; the host checks that before choosing this kernel.
+//
+// Results: each subgroup has its own *slot* in the output o, a row of
+// [Aᵀ·g (n values), sum 0, sum 1, ...]. No two subgroups write the same
+// memory, so no atomics are needed. segsum.comp then adds the slots up.
+//
+// HOW THE PROGRAM GETS IN: SPECIALIZATION CONSTANTS
+//
+// The program is not in a buffer. It arrives as *specialization constants*:
+// values the host fixes when it creates the pipeline (the compiled kernel),
+// so the GPU driver's compiler treats them as constants. With [[unroll]]
+// the instruction loop becomes one copy of its body per instruction, every
+// `switch (op)` folds to the single case it takes, and every reg[...] index is
+// a constant, so reg[] becomes plain registers. What runs is straight-line
+// code for this one program. (Reading the program from a buffer instead, each
+// reg[i] compiled into a branch tree over 32 registers: 3,555 machine
+// instructions, against 728 now, and the kernel was 25% slower.)
+//
+// Bindings: 0 = slots (output), 1 = A, 2 = x, 3..6 = the program's loads.
+// Push constants: pc.m = rows, pc.n = columns.
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_EXT_control_flow_attributes : require  // for [[unroll]]
+#include "common.glsl"
+layout(local_size_x = 64) in;
+
+#define MAXK 16      // row entries per lane: columns <= MAXK × subgroup size
+#define MAXREG 32    // registers of a row program
+#define MAXSUMS 4    // sums over rows per pass
+#define MAXINSTR 32  // instructions per program
+#define MAXCONST 8   // float constants per program
+
+// An instruction is one 32-bit word: op | dst << 4 | x << 9 | y << 14
+// (4 bits of opcode, then three 5-bit fields). The encoder is
+// `Group.specialization` in LeanGrad/Gpu/Fusion.lean.
+#define OP_CONST 0         // reg[dst] = const[x]
+#define OP_ROW 1           // reg[dst] = load x, entry r       (a per-row input, like y)
+#define OP_SCALAR 2        // reg[dst] = load x, entry 0       (a broadcast scalar, like b)
+#define OP_ADD 3           // reg[dst] = reg[x] + reg[y]
+#define OP_SUB 4           // reg[dst] = reg[x] - reg[y]
+#define OP_MUL 5           // reg[dst] = reg[x] * reg[y]
+#define OP_SCALE 6         // reg[dst] = const[y] * reg[x]
+#define OP_SIGMOID 7       // reg[dst] = 1 / (1 + exp(-reg[x]))
+#define OP_SIGMOID_BACK 8  // reg[dst] = reg[y] * reg[x] * (1 - reg[x])
+#define OP_SUM 9           // sums[dst] += reg[x]
+#define OP_WEIGHT 10       // g = reg[x]
+
+// The specialization constants: constant_id 0 and 1 are counts, 2..33 the
+// instruction words, 34..41 the float constants. `I(i)` declares constant
+// I<i> with constant_id 2 + i (## glues tokens together: I##3 -> I3).
+layout(constant_id = 0) const uint LEN = 0;    // instructions in the program
+layout(constant_id = 1) const uint NSUMS = 0;  // sums it produces
+#define I(i) layout(constant_id = 2 + i) const uint I##i = 0;
+I(0) I(1) I(2) I(3) I(4) I(5) I(6) I(7) I(8) I(9) I(10) I(11) I(12) I(13) I(14) I(15)
+I(16) I(17) I(18) I(19) I(20) I(21) I(22) I(23) I(24) I(25) I(26) I(27) I(28) I(29) I(30) I(31)
+#define K(i) layout(constant_id = 2 + MAXINSTR + i) const float K##i = 0.0;
+K(0) K(1) K(2) K(3) K(4) K(5) K(6) K(7)
+
+layout(set = 0, binding = 1) readonly buffer Matrix { float A[]; };
+layout(set = 0, binding = 2) readonly buffer Vector { float vec[]; };  // the x of z = A·x
+layout(set = 0, binding = 3) readonly buffer Load0 { float load0[]; };
+layout(set = 0, binding = 4) readonly buffer Load1 { float load1[]; };
+layout(set = 0, binding = 5) readonly buffer Load2 { float load2[]; };
+layout(set = 0, binding = 6) readonly buffer Load3 { float load3[]; };
+
+// Entry i of load slot `slot`. GLSL can't index a list of buffers with a
+// variable, hence the switch; with `slot` constant, it folds away.
+float load(uint slot, uint i) {
+  switch (slot) {
+    case 0: return load0[i];
+    case 1: return load1[i];
+    case 2: return load2[i];
+    default: return load3[i];
+  }
+}
+
+void main() {
+  const uint S = gl_SubgroupSize, lane = gl_SubgroupInvocationID, n = pc.n;
+  const uint slot = gl_WorkGroupID.x * gl_NumSubgroups + gl_SubgroupID;  // this subgroup's number
+  const uint slots = gl_NumWorkGroups.x * gl_NumSubgroups;              // subgroups launched
+  const uint stride = n + NSUMS;                                         // floats per slot
+  // The program as arrays (GLSL doesn't allow global arrays built from
+  // specialization constants, so they live here).
+  const uint prog[MAXINSTR] = uint[](I0, I1, I2, I3, I4, I5, I6, I7, I8, I9, I10, I11, I12, I13,
+    I14, I15, I16, I17, I18, I19, I20, I21, I22, I23, I24, I25, I26, I27, I28, I29, I30, I31);
+  const float consts[MAXCONST] = float[](K0, K1, K2, K3, K4, K5, K6, K7);
+
+  // This lane's columns of x, and of this subgroup's running Aᵀ·g.
+  float myVec[MAXK], myAcc[MAXK], sums[MAXSUMS];
+  [[unroll]] for (uint k = 0; k < MAXK; ++k) {
+    uint j = lane + k * S;
+    myVec[k] = j < n ? vec[j] : 0.0;
+    myAcc[k] = 0.0;
+  }
+  [[unroll]] for (uint q = 0; q < MAXSUMS; ++q) sums[q] = 0.0;
+
+  for (uint r = slot; r < pc.m; r += slots) {
+    // 1. Load row r (neighbouring lanes read neighbouring addresses) and dot it with x.
+    float myRow[MAXK];
+    float dot = 0.0;
+    [[unroll]] for (uint k = 0; k < MAXK; ++k) {
+      uint j = lane + k * S;
+      myRow[k] = j < n ? A[r * n + j] : 0.0;
+      dot += myRow[k] * myVec[k];
+    }
+    float reg[MAXREG];
+    reg[0] = subgroupAdd(dot);  // z_r, now known to every lane
+
+    // 2. The row program. Every lane runs the same instructions on the same
+    // values, so there is no divergence (lanes never wait for each other).
+    float g = 0.0;
+    [[unroll]] for (uint i = 0; i < LEN; ++i) {
+      uint w = prog[i];
+      uint op = w & 15u, dst = (w >> 4) & 31u, x = (w >> 9) & 31u, y = (w >> 14) & 31u;
+      switch (op) {
+        case OP_CONST: reg[dst] = consts[x]; break;
+        case OP_ROW: reg[dst] = load(x, r); break;
+        case OP_SCALAR: reg[dst] = load(x, 0); break;
+        case OP_ADD: reg[dst] = reg[x] + reg[y]; break;
+        case OP_SUB: reg[dst] = reg[x] - reg[y]; break;
+        case OP_MUL: reg[dst] = reg[x] * reg[y]; break;
+        case OP_SCALE: reg[dst] = consts[y] * reg[x]; break;
+        case OP_SIGMOID: reg[dst] = 1.0 / (1.0 + exp(-reg[x])); break;
+        case OP_SIGMOID_BACK: reg[dst] = reg[y] * reg[x] * (1.0 - reg[x]); break;
+        case OP_SUM: sums[dst] += reg[x]; break;
+        case OP_WEIGHT: g = reg[x]; break;
+      }
+    }
+
+    // 3. Aᵀ·g += g_r · row r, from registers: no second read of A.
+    [[unroll]] for (uint k = 0; k < MAXK; ++k) myAcc[k] += g * myRow[k];
+  }
+
+  // This subgroup's slot: its share of Aᵀ·g, then (one lane) its sums.
+  [[unroll]] for (uint k = 0; k < MAXK; ++k) {
+    uint j = lane + k * S;
+    if (j < n) o[slot * stride + j] = myAcc[k];
+  }
+  if (subgroupElect())
+    [[unroll]] for (uint q = 0; q < NSUMS; ++q) o[slot * stride + n + q] = sums[q];
+}

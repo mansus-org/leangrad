@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 244" width="700" height="244" role="img" aria-label="Tree reduction: 8 values summed in 3 rounds">
+<title>Tree reduction: 8 values summed in 3 rounds</title>
+<defs><marker id="reduce-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="reduce-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="reduce-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="20" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="34" class="mono" text-anchor="middle">3</text>
+<rect x="72" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="92" y="34" class="mono" text-anchor="middle">1</text>
+<rect x="124" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="144" y="34" class="mono" text-anchor="middle">4</text>
+<rect x="176" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="196" y="34" class="mono" text-anchor="middle">1</text>
+<rect x="228" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="248" y="34" class="mono" text-anchor="middle">5</text>
+<rect x="280" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="300" y="34" class="mono" text-anchor="middle">9</text>
+<rect x="332" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="352" y="34" class="mono" text-anchor="middle">2</text>
+<rect x="384" y="14" width="40" height="30" rx="4" class="box"/>
+<text x="404" y="34" class="mono" text-anchor="middle">6</text>
+<text x="450" y="34" class="small" text-anchor="start">8 threads, one value each</text>
+<rect x="20" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="94" class="mono" text-anchor="middle">8</text>
+<line x1="40" y1="44" x2="40" y2="74" class="thin"/>
+<line x1="248" y1="44" x2="40" y2="74" class="thin"/>
+<rect x="72" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="92" y="94" class="mono" text-anchor="middle">10</text>
+<line x1="92" y1="44" x2="92" y2="74" class="thin"/>
+<line x1="300" y1="44" x2="92" y2="74" class="thin"/>
+<rect x="124" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="144" y="94" class="mono" text-anchor="middle">6</text>
+<line x1="144" y1="44" x2="144" y2="74" class="thin"/>
+<line x1="352" y1="44" x2="144" y2="74" class="thin"/>
+<rect x="176" y="74" width="40" height="30" rx="4" class="box"/>
+<text x="196" y="94" class="mono" text-anchor="middle">7</text>
+<line x1="196" y1="44" x2="196" y2="74" class="thin"/>
+<line x1="404" y1="44" x2="196" y2="74" class="thin"/>
+<text x="450" y="94" class="small" text-anchor="start">round 1: thread t adds value t + 4</text>
+<rect x="20" y="134" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="154" class="mono" text-anchor="middle">14</text>
+<line x1="40" y1="104" x2="40" y2="134" class="thin"/>
+<line x1="144" y1="104" x2="40" y2="134" class="thin"/>
+<rect x="72" y="134" width="40" height="30" rx="4" class="box"/>
+<text x="92" y="154" class="mono" text-anchor="middle">17</text>
+<line x1="92" y1="104" x2="92" y2="134" class="thin"/>
+<line x1="196" y1="104" x2="92" y2="134" class="thin"/>
+<text x="450" y="154" class="small" text-anchor="start">round 2: thread t adds value t + 2</text>
+<rect x="20" y="194" width="40" height="30" rx="4" class="box"/>
+<text x="40" y="214" class="mono" text-anchor="middle">31</text>
+<line x1="40" y1="164" x2="40" y2="194" class="thin"/>
+<line x1="92" y1="164" x2="40" y2="194" class="thin"/>
+<text x="450" y="214" class="small" text-anchor="start">round 3: thread 0 holds the sum</text>
+</svg>

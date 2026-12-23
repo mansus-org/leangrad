@@ -1,0 +1,34 @@
+#version 450
+// rope: rotary position embedding. Lesson 10 (docs/10-transformer.md).
+//
+// Attention compares tokens with dot products, which by themselves don't
+// know where tokens are. RoPE (Su et al., 2021, used by Llama and Qwen) makes
+// position visible by ROTATING each query and key vector by an angle that
+// grows with its position t. Columns are paired, (0,1), (2,3), ..., and pair
+// p of row t turns by
+//
+//     angle = C · t · ROPE_BASE^(−2p / cols)
+//
+// so early pairs spin fast and late pairs slowly. The dot product of two
+// rotated vectors then depends on how far apart their positions are, which
+// is what attention needs. C is +1 to rotate and −1 to rotate back; rotating
+// back is exactly the VJP of rotating (rotations are orthogonal: R⁻¹ = Rᵀ).
+//
+// Launch: one thread per column pair: ceil(rows · cols/2 / 64) workgroups.
+// pc.m = rows, pc.n = columns (even), C = the direction (+1 or −1).
+#include "common.glsl"
+#define ROPE_BASE 10000.0  // ropeBase in LeanGrad/Tape.lean
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 1) readonly buffer In { float a[]; };
+
+void main() {
+  uint pairs = pc.n / 2, p = gl_GlobalInvocationID.x;
+  if (p >= pc.m * pairs) return;
+  uint t = p / pairs, q = p % pairs;  // row (= position) and pair within the row
+  float angle = C * float(t) * pow(ROPE_BASE, -2.0 * float(q) / float(pc.n));
+  float c = cos(angle), s = sin(angle);
+  uint e = t * pc.n + 2 * q;
+  float x0 = a[e], x1 = a[e + 1];
+  o[e] = x0 * c - x1 * s;
+  o[e + 1] = x0 * s + x1 * c;
+}

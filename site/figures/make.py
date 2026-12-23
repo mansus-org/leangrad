@@ -1,0 +1,282 @@
+"""Draw every figure of the book's website as SVG.
+
+    cd python && uv run ../site/figures/make.py
+
+Data figures are drawn here from measurements and real model outputs: every
+measured number below names the program that measured it, and the rest are
+computed (a real plan, a real trained model, the real schedule formula).
+Conceptual diagrams are drawn in diagrams.py. Colours come from CSS classes
+that the site's style.css defines, so every figure follows the light and dark
+themes.
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "python" / "src"))
+sys.path.insert(0, str(HERE))
+
+from diagrams import DIAGRAMS  # noqa: E402
+
+# Measured on the Radeon 8060S (the course says how to rerun each).
+PERCEPTRON_MS = {"fused": 2.61, "unfused": 5.60}  # python/bench/perceptron.py, one step
+PERCEPTRON_FLOP = 4 * 131072 * 1024  # forward X·w and backward Xᵀg: 2 FLOP each per entry of X
+X_BYTES = 131072 * 1024 * 4  # X in float32: 512 MiB
+GEMM = {  # python/bench/gemm.py, GFLOP/s for n x n times n x n, median of three runs
+    "n": [256, 512, 1024, 2048, 4096],
+    "naive": [375, 879, 729, 445, None],
+    "tiled": [544, 2567, 4536, 3920, 3784],
+    "torch float32": [630, 1156, 1430, 3044, 3132],
+    "torch bfloat16": [725, 2076, 14747, 22609, 23657],
+}
+BANDWIDTH = 256  # GB/s: 256-bit LPDDR5X-8000, the figure on paper
+
+
+def svg(width: int, height: int, title: str, body: str) -> str:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+            f'width="{width}" height="{height}" role="img" aria-label="{title}">\n'
+            f"<title>{title}</title>\n{body}</svg>\n")
+
+
+def text(x, y, s, cls="", anchor="start", rotate=None):
+    c = f' class="{cls}"' if cls else ""
+    t = f' transform="rotate({rotate:.1f} {x:.1f} {y:.1f})"' if rotate is not None else ""
+    return f'<text x="{x:.1f}" y="{y:.1f}"{c} text-anchor="{anchor}"{t}>{s}</text>\n'
+
+
+def line(x1, y1, x2, y2, cls, extra=""):
+    return f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" class="{cls}"{extra}/>\n'
+
+
+def dot(x, y, cls, r=4.5):
+    return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" class="{cls}"/>\n'
+
+
+def descent():
+    """Gradient descent on L(w) = (w - 3)^2 + 1 from w = 0, lr = 0.3: real steps."""
+    width, height = 680, 300
+    left, right, top, bottom = 30, 30, 20, 40
+    pw, ph = width - left - right, height - top - bottom
+    L = lambda w: (w - 3) ** 2 + 1  # noqa: E731
+    x = lambda w: left + pw * (w + 0.5) / 7  # noqa: E731  (w from -0.5 to 6.5)
+    y = lambda v: top + ph * (1 - v / 14)  # noqa: E731  (L from 0 to 14)
+    curve = " ".join(f"{x(w):.1f},{y(L(w)):.1f}" for w in np.linspace(-0.5, 6.5, 141) if L(w) <= 14)
+    out = [line(left, top + ph, left + pw, top + ph, "thin"), f'<polyline points="{curve}" class="ink"/>\n']
+    w, steps = 0.0, [0.0]
+    for _ in range(4):
+        w -= 0.3 * 2 * (w - 3)  # dL/dw = 2 (w - 3)
+        steps.append(w)
+    for a, b in zip(steps, steps[1:]):
+        out.append(line(x(a), y(L(a)), x(b), y(L(b)), "grad", ' marker-end="url(#descent-step)"'))
+    for i, s in enumerate(steps):
+        out.append(dot(x(s), y(L(s)), "solid"))
+        if i < 3:
+            out.append(text(x(s) - 10, y(L(s)) + 4, f"w{'₀₁₂'[i]}", "small", "end"))
+    out.append(text(x(1.55), 34, "L(w) = (w − 3)² + 1,  lr = 0.3", "small"))
+    for i, s in enumerate(steps):
+        out.append(text(x(1.55), 58 + i * 20, f"step {i}:  w = {s:.2f}   L = {L(s):5.2f}", "mono pre"))
+    out.append(text(x(3), top + ph + 24, "the minimum: w = 3, L = 1", "small", "middle"))
+    defs = ('<defs><marker id="descent-step" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
+            'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/>'
+            '</marker></defs>\n')
+    return svg(width, height, "Four steps of gradient descent with learning rate 0.3", defs + "".join(out))
+
+
+def roofline():
+    """Log-log: arithmetic intensity (FLOP per byte) against GFLOP/s."""
+    width, height = 680, 380
+    left, right, top, bottom = 70, 20, 20, 56
+    pw, ph = width - left - right, height - top - bottom
+    lx = lambda v: left + pw * (math.log10(v) + 1) / 4  # noqa: E731  (0.1 to 1,000 FLOP/byte)
+    ly = lambda v: top + ph * (1 - (math.log10(v) - 1) / 4)  # noqa: E731  (10 to 100,000 GFLOP/s)
+    out = []
+    for e in range(-1, 4):
+        out.append(line(lx(10 ** e), top, lx(10 ** e), top + ph, "rule"))
+        out.append(text(lx(10 ** e), top + ph + 20, f"{10 ** e:g}", "small", "middle"))
+    for e in range(1, 6):
+        out.append(line(left, ly(10 ** e), left + pw, ly(10 ** e), "rule"))
+        out.append(text(left - 8, ly(10 ** e) + 5, f"{10 ** e:,}", "small", "end"))
+    out.append(text(left + pw / 2, height - 8, "arithmetic intensity: FLOP per byte moved", "small", "middle"))
+    out.append(text(16, top + ph / 2, "GFLOP/s", "small", "middle", rotate=-90))
+    # The memory roof: a kernel moving B bytes at 256 GB/s can do at most intensity x 256 GFLOP/s.
+    x0, x1 = 0.1, 100_000 / BANDWIDTH
+    out.append(line(lx(x0), ly(x0 * BANDWIDTH), lx(x1), ly(x1 * BANDWIDTH), "ink"))
+    angle = math.degrees(math.atan2(ly(x1 * BANDWIDTH) - ly(x0 * BANDWIDTH), lx(x1) - lx(x0)))
+    out.append(text(lx(1.4), ly(1.4 * BANDWIDTH) - 8, f"memory roof: {BANDWIDTH} GB/s", "small", "start", angle))
+    best = max(v for v in GEMM["tiled"] if v)
+    out.append(line(left, ly(best), left + pw, ly(best), "thin", ' stroke-dasharray="5 4"'))
+    out.append(text(left + 8, ly(best) - 8, f"our fastest kernel: {best / 1000:.1f} TFLOP/s", "small"))
+    # Measured kernels.
+    fused = PERCEPTRON_FLOP / PERCEPTRON_MS["fused"] / 1e6  # GFLOP/s; X read once
+    unfused = PERCEPTRON_FLOP / PERCEPTRON_MS["unfused"] / 1e6  # X read twice
+    gemm_ai = 1024 / 6  # 2n³ FLOP on 3n² floats of 4 bytes, n = 1024
+    k = GEMM["n"].index(1024)
+    points = [(PERCEPTRON_FLOP / X_BYTES, fused, "solid-link", "perceptron step, fused", 10, 18),
+              (PERCEPTRON_FLOP / (2 * X_BYTES), unfused, "solid-muted", "perceptron step, unfused", 10, 20),
+              (gemm_ai, GEMM["tiled"][k], "solid-link", "tiled GEMM, n = 1024", -10, 22),
+              (gemm_ai, GEMM["naive"][k], "solid-muted", "naive GEMM, n = 1024", -10, 5),
+              (2 * gemm_ai, GEMM["torch bfloat16"][k], "solid-muted", "PyTorch bf16, n = 1024", 0, -12)]
+    for ai, perf, cls, label, dx, dy in points:
+        out.append(dot(lx(ai), ly(perf), cls, 5))
+        anchor = "start" if dx > 0 else "end" if dx < 0 else "middle"
+        out.append(text(lx(ai) + dx, ly(perf) + dy, label, "small", anchor))
+    return svg(width, height, "Roofline of this machine with four measured kernels", "".join(out))
+
+
+def gemm():
+    width, height = 680, 340
+    left, right, top, bottom = 70, 150, 20, 50
+    pw, ph = width - left - right, height - top - bottom
+    series = [k for k in ("naive", "torch float32", "torch bfloat16", "tiled") if k in GEMM]
+    lo, hi = math.log10(300), math.log10(30_000)  # a log axis: float32 and bfloat16 both stay readable
+    x = lambda n: left + pw * (math.log2(n) - 8) / 4  # noqa: E731  (n from 256 to 4096)
+    y = lambda v: top + ph * (1 - (math.log10(v) - lo) / (hi - lo))  # noqa: E731
+    out = []
+    for g in (300, 1000, 3000, 10_000, 30_000):
+        out.append(line(left, y(g), left + pw, y(g), "rule"))
+        out.append(text(left - 8, y(g) + 5, f"{g:,}", "small", "end"))
+    for n in GEMM["n"]:
+        out.append(text(x(n), top + ph + 22, str(n), "small", "middle"))
+    out.append(text(left + pw / 2, height - 6, "n: multiplying two n × n matrices", "small", "middle"))
+    out.append(text(16, top + ph / 2, "GFLOP/s (log scale)", "small", "middle", rotate=-90))
+    labels = {"tiled": "LeanGrad tiled", "naive": "LeanGrad naive",
+              "torch float32": "PyTorch float32", "torch bfloat16": "PyTorch bfloat16"}
+    ends = []
+    for key in series:
+        pts = [(x(n), y(v)) for n, v in zip(GEMM["n"], GEMM[key]) if v is not None]
+        style = {"tiled": ' style="stroke: var(--link); stroke-width: 2.5"', "naive": ' stroke-dasharray="5 4"',
+                 "torch bfloat16": ' stroke-dasharray="1 3" stroke-linecap="round"'}.get(key, "")
+        cls = "ink" if key == "tiled" else "thin"
+        out.append(f'<polyline points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in pts)}" class="{cls}"{style}/>\n')
+        for a, b in pts:
+            out.append(dot(a, b, "solid-link" if key == "tiled" else "solid-muted", 3.5))
+        ends.append([pts[-1][0] + 10, pts[-1][1] + 5, key])
+    ends.sort(key=lambda e: e[1])  # keep end labels at least 18 px apart
+    for a, b in zip(ends, ends[1:]):
+        b[1] = max(b[1], a[1] + 18)
+    for ex, ey, key in ends:
+        out.append(text(ex, ey, labels[key], "link" if key == "tiled" else "small"))
+    return svg(width, height, "Matrix multiplication speed in GFLOP/s, by matrix size", "".join(out))
+
+
+def schedule():
+    """The learning rate over a distillation run: the formula of lr_at in python/llm/distill.py."""
+    width, height = 680, 260
+    left, right, top, bottom = 80, 30, 20, 46
+    pw, ph = width - left - right, height - top - bottom
+    total, peak = 1000, 3e-5
+    warmup = max(1, int(0.05 * total))
+
+    def lr_at(step: int) -> float:  # copied from distill.py
+        if step < warmup:
+            return peak * (step + 1) / warmup
+        t = (step - warmup) / max(1, total - warmup)
+        return peak * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * t)))
+
+    x = lambda s: left + pw * s / total  # noqa: E731
+    y = lambda v: top + ph * (1 - v / peak)  # noqa: E731
+    out = []
+    for i, label in enumerate(["0", "1·10⁻⁵", "2·10⁻⁵", "3·10⁻⁵"]):
+        out.append(line(left, y(i * 1e-5), left + pw, y(i * 1e-5), "rule"))
+        out.append(text(left - 8, y(i * 1e-5) + 5, label, "small", "end"))
+    for f in (0, 0.25, 0.5, 0.75, 1):
+        out.append(text(x(f * total), top + ph + 20, f"{f:.0%}", "small", "middle"))
+    out.append(text(left + pw / 2, height - 6, "progress through training (steps)", "small", "middle"))
+    pts = " ".join(f"{x(s):.1f},{y(lr_at(s)):.1f}" for s in range(0, total, 4))
+    out.append(f'<polyline points="{pts}" class="ink" style="stroke: var(--link); stroke-width: 2.5"/>\n')
+    out.append(text(x(warmup) + 10, y(0.5 * peak), "← warmup: the first 5%", "small"))
+    out.append(text(x(0.55 * total), y(lr_at(int(0.55 * total))) - 12, "cosine decay", "small"))
+    out.append(text(x(total) - 4, y(0.1 * peak) - 10, "ends at 10%", "small", "end"))
+    return svg(width, height, "The learning rate over the distillation run", "".join(out))
+
+
+def levels():
+    """The unfused perceptron plan's 18 dispatches, by dependency level (from plan.py)."""
+    from leangrad import Tape, grad
+    from leangrad.gpu.plan import plan
+    B, n = 256, 16
+    t = Tape()
+    X, y_ = t.input("X", (B, n)), t.input("y", (B,))
+    w, b = t.param("w", (n,)), t.param("b", ())
+    d = t.sub(t.sigmoid(t.add(t.matvec(X, w), t.expand(b, (B,)))), y_)
+    loss = t.scale(1 / B, t.sum(t.mul(d, d)))
+    dw, db = grad(t, loss, [w, b])
+    p = plan(t, [loss, dw, db], fuse=False)
+    writer = {dd.buffers[0]: k for k, dd in enumerate(p.dispatches)}
+    level: dict[int, int] = {}
+    for k, dd in enumerate(p.dispatches):  # the plan is already sorted by level
+        level[k] = max([level[writer[a]] + 1 for a in dd.buffers[1:] if a in writer and writer[a] != k], default=0)
+    columns = [[p.dispatches[k].kernel for k in sorted(level) if level[k] == L] for L in range(max(level.values()) + 1)]
+    names = {"sigmoid": "σ", "sigmoid_back": "σ back", "mattvec_partial": "mattvec"}
+    col_w, top, box_h, gap = 74, 30, 28, 8
+    width = 10 + len(columns) * col_w
+    height = top + max(len(c) for c in columns) * (box_h + gap) + 34
+    out = []
+    for L, kernels in enumerate(columns):
+        cx = 10 + L * col_w
+        out.append(text(cx + (col_w - 10) / 2, 18, f"level {L}", "small", "middle"))
+        for i, kernel in enumerate(kernels):
+            yy = top + i * (box_h + gap)
+            out.append(f'<rect x="{cx}" y="{yy}" width="{col_w - 10}" height="{box_h}" rx="3" class="box"/>\n')
+            out.append(text(cx + (col_w - 10) / 2, yy + 19, names.get(kernel, kernel), "mono", "middle")
+                       .replace('class="mono"', 'class="mono" style="font-size: 12px"'))
+        if L:
+            out.append(line(cx - 5, top - 4, cx - 5, height - 30, "grad", ' stroke-dasharray="4 3"'))
+    out.append(text(10, height - 8, f"{len(p.dispatches)} dispatches; a dashed line is a barrier "
+                    f"({len(columns) - 1} in all). Dispatches in one column never depend on each other.", "small"))
+    return svg(width, height, f"The unfused perceptron step: {len(p.dispatches)} dispatches on "
+               f"{len(columns)} dependency levels", "".join(out))
+
+
+def attention():
+    """The trained tiny model's attention weights (last layer, first head) on a real phrase."""
+    from leangrad import Tape, cpu
+    from leangrad import transformer as tf
+    f = np.load(ROOT / "python" / "examples" / "work" / "tiny.npz")
+    alphabet = [str(c) for c in f["alphabet"]]
+    cfg = tf.Config(vocab=len(alphabet), dim=int(f["dim"]), heads=int(f["heads"]),
+                    layers=int(f["layers"]), hidden=int(f["hidden"]))
+    phrase = "the tape is data"
+    chars = tf.Chars("".join(alphabet))
+    T = len(phrase)
+    t = Tape()
+    tf.build(t, cfg, T)
+    env = {k: f[k] for k in tf.shapes(cfg)} | {"ids": chars.encode(phrase), "targets": np.zeros(T)}
+    values = cpu.run(t, env)
+    softmaxes = [i for i, node in enumerate(t.nodes) if node.op == "causal_softmax"]  # layer-major
+    weights = values[softmaxes[cfg.heads * (cfg.layers - 1)]]  # last layer, first head
+    cell, left, top = 30, 40, 40
+    width, height = left + T * cell + 10, top + T * cell + 10
+    out = []
+    for j, ch in enumerate(phrase):
+        label = "␣" if ch == " " else ch
+        out.append(text(left + j * cell + cell / 2 - 1, top - 10, label, "mono", "middle"))
+        out.append(text(left - 12, top + j * cell + cell / 2 + 4, label, "mono", "middle"))
+    for i in range(T):
+        for j in range(T):
+            x0, y0 = left + j * cell, top + i * cell
+            if j <= i:  # j > i is masked: left empty
+                a = max(0.1, float(weights[i, j]) ** 0.6)  # a gentle curve so small weights stay visible
+                out.append(f'<rect x="{x0}" y="{y0}" width="{cell - 2}" height="{cell - 2}" class="solid-link" '
+                           f'fill-opacity="{a:.2f}"/>\n')
+    return svg(width, height, "Attention weights of the trained tiny model on the text 'the tape is data'", "".join(out))
+
+
+def main() -> int:
+    figures = {"descent": descent, "roofline": roofline, "gemm-speed": gemm, "schedule": schedule,
+               "levels": levels, "attention": attention} | DIAGRAMS
+    for name, draw in figures.items():
+        (HERE / f"{name}.svg").write_text(draw())
+    print(f"site/figures: {len(figures)} figures")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

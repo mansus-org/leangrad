@@ -1,0 +1,47 @@
+#version 450
+// causal_softmax and softmax_back. Lesson 10 (docs/10-transformer.md).
+//
+// causal_softmax: attention weights. Row i of the input holds token i's
+// scores against every token j. A token may only look at itself and earlier
+// tokens (it must not see the future it is trained to predict), so columns
+// j > i get weight 0, and the visible ones are softmaxed:
+//
+//     o[i, j] = exp(a[i, j] − max_i) / Σ_{j' ≤ i} exp(a[i, j'] − max_i)   for j ≤ i
+//
+// Subtracting the row's maximum doesn't change the result (it cancels in the
+// fraction) but keeps exp from overflowing: exp(90) is already past float32.
+//
+// softmax_back: its VJP. With s the softmax and g the incoming gradient,
+//     o[i, j] = s[i, j] · (g[i, j] − Σ_j' g[i, j'] s[i, j'])
+// Masked entries have s = 0, so they get gradient 0.
+//
+// Launch: one workgroup per row (rows.glsl). pc.m = rows, pc.n = columns.
+#include "common.glsl"
+#include "rows.glsl"
+layout(set = 0, binding = 1) readonly buffer InA { float a[]; };  // scores, or s for the backward
+#if defined(K_SOFTMAX_BACK)
+layout(set = 0, binding = 2) readonly buffer InG { float g[]; };
+#endif
+
+void main() {
+  uint row = gl_WorkGroupID.x, cols = pc.n, t = gl_LocalInvocationID.x;
+  uint base = row * cols;
+#if defined(K_CAUSAL_SOFTMAX)
+  uint visible = min(row + 1, cols);  // columns 0 .. row
+  float mx = MINUS_INFINITY;
+  for (uint j = t; j < visible; j += ROW_THREADS) mx = max(mx, a[base + j]);
+  mx = rowMax(mx);
+  float total = 0.0;
+  for (uint j = t; j < visible; j += ROW_THREADS) total += exp(a[base + j] - mx);
+  total = rowSum(total);
+  for (uint j = t; j < cols; j += ROW_THREADS)
+    o[base + j] = j < visible ? exp(a[base + j] - mx) / total : 0.0;
+#elif defined(K_SOFTMAX_BACK)
+  float dot = 0.0;
+  for (uint j = t; j < cols; j += ROW_THREADS) dot += g[base + j] * a[base + j];
+  dot = rowSum(dot);
+  for (uint j = t; j < cols; j += ROW_THREADS) o[base + j] = a[base + j] * (g[base + j] - dot);
+#else
+#error "compile with -DK_CAUSAL_SOFTMAX or -DK_SOFTMAX_BACK"
+#endif
+}

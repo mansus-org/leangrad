@@ -1,0 +1,44 @@
+#version 450
+// cross_entropy and cross_entropy_back. Lesson 10 (docs/10-transformer.md).
+//
+// A language model outputs one score ("logit") per vocabulary entry at every
+// position; softmax turns a row of logits into probabilities. The loss at
+// position t is −log of the probability given to the right next token ids[t]:
+//
+//     o[t] = log Σ_v exp(l[t, v]) − l[t, ids[t]]      ("log-sum-exp minus the logit")
+//
+// It is 0 when the model is certain and right, and grows without bound as the
+// right token's probability goes to 0.
+//
+// cross_entropy_back: its VJP, famously simple:
+//     o[t, v] = (softmax(l[t])[v] − (v == ids[t] ? 1 : 0)) · g[t]
+// "predicted probability minus the truth".
+//
+// Launch: one workgroup per row t (rows.glsl). pc.m = rows, pc.n = vocabulary size.
+#include "common.glsl"
+#include "rows.glsl"
+layout(set = 0, binding = 1) readonly buffer Logits { float l[]; };
+layout(set = 0, binding = 2) readonly buffer Ids { float ids[]; };  // token ids, stored as floats
+#if defined(K_CROSS_ENTROPY_BACK)
+layout(set = 0, binding = 3) readonly buffer InG { float g[]; };
+#endif
+
+void main() {
+  uint row = gl_WorkGroupID.x, cols = pc.n, t = gl_LocalInvocationID.x;
+  uint base = row * cols;
+  uint target = uint(ids[row]);
+  float mx = MINUS_INFINITY;
+  for (uint v = t; v < cols; v += ROW_THREADS) mx = max(mx, l[base + v]);
+  mx = rowMax(mx);
+  float total = 0.0;
+  for (uint v = t; v < cols; v += ROW_THREADS) total += exp(l[base + v] - mx);
+  float lse = mx + log(rowSum(total));  // log Σ exp(l), without overflow
+#if defined(K_CROSS_ENTROPY)
+  if (t == 0) o[row] = lse - l[base + target];
+#elif defined(K_CROSS_ENTROPY_BACK)
+  for (uint v = t; v < cols; v += ROW_THREADS)
+    o[base + v] = (exp(l[base + v] - lse) - (v == target ? 1.0 : 0.0)) * g[row];
+#else
+#error "compile with -DK_CROSS_ENTROPY or -DK_CROSS_ENTROPY_BACK"
+#endif
+}

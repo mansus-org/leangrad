@@ -1,0 +1,31 @@
+# python/llm/: distilling a real LLM (lesson 13)
+
+Teach Qwen3.5-0.8B-Base (the student) to imitate Qwen3.6-35B-A3B (the teacher)
+by matching the teacher's next-token distributions on 4,000 chat examples.
+This is the real-scale counterpart of lessons 10 to 12: PyTorch and
+transformers train the student, and llama.cpp runs the 4-bit teacher.
+Lesson 13 ([../../docs/13-distillation.md](../../docs/13-distillation.md))
+explains every technique used here.
+
+Run in order, inside `nix-shell`, from `python/`:
+
+| step | command | produces | time |
+|---|---|---|---|
+| data | `uv run --group llm llm/data.py` | `work/data/{train,val}.npz`: tokenized chats | ~1 min |
+| teacher | `uv run --group llm llm/teacher.py` | `work/teacher/{train,val}.npz`: the teacher's top-32 log-probabilities at every answer position | ~1 h |
+| train | `uv run --group llm llm/distill.py` | `work/student/`: the fine-tuned student | ~35 min |
+| compare | `uv run --group llm llm/chat.py ["a question"]` | answers before and after, side by side | ~1 min |
+
+| file | what |
+|---|---|
+| `common.py` | model names, paths, and the two file formats (`Sequences`, `TopK`) |
+| `data.py` | downloads one shard of ultrachat_200k, applies the chat template, tokenizes |
+| `teacher.c` | ~150 lines of C on llama.cpp's `llama.h`: run a text, return top-k log-probabilities per position |
+| `teacher.py` | builds `teacher.c` (with the Nix shell's llama.cpp), checks the vocabularies match, runs it |
+| `distill.py` | the fine-tuning loop: KL loss on top-k + tail, AdamW, warmup + cosine, bf16, length bucketing, gradient accumulation, clipping, activation checkpointing, chunked LM head |
+| `chat.py` | greedy answers from the student before and after |
+
+Downloads about 25 GB into `~/.cache/huggingface` (the teacher GGUF is 22
+GB). Outputs go to `work/` (a few GB, safe to delete). transformers fetches
+Hugging Face's Triton kernels for Qwen3.5's linear-attention layers on first
+use; `USE_HUB_KERNELS=NO` turns that off (about 3× slower training).

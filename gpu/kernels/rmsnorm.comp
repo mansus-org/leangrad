@@ -1,0 +1,40 @@
+#version 450
+// rmsnorm and rmsnorm_back. Lesson 10 (docs/10-transformer.md).
+//
+// rmsnorm: divide each row by its root mean square, so every token's vector
+// has about the same size before entering attention or the feed-forward
+// layer (training is unstable without it). With r = 1 / √(mean(x²) + ε):
+//     o = x · r
+// ε (RMS_EPS) keeps an all-zero row from dividing by zero.
+// (Real models also multiply by a learned gain per column; ours skip it.)
+//
+// rmsnorm_back: its VJP, from the product and chain rules:
+//     ∂L/∂x = r·g − r³ · x · (Σ_j g_j x_j) / cols
+//
+// Launch: one workgroup per row (rows.glsl). pc.m = rows, pc.n = columns.
+#include "common.glsl"
+#include "rows.glsl"
+#define RMS_EPS 1e-5  // rmsEps in LeanGrad/Tape.lean
+layout(set = 0, binding = 1) readonly buffer InX { float x[]; };
+#if defined(K_RMSNORM_BACK)
+layout(set = 0, binding = 2) readonly buffer InG { float g[]; };
+#endif
+
+void main() {
+  uint row = gl_WorkGroupID.x, cols = pc.n, t = gl_LocalInvocationID.x;
+  uint base = row * cols;
+  float squares = 0.0;
+  for (uint j = t; j < cols; j += ROW_THREADS) squares += x[base + j] * x[base + j];
+  float r = 1.0 / sqrt(rowSum(squares) / float(cols) + RMS_EPS);
+#if defined(K_RMSNORM)
+  for (uint j = t; j < cols; j += ROW_THREADS) o[base + j] = x[base + j] * r;
+#elif defined(K_RMSNORM_BACK)
+  float dot = 0.0;
+  for (uint j = t; j < cols; j += ROW_THREADS) dot += g[base + j] * x[base + j];
+  dot = rowSum(dot);
+  for (uint j = t; j < cols; j += ROW_THREADS)
+    o[base + j] = r * g[base + j] - r * r * r * x[base + j] * dot / float(cols);
+#else
+#error "compile with -DK_RMSNORM or -DK_RMSNORM_BACK"
+#endif
+}

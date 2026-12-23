@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 276" width="700" height="276" role="img" aria-label="One GRPO step: sample a group, score it, weigh each sample by its advantage, update">
+<title>One GRPO step: sample a group, score it, weigh each sample by its advantage, update</title>
+<defs><marker id="grpo-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="grpo-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="grpo-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="10" y="92" width="90" height="44" rx="4" class="box"/>
+<text x="55" y="119" text-anchor="middle">prompt</text>
+<line x1="102" y1="114" x2="138" y2="114" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="140" y="20" width="130" height="40" rx="4" class="soft"/>
+<text x="205" y="45" text-anchor="middle">sample 1</text>
+<line x1="272" y1="40" x2="338" y2="40" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="340" y="20" width="70" height="40" rx="4" class="box"/>
+<text x="375" y="45" class="mono" text-anchor="middle">r₁</text>
+<rect x="140" y="72" width="130" height="40" rx="4" class="soft"/>
+<text x="205" y="97" text-anchor="middle">sample 2</text>
+<line x1="272" y1="92" x2="338" y2="92" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="340" y="72" width="70" height="40" rx="4" class="box"/>
+<text x="375" y="97" class="mono" text-anchor="middle">r₂</text>
+<text x="205" y="150" text-anchor="middle">⋮</text>
+<text x="375" y="150" text-anchor="middle">⋮</text>
+<rect x="140" y="176" width="130" height="40" rx="4" class="soft"/>
+<text x="205" y="201" text-anchor="middle">sample G</text>
+<line x1="272" y1="196" x2="338" y2="196" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="340" y="176" width="70" height="40" rx="4" class="box"/>
+<text x="375" y="201" class="mono" text-anchor="middle">r<tspan baseline-shift="sub" font-size="11">G</tspan></text>
+<text x="305" y="14" class="small" text-anchor="middle">reward</text>
+<line x1="412" y1="114" x2="448" y2="114" class="ink" marker-end="url(#grpo-ink)"/>
+<rect x="450" y="70" width="140" height="88" rx="4" class="box"/>
+<text x="520" y="102" text-anchor="middle">advantage:</text>
+<text x="520" y="119" text-anchor="middle">(r − mean)</text>
+<text x="520" y="136" text-anchor="middle">÷ std</text>
+<line x1="592" y1="114" x2="618" y2="114" class="grad" marker-end="url(#grpo-grad)"/>
+<rect x="620" y="64" width="70" height="100" rx="4" class="box"/>
+<text x="655" y="102" text-anchor="middle">update</text>
+<text x="655" y="119" text-anchor="middle">the</text>
+<text x="655" y="136" text-anchor="middle">model</text>
+<path d="M 655 166 C 655 264, 55 264, 55 138" class="thin" marker-end="url(#grpo-thin)"/>
+<text x="355" y="268" class="small" text-anchor="middle">the next step samples from the updated model</text>
+</svg>

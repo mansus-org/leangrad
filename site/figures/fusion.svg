@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 286" width="700" height="286" role="img" aria-label="Unfused, the step reads X twice; fused, it reads each row once">
+<title>Unfused, the step reads X twice; fused, it reads each row once</title>
+<defs><marker id="fusion-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="fusion-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="fusion-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="10" y="18" class="small" text-anchor="start">one kernel per node: X is read twice</text>
+<rect x="10" y="30" width="110" height="60" rx="4" class="soft"/>
+<text x="65" y="56.5" text-anchor="middle">X in memory</text>
+<text x="65" y="73.5" text-anchor="middle">512 MiB</text>
+<rect x="160" y="42" width="90" height="36" rx="4" class="box"/>
+<text x="205" y="65" class="mono" text-anchor="middle">matvec</text>
+<rect x="290" y="42" width="150" height="36" rx="4" class="box"/>
+<text x="365" y="65" text-anchor="middle">row-wise nodes</text>
+<rect x="480" y="42" width="100" height="36" rx="4" class="box"/>
+<text x="530" y="65" class="mono" text-anchor="middle">mattvec</text>
+<line x1="122" y1="60" x2="158" y2="60" class="ink" marker-end="url(#fusion-ink)"/>
+<line x1="252" y1="60" x2="288" y2="60" class="ink" marker-end="url(#fusion-ink)"/>
+<line x1="442" y1="60" x2="478" y2="60" class="ink" marker-end="url(#fusion-ink)"/>
+<path d="M 65 92 C 65 128, 530 128, 530 82" class="ink" marker-end="url(#fusion-ink)"/>
+<text x="300" y="142" class="small" text-anchor="middle">the second read of X: 512 MiB more</text>
+<text x="10" y="172" class="small" text-anchor="start">fused (rowfused.comp): X is read once</text>
+<rect x="10" y="186" width="110" height="60" rx="4" class="soft"/>
+<text x="65" y="212.5" text-anchor="middle">X in memory</text>
+<text x="65" y="229.5" text-anchor="middle">512 MiB</text>
+<rect x="160" y="186" width="530" height="90" rx="4" class="box"/>
+<text x="425" y="206" class="small" text-anchor="middle">for each row r, in one subgroup's registers:</text>
+<rect x="176" y="218" width="150" height="40" rx="4" class="soft"/>
+<text x="251" y="243" class="mono" text-anchor="middle">z = X[r] · w</text>
+<rect x="348" y="218" width="150" height="40" rx="4" class="soft"/>
+<text x="423" y="243" class="mono" text-anchor="middle">row program</text>
+<line x1="328" y1="238" x2="346" y2="238" class="ink" marker-end="url(#fusion-ink)"/>
+<rect x="520" y="218" width="150" height="40" rx="4" class="soft"/>
+<text x="595" y="243" class="mono" text-anchor="middle">Xᵀg += g·X[r]</text>
+<line x1="500" y1="238" x2="518" y2="238" class="ink" marker-end="url(#fusion-ink)"/>
+<line x1="122" y1="216" x2="174" y2="236" class="ink" marker-end="url(#fusion-ink)"/>
+<text x="65" y="266" class="small" text-anchor="middle">each row read once</text>
+</svg>

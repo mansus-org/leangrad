@@ -1,0 +1,36 @@
+#version 450
+// matvec: o = A·x for an m × n matrix A (row-major) and a vector x of n.
+// o[r] is the dot product of row r with x. Lesson 5 (docs/05-kernels.md).
+//
+// ONE SUBGROUP PER ROW. A *subgroup* (AMD calls it a wave, NVIDIA a warp) is
+// a group of threads, 64 on the Radeon 8060S, that the hardware runs in
+// lockstep, and that can exchange values without going through memory. Its
+// *lanes* (threads) read row r side by side: lane l reads entries l, l + 64,
+// l + 128, ..., so each load instruction fetches 64 neighbouring floats at
+// once (coalesced). Each lane keeps a partial dot product, and subgroupAdd
+// adds the 64 partials across lanes in a few instructions.
+//
+// GRID-STRIDED: subgroup s handles rows s, s + S, s + 2S, ..., where S is the
+// number of subgroups in the launch. The kernel is therefore correct for any
+// number of workgroups and any subgroup size (llvmpipe, Mesa's CPU driver,
+// uses 8).
+//
+// Launch: any number of workgroups of 256 threads (the host uses rows / 4).
+// pc.m = rows, pc.n = columns.
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#include "common.glsl"
+layout(local_size_x = 256) in;
+layout(set = 0, binding = 1) readonly buffer Matrix { float A[]; };
+layout(set = 0, binding = 2) readonly buffer Vector { float x[]; };
+
+void main() {
+  uint rows = pc.m, cols = pc.n;
+  uint subgroups = gl_NumWorkGroups.x * gl_NumSubgroups;           // in the whole launch
+  uint first = gl_WorkGroupID.x * gl_NumSubgroups + gl_SubgroupID;  // this subgroup's number
+  for (uint r = first; r < rows; r += subgroups) {
+    float s = 0.0;
+    for (uint j = gl_SubgroupInvocationID; j < cols; j += gl_SubgroupSize) s += A[r * cols + j] * x[j];
+    s = subgroupAdd(s);              // every lane now holds the full dot product
+    if (subgroupElect()) o[r] = s;   // one lane writes it
+  }
+}

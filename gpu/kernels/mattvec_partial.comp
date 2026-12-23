@@ -1,0 +1,31 @@
+#version 450
+// mattvec_partial: pass 1 of o = Aᵀ·y, for an m × n matrix A and a vector y
+// of m. Lesson 5 (docs/05-kernels.md).
+//
+// (Aᵀ·y)[j] = Σ over ALL m rows of A[i, j]·y[i]: a sum down column j. With
+// 131,072 rows that sum is too long for one thread, and n = 1,024 columns
+// would give only 1,024 threads, far too few to keep memory busy. So the rows
+// are cut into chunks of pc.k rows. Thread j of chunk t sums column j over
+// its chunk and writes o[t, j]; pass 2 (segsum.comp) adds the chunks up.
+// Neighbouring threads take neighbouring columns, so at every step of the
+// loop a workgroup reads 64 neighbouring floats of one row (coalesced).
+//
+// Launch: chunks × ceil(n / 64) workgroups of 64 threads. Workgroup w takes
+// chunk t = w / blocks and columns [64·block, 64·block + 64), block = w % blocks.
+// pc.m = rows, pc.n = columns, pc.k = rows per chunk.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 1) readonly buffer Matrix { float A[]; };
+layout(set = 0, binding = 2) readonly buffer Vector { float y[]; };
+
+void main() {
+  uint rows = pc.m, cols = pc.n, chunk = pc.k;
+  uint blocks = (cols + 63) / 64;  // workgroups per chunk
+  uint t = gl_WorkGroupID.x / blocks;
+  uint j = (gl_WorkGroupID.x % blocks) * 64 + gl_LocalInvocationID.x;
+  if (j >= cols) return;
+  uint end = min(rows, (t + 1) * chunk);
+  float s = 0.0;
+  for (uint i = t * chunk; i < end; ++i) s += A[i * cols + j] * y[i];
+  o[t * cols + j] = s;
+}

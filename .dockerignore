@@ -1,0 +1,3 @@
+# Only the built page goes into the image.
+*
+!site/index.html

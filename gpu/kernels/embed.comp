@@ -1,0 +1,49 @@
+#version 450
+// embed and embed_back. Lesson 10 (docs/10-transformer.md).
+//
+// embed: a language model's first step turns token numbers into vectors by
+// looking them up in a table E : [vocabulary, d]. Row t of the output is row
+// ids[t] of E. One thread per output entry.
+//     bindings: 1 = E, 2 = ids.  pc.m = tokens, pc.n = d.
+//
+// embed_back: its VJP. Each output row came from one table row, so the
+// gradient of table row v is the sum of the gradient rows of every position
+// that looked up v:  Ē[v] = Σ_{t : ids[t] = v} g[t]  ("scatter-add").
+// One thread per table entry, each looping over all positions. That is more
+// work than scattering with atomics, but it adds in a fixed order (same
+// result every run), and our sequences are short.
+//     bindings: 1 = ids, 2 = g.  pc.m = vocabulary, pc.n = d, pc.k = tokens.
+//
+// Token ids are stored as floats (every buffer is float32); whole numbers up
+// to 2^24 are exact.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+
+#if defined(K_EMBED)
+layout(set = 0, binding = 1) readonly buffer Table { float E[]; };
+layout(set = 0, binding = 2) readonly buffer Ids { float ids[]; };
+
+void main() {
+  uint e = gl_GlobalInvocationID.x, d = pc.n;
+  if (e >= pc.m * d) return;
+  uint t = e / d, c = e % d;
+  o[e] = E[uint(ids[t]) * d + c];
+}
+
+#elif defined(K_EMBED_BACK)
+layout(set = 0, binding = 1) readonly buffer Ids { float ids[]; };
+layout(set = 0, binding = 2) readonly buffer InG { float g[]; };
+
+void main() {
+  uint e = gl_GlobalInvocationID.x, d = pc.n;
+  if (e >= pc.m * d) return;
+  uint v = e / d, c = e % d;
+  float s = 0.0;
+  for (uint t = 0; t < pc.k; ++t)
+    if (uint(ids[t]) == v) s += g[t * d + c];
+  o[e] = s;
+}
+
+#else
+#error "compile with -DK_EMBED or -DK_EMBED_BACK"
+#endif

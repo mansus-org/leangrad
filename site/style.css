@@ -1,0 +1,152 @@
+/* The LeanGrad Book: a calm textbook. Direction and reasons: site/DESIGN.md.
+   Layout: one reading column (about 65 characters), one view at a time. */
+:root {
+  --paper: #fcfcfd;
+  --ink: #1b1f27;
+  --muted: #4a5262;
+  --rule: #d8dce3;
+  --code-bg: #f1f3f6;
+  --link: #1f55a6;
+  --grad: #b0233c;
+  --text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --measure: 42rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14171c; --ink: #e6e9ee; --muted: #a9b1bf; --rule: #2c323c;
+    --code-bg: #1c2027; --link: #8cb4f0; --grad: #f07a8c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14171c; --ink: #e6e9ee; --muted: #a9b1bf; --rule: #2c323c;
+  --code-bg: #1c2027; --link: #8cb4f0; --grad: #f07a8c; color-scheme: dark;
+}
+
+/* Base */
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.125rem/1.6 var(--text);
+  margin: 0;
+  padding-inline: 16px;
+  padding-block: 0;
+}
+header.site, main, footer.site { max-width: var(--measure); margin-inline: auto; }
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h2 { font-size: 1.75rem; margin-block: 0.4rem 1.2rem; }
+h3 { font-size: 1.3rem; margin-block: 2.2rem 0.6rem; }
+p, ul, ol, dl, table, figure, pre { margin-block: 0 1.1rem; }
+li { margin-block: 0.25rem; }
+strong { font-weight: 700; }
+a { color: var(--link); text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+a, button, summary { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+[tabindex="-1"]:focus { outline: none; } /* headings and main receive focus only from script */
+
+/* Code: a different register of text */
+code, pre { font-family: var(--mono); font-size: 0.92em; }
+code { background: var(--code-bg); padding: 0.08em 0.3em; border-radius: 3px; overflow-wrap: anywhere; }
+pre {
+  background: var(--code-bg);
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  border-radius: 4px;
+  line-height: 1.45;
+}
+pre code { background: none; padding: 0; font-size: 0.88rem; overflow-wrap: normal; }
+
+/* Wide things scroll inside their own box; the page never scrolls sideways */
+.scroll { overflow-x: auto; max-width: 100%; }
+.scroll:focus-visible { outline-offset: 0; }
+table { border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 700; border-bottom-width: 2px; }
+
+/* Header and navigation */
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 16px; top: 8px; background: var(--paper); padding: 0.4rem 0.6rem; z-index: 1; }
+header.site { padding-block: 1.4rem 0.2rem; border-bottom: 1px solid var(--rule); margin-bottom: 2rem; }
+header.site .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
+header.site h1 { font-size: 1.35rem; margin: 0; }
+header.site h1 a { color: var(--ink); text-decoration: none; }
+header.site nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.1rem; font-size: 1rem; }
+header.site nav a { min-height: 44px; display: inline-flex; align-items: center; }
+.tagline { color: var(--muted); margin: 0.2rem 0 0.8rem; font-size: 1rem; }
+button {
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: var(--code-bg);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  min-height: 44px;
+  padding: 0 0.8rem;
+}
+button:hover { border-color: var(--ink); }
+button:active { background: var(--rule); }
+
+/* Views: show the one the address names (#ch-3), else the contents */
+.view { display: none; }
+.view:target, main:not(:has(.view:target)) #contents { display: block; }
+.view { scroll-margin-top: 1rem; }
+.missing { background: var(--code-bg); padding: 0.7rem 1rem; border-radius: 4px; }
+.part { color: var(--muted); margin: 0; font-size: 1rem; }
+
+/* Contents */
+.toc { padding-left: 1.6rem; }
+.toc li { margin-block: 0.35rem; }
+.toc a { display: inline-block; min-height: 32px; }
+
+/* Figures */
+.fig { margin-inline: 0; margin-block: 1.6rem 1.8rem; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 34rem; margin-inline: auto; }
+.fig figcaption { color: var(--muted); font-size: 0.95rem; margin-top: 0.6rem; }
+.fig-label { color: var(--ink); font-weight: 700; margin-right: 0.3rem; }
+@media (max-width: 40rem) { .fig svg { min-width: 30rem; } }
+/* Drawing classes used inside the SVGs */
+.fig text { font-family: var(--text); fill: var(--ink); font-size: 15px; }
+.fig text.mono { font-family: var(--mono); font-size: 14px; }
+.fig text.pre { white-space: pre; }
+.fig text.small { font-size: 13px; fill: var(--muted); }
+.fig text.grad { fill: var(--grad); stroke: none; }
+.fig text.link { fill: var(--link); }
+.fig .ink { stroke: var(--ink); fill: none; stroke-width: 1.5; }
+.fig .thin { stroke: var(--muted); fill: none; stroke-width: 1; }
+.fig .rule { stroke: var(--rule); fill: none; stroke-width: 1; }
+.fig .grad { stroke: var(--grad); fill: none; stroke-width: 1.8; }
+.fig .box { stroke: var(--ink); fill: var(--paper); stroke-width: 1.5; }
+.fig .soft { stroke: var(--muted); fill: var(--code-bg); stroke-width: 1; }
+.fig .solid { fill: var(--ink); stroke: none; }
+.fig .solid-link { fill: var(--link); stroke: none; }
+.fig .solid-muted { fill: var(--muted); stroke: none; }
+.fig .solid-grad { fill: var(--grad); stroke: none; }
+.fig .fill-code { fill: var(--code-bg); stroke: none; }
+.fig .outline { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+
+/* Chapter navigation */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  border-top: 1px solid var(--rule);
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+}
+.pager a { min-height: 44px; display: inline-flex; flex-direction: column; justify-content: center; }
+.pager a span { color: var(--muted); font-size: 0.9rem; }
+.pager .up { align-self: center; }
+
+/* Glossary */
+.glossary dt { font-weight: 700; margin-top: 0.9rem; }
+.glossary dd { margin: 0.15rem 0 0; }
+
+footer.site {
+  border-top: 1px solid var(--rule);
+  margin-top: 3rem;
+  padding-block: 1rem 2rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}

@@ -1,0 +1,36 @@
+[project]
+name = "leangrad"
+version = "0.1.0"
+description = "Tape-based tensor autodiff on Vulkan, the Python twin of the Lean engine, and a small-LLM distillation"
+requires-python = ">=3.13"
+# `kp` (Kompute) is deliberately not listed: it comes from the Nix shell, built
+# against the Vulkan loader and patched (see ../nix/kompute.nix).
+dependencies = ["numpy>=2"]
+
+[dependency-groups]
+# The PyTorch comparison: `uv run --group bench bench/perceptron.py`
+bench = ["torch==2.15.*"]
+# Distilling a GGUF teacher into a small Qwen (llm/): `uv run --group llm llm/<step>.py`
+llm = [
+    { include-group = "bench" },
+    "transformers>=5.27,<6",
+    "huggingface-hub>=2.8",
+    "pyarrow>=27",
+]
+# `uv run --group test pytest`
+test = ["pytest>=9"]
+# Building the book's website from docs/book.md: `uv run --group site ../site/build.py`
+site = ["markdown-it-py>=4.4"]
+
+# pytorch.org's stable ROCm index (https://pytorch.org/get-started/locally/).
+# Not `explicit`: torch's ROCm build depends on `rocm[device-all,libraries]`
+# (rocm-sdk-core, -libraries, one -device-* package per GPU), which only this
+# index hosts, so uv must be allowed to look here for transitive packages too,
+# as pytorch.org's own `pip install --index-url` command does.
+[[tool.uv.index]]
+name = "pytorch-rocm"
+url = "https://download.pytorch.org/whl/rocm10.0"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"

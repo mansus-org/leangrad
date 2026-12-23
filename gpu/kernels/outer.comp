@@ -1,0 +1,20 @@
+#version 450
+// outer: o = u ⊗ v, the m × n matrix with o[i, j] = u[i]·v[j]. Needed by the
+// backward pass of matvec when the matrix itself needs a gradient.
+// Lesson 5 (docs/05-kernels.md).
+//
+// One thread per output entry, like the element-wise kernels: thread t writes
+// entry t, which is (row t / n, column t % n) in row-major order.
+//
+// Launch: ceil(m·n / 64) workgroups of 64 threads. pc.m = entries of u,
+// pc.n = entries of v.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 1) readonly buffer U { float u[]; };
+layout(set = 0, binding = 2) readonly buffer V { float v[]; };
+
+void main() {
+  uint t = gl_GlobalInvocationID.x;
+  if (t >= pc.m * pc.n) return;
+  o[t] = u[t / pc.n] * v[t % pc.n];
+}
