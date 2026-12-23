@@ -13,7 +13,8 @@ takes longer:
 
 **Arithmetic intensity** = FLOPs / bytes. The Radeon 8060S has about 256
 GB/s of theoretical bandwidth (LPDDR5X-8000, 256-bit), of which kernels reach
-around 200, and tens of TFLOP/s of compute. Below roughly 100 FLOPs per byte,
+around 200, and 14.8 TFLOP/s of float32 compute (29.7 with RDNA 3's dual
+issue). Below roughly 60 to 120 FLOPs per byte,
 a kernel is memory-bound.
 
 The perceptron's step does 2 FLOPs per float of X per pass (a multiply and an

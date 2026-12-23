@@ -363,7 +363,7 @@ steps it can walk over. LeanGrad records a <strong>tape</strong> (<code>LeanGrad
 %8 = sub %7 %1 : [256]         d = σ(z) − y
 %9 = mul %8 %8 : [256]
 %10 = sum %9 : []
-%11 = scale 0.0039 %10 : []    L = mean(d²)
+%11 = scale 0.003906 %10 : []  L = mean(d²)
 </code></pre>
 <p>Each node is one operation on whole <strong>tensors</strong> (arrays with a shape:
 <code>[256, 16]</code> is a 256 × 16 matrix, <code>[]</code> a single number). Each names its inputs
@@ -418,7 +418,9 @@ how much each of its inputs contributed. That is a <strong>vector-Jacobian produ
 <p>(⊙ is entry-by-entry multiplication; Aᵀ is A transposed, rows swapped with
 columns; ⊗ is the outer product, a matrix of all products uᵢvⱼ.)</p>
 <p>One pass, in reverse, gives the gradient of <em>every</em> parameter at a cost of
-about two to three forward passes, whatever the number of parameters. That is
+a small constant times one forward pass, whatever the number of parameters
+(at most about 5 in theory, by the Baur-Strassen theorem; about 3 in
+practice, since a backward pass costs about two forward passes). That is
 why every neural network is trained with reverse mode, which is also called
 <strong>backpropagation</strong>.</p>
 <p>Two details matter:</p>
@@ -593,13 +595,15 @@ which is exactly what model training is.</p>
 the processor. The Radeon 8060S in this machine shares 256-bit LPDDR5X-8000
 memory with the CPU: 256 GB/s on paper, about 200 GB/s in practice.</li>
 <li><strong>Peak compute</strong>: how many floating-point operations per second (FLOP/s).
-The 8060S has 40 compute units, and tens of TFLOP/s (10¹² FLOP/s) in
-float32, more in 16-bit formats.</li>
+The 8060S has 40 compute units (2,560 lanes) at up to 2.9 GHz: 14.8
+TFLOP/s (10¹² FLOP/s) in float32, counting a fused multiply-add as two
+operations, or 29.7 on paper when RDNA 3's dual issue pairs every
+instruction. 16-bit matrix instructions go further (<a href="#ch-10">chapter 10</a>).</li>
 </ul>
 <p>Their ratio decides everything. A kernel that does few operations per byte
 it reads is <strong>memory-bound</strong>: it finishes when the bytes have moved, and
 faster arithmetic wouldn't help. One that does many is <strong>compute-bound</strong>. The
-crossover here is around 100 FLOP per byte. <a href="#ch-10">Chapter 10</a>'s two case studies are
+crossover here is between about 60 and 120 FLOP per byte. <a href="#ch-10">Chapter 10</a>'s two case studies are
 one of each: the perceptron (0.5 FLOP/byte, memory-bound) and the matrix
 product (up to hundreds of FLOP/byte, compute-bound). This picture, time ≥
 max(bytes / bandwidth, FLOPs / peak), is called the <strong>roofline</strong>.</p>
@@ -685,7 +689,7 @@ with some lanes masked off: <strong>divergence</strong>, which costs time.</li>
 <tr>
 <td>registers</td>
 <td>per thread</td>
-<td>~100 floats</td>
+<td>a few hundred floats at most</td>
 <td>a thread's local variables</td>
 </tr>
 <tr>
@@ -760,11 +764,11 @@ with some lanes masked off: <strong>divergence</strong>, which costs time.</li>
 <li><strong>Coalescing.</strong> When neighbouring threads read neighbouring addresses, the
 hardware merges their reads into a few wide transactions. Every kernel here
 arranges its loops so that consecutive threads touch consecutive floats.</li>
-<li><strong>Latency hiding.</strong> A read from DRAM takes on the order of a microsecond.
+<li><strong>Latency hiding.</strong> A read that misses the caches takes hundreds of clock cycles.
 A CU keeps many subgroups resident and switches to another one while a
 subgroup waits. The number of resident subgroups is the <strong>occupancy</strong>, and
 it is limited by how many registers and how much shared memory each one
-needs. <a href="#ch-10">Chapter 10</a> shows a kernel that slowed down by 11% when launched
+needs. <a href="#ch-10">Chapter 10</a> shows a kernel that slowed down by about 20% when launched
 with more subgroups than fit at once.</li>
 <li><strong>Reuse.</strong> Data loaded into registers or shared memory should be used as
 many times as possible before being thrown away. This is the whole idea of
@@ -781,7 +785,7 @@ launch that one), <strong>submits</strong> the buffer to a <strong>queue</strong
 <strong>fence</strong>, a flag the GPU raises when it is done. <strong>Vulkan</strong> is the
 vendor-neutral standard API for this; CUDA (NVIDIA) and HIP (AMD) are
 vendor-specific ones with more conveniences. <code>gpu/tape_vk.c</code> is a complete
-runtime in about 500 lines, in six steps:</p>
+runtime in about 550 lines, in six steps:</p>
 <ol>
 <li><strong>Devices.</strong> An <em>instance</em> (the Vulkan library), a <em>physical device</em> (a
 GPU, as the driver describes it), a <em>logical device</em> (our session with it),
@@ -865,8 +869,9 @@ This is the same idea as CUDA Graphs.</li>
 </figure>
 <p>The repository also runs everything through <strong>Kompute</strong>, a C++ library that
 wraps Vulkan (<code>gpu/lean_kompute.cpp</code>), to show what an abstraction costs:
-staging copies and a barrier after every dispatch. On small problems it is
-about 2× slower than the direct runtime.</p>
+staging copies and a barrier after every dispatch. On the perceptron's small
+default problem it is 1.6 times slower than the direct runtime (0.064
+against 0.041 ms per step); on the 512 MiB problem the two are equal.</p>
 <nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-6"><span>Previous</span> 6. How a GPU runs your code</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-8"><span>Next</span> 8. Parallel patterns</a></nav>
 </section>
 <section class="view chapter" id="ch-8" aria-labelledby="ch-8-title">
@@ -1124,9 +1129,10 @@ in lesson 8):</p>
 <ol>
 <li><strong>The interpreter was slow</strong> (141 GB/s). Reading the machine code
 (<code>RADV_DEBUG=shaders</code>) showed why: indexing registers with values read from
-memory compiled into branch trees, 3,555 instructions in all.</li>
+memory compiled into branch trees, 3,607 instructions in all, 654 of them
+compares.</li>
 <li><strong>Specialization constants</strong> gave the program to the driver's compiler as
-constants. It unrolled the interpreter and folded every branch, leaving 728
+constants. It unrolled the interpreter and folded every branch, leaving 777
 instructions: 154 GB/s.</li>
 <li><strong>Launch size.</strong> A sweep over the number of subgroups found the best
 launch: 448 to 512 subgroups, 2.69 ms. Fewer leave memory idle (256: 3.31
@@ -1366,7 +1372,7 @@ minus the one-hot vector of the right token (<code>cross_entropy.comp</code>).</
 <section class="view chapter" id="ch-12" aria-labelledby="ch-12-title">
 <p class="part">Part III: Language models</p>
 <h2 id="ch-12-title" tabindex="-1">12. The transformer</h2>
-<p>Every current LLM is a stack of <strong>transformer blocks</strong> (Vaswani et al.,
+<p>Almost every current LLM is a stack of <strong>transformer blocks</strong> (Vaswani et al.,
 2017) around a <strong>residual stream</strong>: a [T, d] matrix with one row per token
 position. Each block <em>adds</em> its output to the stream rather than replacing it,
 which lets gradients flow through deep stacks unchanged.</p>
@@ -1772,10 +1778,13 @@ submitting the work and waiting for it (33 µs of about 130).</p>
 <p><strong>Quantization.</strong> Since decoding reads every weight per token, smaller
 weights mean faster decoding and bigger models in the same memory. <strong>GGUF</strong>,
 llama.cpp's file format, stores weights in blocks of, say, 32 numbers that
-share a scale. Each number keeps 4 or 5 bits, about 4.5 bits per weight with
-the scales. The teacher in lesson 13 is 35 billion parameters in 22 GB.</p>
+share a scale. In Q4_K each number keeps 4 bits: 4.5 bits per weight with
+the scales. Files mix types: the teacher in lesson 13 keeps some tensors at
+higher precision, so its 35 billion parameters take 22.1 GB, about 5 bits
+each.</p>
 <p><strong>Mixture of experts (MoE).</strong> That teacher is &quot;35B-A3B&quot;: each layer has
-hundreds of feed-forward &quot;experts&quot;, and a small router picks a few per token.
+256 feed-forward &quot;experts&quot;, and a small router picks 8 per token (plus one
+shared expert that every token uses).
 All 35B weights must sit in memory, but each token uses only about 3B, so it
 computes like a 3B model and knows like a much bigger one.</p>
 <nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-13"><span>Previous</span> 13. Training at scale</a><a class="up" href="#contents">Contents</a><a class="next" href="#ch-15"><span>Next</span> 15. Teaching a model: fine-tuning, distillation, reinforcement learning</a></nav>
@@ -1792,7 +1801,8 @@ loss on the answer tokens.</p>
 probability distribution over the next token, and the small <strong>student</strong> is
 trained to match it (lesson 13). Those soft targets carry more information than
 one correct token: which wrong answers were nearly right, and how sure to be.
-Hinton called this the teacher's &quot;dark knowledge&quot;. The loss is the <strong>KL
+Hinton called this &quot;dark knowledge&quot; in 2014 talks that preceded the paper
+(Hinton, Vinyals and Dean, 2015). The loss is the <strong>KL
 divergence</strong> KL(teacher ‖ student) = Σ p_T (log p_T − log p_S), zero when the
 two distributions match. Storing 248k probabilities per position is
 impossible at scale, so we keep the teacher's top 32 tokens plus one &quot;tail&quot;
@@ -1952,7 +1962,9 @@ glslc, Kompute, llama.cpp, a Python, and PyTorch built for ROCm.</p>
 <ul>
 <li><strong>Nix</strong> builds every package from a precise recipe into its own directory
 (<code>/nix/store/&lt;hash&gt;-name</code>), so versions never clash, and <code>shell.nix</code>
-describes an environment that <code>nix-shell</code> reproduces exactly. NixOS, the
+describes the environment that <code>nix-shell</code> builds. It uses your system's
+nixpkgs channel, so versions follow that channel; pinning nixpkgs to one
+commit would make it exactly reproducible anywhere. NixOS, the
 operating system here, is built the same way. <code>nix/kompute.nix</code> shows how to
 adjust a package: build options, a patch, a Python module.</li>
 <li><strong>uv</strong> manages the Python project: <code>python/pyproject.toml</code> lists
@@ -2032,8 +2044,12 @@ same with real models and real tools.</p>
 <p>The checks run at three levels:</p>
 <ul>
 <li>every op: <code>lake exe check</code>, <code>uv run --group test pytest</code>;</li>
-<li>every example compares GPU against CPU before it trains;</li>
-<li>every benchmark compares against PyTorch before it times anything.</li>
+<li>the perceptron and transformer examples check their gradients and GPU
+results against the CPU before training, and the decoder checks itself
+against the training tape;</li>
+<li>the benchmarks <code>gemm.py</code> and <code>perceptron.py</code> check their results against
+numpy and PyTorch before timing (<code>fusion_slots.py</code> and <code>decode.py</code> time
+kernels that the other checks cover).</li>
 </ul>
 <nav class="pager" aria-label="Chapter navigation"><a class="prev" href="#ch-17"><span>Previous</span> 17. Reproducible environments: Nix and uv</a><a class="up" href="#contents">Contents</a></nav>
 </section>

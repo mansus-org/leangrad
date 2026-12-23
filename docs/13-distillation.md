@@ -93,7 +93,7 @@ bin), and the tail term keeps the student from piling probability onto tokens
 outside the teacher's top 32. Compared with plain fine-tuning on the answer
 text (cross-entropy against one-hot targets), each position teaches a whole
 distribution: which wrong answers are nearly right, and how sure to be. That
-is the teacher's "dark knowledge" (Hinton et al., 2015). `--ce` mixes in plain
+is what Hinton called "dark knowledge" (talks in 2014; Hinton et al., 2015). `--ce` mixes in plain
 cross-entropy if you want both.
 
 ## Step 4: the training loop (`distill.py`)

@@ -1,6 +1,6 @@
 # 4. A GPU runtime from scratch: Vulkan compute
 
-**Read:** `gpu/tape_vk.h`, `gpu/tape_vk.c` (about 500 lines of C), then
+**Read:** `gpu/tape_vk.h`, `gpu/tape_vk.c` (about 550 lines of C), then
 `gpu/lean_vk.c` (the Lean FFI) and `python/src/leangrad/gpu/vulkan.py` (ctypes).
 For contrast: `gpu/lean_kompute.cpp`, `leangrad/gpu/kompute.py`, and
 `nix/kompute.nix`.

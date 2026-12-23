@@ -41,8 +41,8 @@
 // `switch (op)` folds to the single case it takes, and every reg[...] index is
 // a constant, so reg[] becomes plain registers. What runs is straight-line
 // code for this one program. (Reading the program from a buffer instead, each
-// reg[i] compiled into a branch tree over 32 registers: 3,555 machine
-// instructions, against 728 now, and the kernel was 25% slower.)
+// reg[i] compiled into a branch tree over 32 registers: 3,607 machine
+// instructions, against 777 now, and a step took 3.80 ms instead of 3.48.)
 //
 // Bindings: 0 = slots (output), 1 = A, 2 = x, 3..6 = the program's loads.
 // Push constants: pc.m = rows, pc.n = columns.

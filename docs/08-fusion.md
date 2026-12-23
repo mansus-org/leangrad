@@ -74,7 +74,7 @@ and **disappointing: 3.80 ms, 141 GB/s**, against 5.56 ms unfused. That's
 faster, but not the 2× the analysis promised.
 
 **Step 1: read the machine code.** `RADV_DEBUG=shaders` dumps every kernel's
-ISA. `rowfused` was 3,555 instructions, 654 of them `s_cmp_lt_i32`. Every
+ISA. `rowfused` was 3,607 instructions, 654 of them `s_cmp_lt_i32`. Every
 `reg[x]` with `x` read from memory became a binary search over 32 registers,
 and scalar registers spilled. A GPU has no cheap indirect register access.
 "Interpreter overhead" here means a branch tree on every operand.
@@ -83,7 +83,7 @@ and scalar registers spilled. A GPU has no cheap indirect register access.
 **specialization constants**: values the driver treats as compile-time
 constants when it builds the pipeline. `[[unroll]]` plus constant opcodes and
 indices lets the driver's compiler (NIR/ACO) fold every `switch` and turn
-`reg[]` into plain registers. That's 728 instructions with no spills, 3.48 ms
+`reg[]` into plain registers. That's 777 instructions, none touching scratch memory, 3.48 ms
 and 154 GB/s. It is partial evaluation: an interpreter specialized to its
 program is a compiler (Futamura's first projection). Each new program
 compiles one new pipeline; the runtime caches pipelines by (kernel,
