@@ -1,10 +1,10 @@
-# python/llm/: distilling a real LLM (lesson 13)
+# python/llm/: distilling a real LLM (chapter 24)
 
 Teach Qwen3.5-0.8B-Base (the student) to imitate Qwen3.6-35B-A3B (the teacher)
 by matching the teacher's next-token distributions on 4,000 chat examples.
-This is the real-scale counterpart of lessons 10 to 12: PyTorch and
+This is the real-scale counterpart of chapters 20 to 23: PyTorch and
 transformers train the student, and llama.cpp runs the 4-bit teacher.
-Lesson 13 ([../../docs/13-distillation.md](../../docs/13-distillation.md))
+Chapter 24 ([../../docs/24-distilling-a-real-model.md](../../docs/24-distilling-a-real-model.md))
 explains every technique used here.
 
 Run in order, inside `nix-shell`, from `python/`:

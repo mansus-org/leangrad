@@ -1,4 +1,4 @@
-"""Lesson 3 (docs/03-checking.md): the reference interpreter, in float64 (numpy).
+"""Chapter 6 (docs/06-floating-point-and-checking.md): the reference interpreter, in float64 (numpy).
 Twin of LeanGrad/Cpu.lean.
 
 Before making anything fast, we need something we trust. `run` evaluates a

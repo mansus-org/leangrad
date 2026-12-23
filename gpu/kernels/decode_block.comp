@@ -1,6 +1,6 @@
 #version 450
 // decode_block: one whole transformer block, for ONE new token, in ONE dispatch.
-// Lesson 11 (docs/11-inference.md).
+// Chapter 22 (docs/22-generating-text.md).
 //
 // WHY. Generating text means running the model once per new token. Training
 // processes whole sequences, so its kernels are big. Generating one token at a

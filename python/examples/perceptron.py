@@ -1,4 +1,4 @@
-"""The n-input perceptron of Examples/Perceptron.lean, in Python (lessons 1 to 8):
+"""The n-input perceptron of Examples/Perceptron.lean, in Python (chapters 4 to 15):
 
     L = mean((sigmoid(X.w + b) - y)^2)        X : [B, n]  y : [B]  w : [n]  b : []
 

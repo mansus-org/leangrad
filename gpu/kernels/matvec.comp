@@ -1,6 +1,6 @@
 #version 450
 // matvec: o = A·x for an m × n matrix A (row-major) and a vector x of n.
-// o[r] is the dot product of row r with x. Lesson 5 (docs/05-kernels.md).
+// o[r] is the dot product of row r with x. Chapter 12 (docs/12-writing-kernels.md).
 //
 // ONE SUBGROUP PER ROW. A *subgroup* (AMD calls it a wave, NVIDIA a warp) is
 // a group of threads, 64 on the Radeon 8060S, that the hardware runs in

@@ -1,4 +1,4 @@
-"""Lesson 4 (docs/04-vulkan.md): the Kompute backend (`kp`), for comparison with
+"""Chapter 11 (docs/11-a-vulkan-runtime.md): the Kompute backend (`kp`), for comparison with
 the direct one (vulkan.py). Twin of LeanGrad/Gpu/Kompute.lean.
 
 Kompute (github.com/KomputeProject/kompute) is a C++ library that wraps

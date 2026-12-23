@@ -1,4 +1,4 @@
-// Lean <-> tape_vk bridge (plain C: no C++ runtime involved). Lesson 4.
+// Lean <-> tape_vk bridge (plain C: no C++ runtime involved). Chapter 11.
 //
 // The functions here are the C side of the `@[extern "lg_vk_..."]`
 // declarations in LeanGrad/Gpu/Vulkan.lean. They translate between Lean's

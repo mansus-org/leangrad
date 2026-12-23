@@ -15,18 +15,17 @@ small enough to read in one sitting, commented for someone who has only
 programmed before, and checked by tests you can rerun after changing it.
 
 **Start here:**
-- [the course](docs/README.md): 14 lessons, each naming the files to read, the
-  commands to run, the numbers to expect, and exercises;
-- [the book](docs/book.md): the theory behind all of it, from "what is a
-  gradient" to GPUs and transformers, with a glossary;
+- [the book](docs/README.md): 28 chapters, from "what is a gradient" to GPUs and
+  transformers. You write code all the way through, and each chapter has the
+  theory, the files to read, the numbers to expect, and exercises;
 - [the book's website](https://leangrad.mansus.org): the same book with 20
-  figures, generated from `docs/book.md` (how: [site/README.md](site/README.md)).
+  figures, generated from `docs/` (how: [site/README.md](site/README.md)).
 
 Four parts:
 
 1. **Autodiff** (Lean, with a Python twin): a tensor tape, reverse mode as a
    tape transformation, a float64 reference interpreter, and gradient checking.
-2. **GPU compute** (Vulkan, from scratch): a ~500-line C runtime, GLSL kernels,
+2. **GPU compute** (Vulkan, from scratch): a ~550-line C runtime, GLSL kernels,
    a scheduler, a fusion pass, and a tiled GEMM. One training step of a
    perceptron on 512 MiB runs **2× faster than `torch.compile`** on the same
    GPU, by reading the data once instead of twice.
@@ -50,19 +49,19 @@ in `python/`.
 
     cd python
     uv run --group test pytest              # the same checks in Python
-    uv run examples/perceptron.py           # lessons 1 to 8, in Python
+    uv run examples/perceptron.py           # chapters 4 to 15, in Python
     uv run --group bench bench/perceptron.py            # vs PyTorch, 512 MiB
     uv run --group bench bench/gemm.py                  # matrix products vs PyTorch
     uv run examples/transformer.py          # train a small transformer on our engine
     uv run examples/generate.py             # generate with it (KV cache, fused kernel)
     uv run examples/grpo.py                 # reinforcement learning on it
-    uv run --group llm llm/data.py          # lesson 13: distill a real LLM, step 1 of 4
+    uv run --group llm llm/data.py          # chapter 24: distill a real LLM, step 1 of 4
                                             # (see python/llm/README.md)
 
 `--device` is a Vulkan device index from `vulkaninfo --summary` (here 0 is the
 Radeon 8060S, 1 is llvmpipe on the CPU). Plain `lake build` and the editor need
 no Nix shell: the library is pure Lean. The `bench` and `llm` groups install
-PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); lesson 13
+PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); chapter 24
 downloads about 25 GB of models into `~/.cache/huggingface`.
 
 ## Layout
@@ -71,7 +70,7 @@ Every directory has a README saying what's inside and in what order to read it.
 
 | path | what |
 |---|---|
-| `docs/` | the course (`README.md`, lessons `01` to `14`) and the book (`book.md`) |
+| `docs/` | the book: `README.md` (start here), chapters `01` to `28`, the glossary, and how it was checked |
 | `LeanGrad/` | the engine in Lean: tape, autodiff, CPU reference, gradient check, GPU planner, fusion, backends |
 | `Examples/` | `Perceptron.lean` (the pipeline end to end) and `Check.lean` (every op, checked) |
 | `gpu/` | the Vulkan runtime (`tape_vk.c`), the Lean FFI glue, and every kernel (`kernels/`) |

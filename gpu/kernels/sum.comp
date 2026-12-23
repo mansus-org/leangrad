@@ -1,5 +1,5 @@
 #version 450
-// sum: o[0] = a[0] + a[1] + ... + a[n-1]. Lesson 5 (docs/05-kernels.md).
+// sum: o[0] = a[0] + a[1] + ... + a[n-1]. Chapter 12 (docs/12-writing-kernels.md).
 //
 // Uses ONE workgroup of 256 threads, in two steps:
 //  1. Thread t adds a[t], a[t + 256], a[t + 512], ... into its own total.

@@ -1,5 +1,5 @@
 #version 450
-// rmsnorm and rmsnorm_back. Lesson 10 (docs/10-transformer.md).
+// rmsnorm and rmsnorm_back. Chapter 20 (docs/20-building-a-transformer.md).
 //
 // rmsnorm: divide each row by its root mean square, so every token's vector
 // has about the same size before entering attention or the feed-forward

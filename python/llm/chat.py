@@ -1,4 +1,4 @@
-"""Lesson 13 (docs/13-distillation.md), step 4: the student's answers before and after distillation, side by side.
+"""Chapter 24 (docs/24-distilling-a-real-model.md), step 4: the student's answers before and after distillation, side by side.
 
     uv run --group llm llm/chat.py ["a question" ...]
 

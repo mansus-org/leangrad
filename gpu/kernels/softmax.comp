@@ -1,5 +1,5 @@
 #version 450
-// causal_softmax and softmax_back. Lesson 10 (docs/10-transformer.md).
+// causal_softmax and softmax_back. Chapter 20 (docs/20-building-a-transformer.md).
 //
 // causal_softmax: attention weights. Row i of the input holds token i's
 // scores against every token j. A token may only look at itself and earlier

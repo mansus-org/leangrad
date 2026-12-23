@@ -1,0 +1,171 @@
+# 9. Thinking in parallel: work, span and limits
+
+**Code:** you will use `python/src/leangrad/gpu/plan.py` as a library.
+
+A GPU has thousands of lanes. How much faster can it make a given computation?
+Not always thousands of times, and sometimes not at all. This chapter has the
+few ideas that tell you before you write any code.
+
+## Work and span
+
+Draw a computation as a graph: a node for each step, an arrow when one step
+needs another's result. Two numbers describe it:
+
+- **Work** W is the total number of steps: the time on one processor.
+- **Span** S is the number of steps on the longest chain of arrows: the time on
+  infinitely many processors. No machine can beat it, because each step in the
+  chain has to wait for the one before.
+
+W/S is the **parallelism**: the largest speedup the computation allows. On P
+processors, simply keeping them busy whenever there is something ready to do
+finishes within
+
+    max(W/P, S)  ≤  time  ≤  W/P + S
+
+(the upper bound is Brent's theorem). When W/P is much larger than S, more
+processors help almost perfectly. When S dominates, more processors are wasted
+and you have to change the *algorithm*.
+
+## Adding up numbers
+
+Add 8 numbers the obvious way, `s = s + x[i]`, and each step needs the previous
+one: W = 7, S = 7, no parallelism at all. Add them in pairs, then the pairs in
+pairs, and so on, and it is a tree: W is still 7, but S is 3.
+
+<!-- figure: reduce | A tree reduction of 8 numbers, as sum.comp does it in shared memory. In each round, thread t adds the value half a row away into its own, then all threads wait at a barrier. log₂ 8 = 3 rounds. -->
+
+For n numbers the span falls from n − 1 to log₂ n: from a million steps to 20.
+Nothing was gained in work. The same additions were regrouped, which is only
+allowed because addition is associative: (a + b) + c = a + (b + c). In floating
+point it nearly is, and chapter 6 told you what "nearly" costs: the
+parallel sum differs from the sequential one in its last digits.
+
+This is the pattern to look for. A loop whose steps depend on each other is
+often sequential only in the way it was written.
+
+Here are the operations of a neuron, counting multiply-adds:
+
+| operation | work | span | parallelism |
+|---|---|---|---|
+| element-wise on n entries | n | 1 | n |
+| sum of n entries | n − 1 | log₂ n | about n / log₂ n |
+| `[m, n]` matrix × vector | m·n | 1 + log₂ n | about m·n / log₂ n |
+| product of two n × n matrices | n³ | 1 + log₂ n | about n³ / log₂ n |
+
+All enormous, which is why this field runs on GPUs. Machine learning isn't
+parallel by luck: architectures that don't parallelize well lose to those that
+do. The transformer replaced networks that read text one word after another,
+whose span grows with the length of the text (chapter 19).
+
+## The part that doesn't speed up
+
+Suppose a fraction f of a program's time can't be parallelized. With P
+processors for the rest, the speedup is
+
+    1 / (f + (1 − f)/P)
+
+which never exceeds 1/f. This is **Amdahl's law**, and it is harsh. If 5% is
+sequential, 40 compute units give 13.6 times and infinitely many give 20. For
+a GPU, the sequential part is usually the CPU's: preparing launches, waiting,
+copying. That's why chapter 11 works so hard to get that part out of
+the training loop.
+
+**Gustafson's law** is the cheerful reading of the same facts: with a bigger
+machine, people solve bigger problems, and the sequential part often stays the
+same size while the parallel part grows. You will see both in chapter 14: on 16
+rows of data the GPU loses to numpy, on 262,144 rows it wins by 12 times, and
+the overhead is the same in both.
+
+## Latency, throughput and what's in flight
+
+**Latency** is how long one thing takes; **throughput** is how many finish per
+second. A CPU is built for the first and a GPU for the second. **Little's law**
+connects them:
+
+    amount in flight = throughput × latency
+
+It holds for any queue, from supermarkets to memory. If a read takes 500
+nanoseconds to come back and you want 200 GB/s, then 200 GB/s × 500 ns = 100 KB
+must be on its way *at every moment*. One thread that asks for 4 bytes and
+waits would get 8 MB/s. The only way to use a GPU's memory is to have tens of
+thousands of reads outstanding at once, and this is the real reason a GPU wants
+so many threads: not to compute, but to wait in parallel. (500 ns is a round
+number to show the arithmetic, not a measurement of ours.)
+
+## Build it: the span of a training step
+
+These ideas apply at every scale. At the largest, the steps are whole kernels
+and the graph is our tape. How parallel is the perceptron's training step? Save
+as `python/mine/span.py`:
+
+```python
+import sys
+sys.path.insert(0, "examples")                   # for examples/perceptron.py
+from perceptron import perceptron
+from leangrad import grad
+from leangrad.gpu.plan import plan
+
+t, loss, params = perceptron(256, 16)
+outputs = [loss, *grad(t, loss, params)]
+
+def levels(dispatches):
+    """level(d) = 1 + the deepest level among the dispatches it reads from."""
+    level = {}                                   # buffer -> level of its writer
+    for d in dispatches:                         # already in a valid order
+        out, *inputs = d.buffers                 # binding 0 is the one it writes
+        level[out] = 1 + max((level.get(b, 0) for b in inputs), default=0)
+    return level
+
+ds = plan(t, outputs, fuse=False, subgroup_size=64).dispatches
+level = levels(ds)
+for n in range(1, max(level.values()) + 1):
+    print(n, " ".join(d.kernel for d in ds if level[d.buffers[0]] == n))
+print(f"work {len(ds)}, span {max(level.values())}, parallelism {len(ds) / max(level.values()):.1f}")
+```
+
+`plan` turns the tape into kernel launches, which chapter 13 explains. Here we
+only use its list: each launch names the buffer it writes and the ones it
+reads, and `levels` finds the longest chain.
+
+```
+$ uv run mine/span.py
+1 matvec expand fill
+2 add scale
+3 sigmoid expand
+4 sub
+5 mul mul mul
+6 sum add
+7 scale sigmoid_back
+8 sum mattvec_partial
+9 segsum
+work 18, span 9, parallelism 2.0
+```
+
+Eighteen launches in a chain nine long, so between launches there is very
+little parallelism: at most two of them at a time, on average. Almost all of it
+is *inside* each launch, over the rows of X. The lesson for the coming chapters:
+launch few, large kernels, and make the waits between them cheap.
+
+You also just wrote a scheduler. Everything on one line can run at the same
+time, and the GPU has to wait only between lines, 8 times. Chapter 13's planner
+finds exactly these levels.
+
+## Exercises
+
+1. Change `span.py` to use `fuse=True`. What are the work and the span now, and
+   where did eleven launches go?
+2. Print the levels for your XOR network of chapter 7. Which parts of the
+   forward and backward passes overlap?
+3. The running sums of a list (1, 3, 6, 10 from 1, 2, 3, 4) look hopelessly
+   sequential. Find a way to compute them with span about log₂ n. (Look up
+   "prefix sum" or "scan" when you give up.)
+4. At what fraction f does Amdahl's law cap 2,560 lanes at a speedup of 100?
+
+## Further reading
+
+- Brent, "The Parallel Evaluation of General Arithmetic Expressions", *Journal of the ACM* 21, 1974. <https://doi.org/10.1145/321812.321815>
+- Amdahl, "Validity of the single processor approach to achieving large scale computing capabilities", AFIPS Spring Joint Computer Conference, 1967. <https://doi.org/10.1145/1465482.1465560>
+- Gustafson, "Reevaluating Amdahl's law", *Communications of the ACM* 31, 1988. <https://doi.org/10.1145/42411.42415>
+- McCool, Robison and Reinders, *Structured Parallel Programming: Patterns for
+  Efficient Computation*, Morgan Kaufmann, 2012. The patterns of this chapter,
+  in depth.

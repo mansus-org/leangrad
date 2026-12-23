@@ -1,0 +1,73 @@
+# 8. Why GPUs
+
+A CPU core runs one stream of instructions very fast, with big caches and
+clever prediction so that each instruction waits as little as possible.
+That's ideal for branchy, sequential code. A **GPU** makes the opposite trade.
+It has thousands of simple lanes that run the same instruction on different
+data, and it hides the wait for memory by switching to other work instead of
+predicting. That's ideal for "the same arithmetic on millions of numbers",
+which is exactly what model training is.
+
+Two numbers describe any machine for this kind of work:
+
+- **Memory bandwidth**: how many bytes per second can move between memory and
+  the processor. The Radeon 8060S in this machine shares 256-bit LPDDR5X-8000
+  memory with the CPU: 256 GB/s on paper, about 200 GB/s in practice.
+- **Peak compute**: how many floating-point operations per second (FLOP/s).
+  The 8060S has 40 compute units (2,560 lanes) at up to 2.9 GHz: 14.8
+  TFLOP/s (10¹² FLOP/s) in float32, counting a fused multiply-add as two
+  operations, or 29.7 on paper when RDNA 3's dual issue pairs every
+  instruction. 16-bit matrix instructions go further (chapter 16).
+
+Their ratio decides everything. A kernel that does few operations per byte
+it reads is **memory-bound**: it finishes when the bytes have moved, and
+faster arithmetic wouldn't help. One that does many is **compute-bound**. The
+crossover here is between about 60 and 120 FLOP per byte. Chapters 15 and 16 are
+one of each: the perceptron (0.5 FLOP/byte, memory-bound) and the matrix
+product (up to hundreds of FLOP/byte, compute-bound). This picture, time ≥
+max(bytes / bandwidth, FLOPs / peak), is called the **roofline**.
+
+<!-- figure: roofline | The roofline of this machine with five measured kernels (log scales). Kernels near the diagonal are limited by memory bandwidth. Fusing the perceptron step halved its bytes, which moved it right and up. The matrix products sit far from the diagonal: their limit is arithmetic, and how well the kernel organizes it. PyTorch's bfloat16 product uses the matrix cores, a higher ceiling than our float32 kernel can reach (16-bit numbers also halve the bytes, so its point sits further right). -->
+
+## Predict before you measure
+
+The roofline is most useful as a calculation on the back of an envelope. Take
+the two workloads of this part, at the sizes we benchmark later:
+
+| | perceptron step | matrix product |
+|---|---|---|
+| size | X is 131072 × 1024, float32 | n = 4096, float32 |
+| bytes that must move | X twice: 1.07 GB | A, B and C once: 0.20 GB |
+| time to move them at 200 GB/s | **5.4 ms** | 1.0 ms |
+| operations | 0.54 GFLOP | 137 GFLOP |
+| time to do them at 14.8 TFLOP/s | 0.04 ms | **9.3 ms** |
+
+The step can't take less than the larger of its two times. For the perceptron
+that is memory, by a factor of 150: a kernel with free arithmetic would be no
+faster. Ours, with one kernel per node, takes 5.60 ms. It is already close to
+its limit, and the only way to go faster is to change what it reads, which
+is chapter 15. For the matrix product the limit is arithmetic, *if* each
+number is loaded only once. The first version we write will be far from that,
+and chapter 16 is about getting closer.
+
+LLM decoding is in the same regime: every weight is read once per token. So
+is most of training's non-GEMM work (norms, activations, optimizers). GEMMs
+are the main compute-bound exception (chapter 16).
+
+## Exercises
+
+1. Look up the memory bandwidth and the float32 peak of a machine you use.
+   Where is its crossover, in FLOP per byte?
+2. An 8-billion-parameter model stored in 4 bits per weight is about 4 GB. Every
+   weight is read once per generated token. What is the most tokens per second
+   it could write at 200 GB/s? Which specification of a GPU would you
+   look at first when buying one to run such models?
+3. Element-wise `add` on n floats: how many bytes, how many operations? Where
+   does it sit on the figure?
+
+## Further reading
+
+- Williams, Waterman and Patterson, "Roofline: an insightful visual performance model for multicore architectures", *Communications of the ACM* 52(4), 2009. <https://doi.org/10.1145/1498765.1498785>
+- AMD, Ryzen AI Max+ 395 specifications: Radeon 8060S, 40 graphics cores at 2,900 MHz, 256-bit LPDDR5x-8000. <https://www.amd.com/en/products/processors/laptop/ryzen/ai-300-series/amd-ryzen-ai-max-plus-395.html>
+- AMD ROCm documentation, "System Speed-of-Light" (RDNA): floating-point operations per compute unit per cycle, with and without dual issue. <https://rocm.docs.amd.com/projects/rocprofiler-compute/en/latest/conceptual/rdna/system-speed-of-light.html>
+- Chips and Cheese, "Strix Halo's Memory Subsystem: Tackling iGPU Challenges", 2025. <https://old.chipsandcheese.com/2025/10/31/37437/>

@@ -1,6 +1,6 @@
 import LeanGrad
 
--- Lessons 1 to 8 (docs/), end to end: an n-input perceptron (one sigmoid
+-- Chapters 4 to 15 (docs/), end to end: an n-input perceptron (one sigmoid
 -- neuron) over a batch of B samples, trained with mean squared error:
 --
 --     L = mean((σ(X·w + b) − y)²)        X : [B, n]  y : [B]  w : [n]  b : []

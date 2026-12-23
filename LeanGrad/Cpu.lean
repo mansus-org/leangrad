@@ -2,7 +2,7 @@ module
 
 public import LeanGrad.Tape
 
--- Lesson 3 (docs/03-checking.md): the reference interpreter.
+-- Chapter 6 (docs/06-floating-point-and-checking.md): the reference interpreter.
 --
 -- WHAT THIS FILE IS FOR
 --

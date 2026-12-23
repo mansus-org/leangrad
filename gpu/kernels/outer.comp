@@ -1,7 +1,7 @@
 #version 450
 // outer: o = u ⊗ v, the m × n matrix with o[i, j] = u[i]·v[j]. Needed by the
 // backward pass of matvec when the matrix itself needs a gradient.
-// Lesson 5 (docs/05-kernels.md).
+// Chapter 12 (docs/12-writing-kernels.md).
 //
 // One thread per output entry, like the element-wise kernels: thread t writes
 // entry t, which is (row t / n, column t % n) in row-major order.

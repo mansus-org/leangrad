@@ -1,5 +1,5 @@
 #version 450
-// embed and embed_back. Lesson 10 (docs/10-transformer.md).
+// embed and embed_back. Chapter 20 (docs/20-building-a-transformer.md).
 //
 // embed: a language model's first step turns token numbers into vectors by
 // looking them up in a table E : [vocabulary, d]. Row t of the output is row

@@ -1,5 +1,5 @@
 #version 450
-// segsum: pass 2 of a two-pass sum. Lessons 5 and 8 (docs/).
+// segsum: pass 2 of a two-pass sum. Chapters 12 and 15 (docs/).
 //
 // The input holds pc.m rows of pc.n floats (partial results, one row per
 // chunk or per subgroup). For j < pc.u:

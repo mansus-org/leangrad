@@ -45,14 +45,14 @@ def kernels : Array (String × String) := #[
   ("sigmoid_back", "elementwise"), ("expand", "elementwise"),
   ("sum", "sum"), ("matvec", "matvec"), ("mattvec_partial", "mattvec_partial"),
   ("segsum", "segsum"), ("outer", "outer"), ("rowfused", "rowfused"), ("probe", "probe"),
-  -- lessons 9 and 10: matrix products and transformer ops
+  -- chapters 16 and 20: matrix products and transformer ops
   ("matmul", "gemm"), ("matmul_nt", "gemm"), ("matmul_tn", "gemm"), ("matmul_naive", "gemm_naive"),
   ("silu", "elementwise"), ("silu_back", "elementwise"),
   ("rmsnorm", "rmsnorm"), ("rmsnorm_back", "rmsnorm"),
   ("causal_softmax", "softmax"), ("softmax_back", "softmax"), ("rope", "rope"),
   ("embed", "embed"), ("embed_back", "embed"),
   ("cross_entropy", "cross_entropy"), ("cross_entropy_back", "cross_entropy"),
-  -- lesson 11: generating text
+  -- chapter 22: generating text
   ("decode_block", "decode_block")]
 
 /-- Compile every kernel with `glslc`, from GLSL (C-like GPU source) to

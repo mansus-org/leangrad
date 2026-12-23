@@ -2,7 +2,7 @@ module
 
 public import LeanGrad.Gpu.Backend
 
--- Lesson 4 (docs/04-vulkan.md): the direct Vulkan backend: gpu/tape_vk.c
+-- Chapter 11 (docs/11-a-vulkan-runtime.md): the direct Vulkan backend: gpu/tape_vk.c
 -- through gpu/lean_vk.c, no framework.
 --
 -- Buffers are host-mapped (device-local when the GPU allows, as on integrated

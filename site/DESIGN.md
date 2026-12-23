@@ -12,14 +12,14 @@ style, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
 
 ## Identity
 
-- **What it is:** the main document of the project: the book, the course and
-  every source file, generated from `docs/` and the code (`site/build.py`),
+- **What it is:** the main document of the project: the book and every
+  source file, generated from `docs/` and the code (`site/build.py`),
   so the site never disagrees with either.
 - **Personality:** patient, exact, plain-spoken. It explains; it never sells.
 - **Identity motif:** the book's visual grammar for computation. In every
   diagram about a computation, the forward direction is drawn in ink and the
   backward direction (gradients) in the accent colour, and nothing else is.
-  It recurs in chapters 2, 3 and 15 (gradient descent, the tape,
+  It recurs in chapters 2, 5, 23 and 24 (gradient descent, the tape,
   distillation and GRPO).
 
 ## Palette (two core colours and one accent; neutrals don't count)
@@ -55,9 +55,8 @@ border that carries meaning at least 6.5:1 against the page.
   chapter has the same structure, on purpose, because a textbook should be
   predictable.
 - Views: Contents (the default), one chapter at a time (`#ch-1` to
-  `#ch-18`), Glossary, the course and one lesson at a time (`#lesson-1` to
-  `#lesson-14`), the code index, and how the book was checked. Chapters and
-  lessons end with previous/next links.
+  `#ch-28`), Glossary, the code index, and how the book was checked. Chapters
+  end with previous/next links.
 - Code pages: one per source file, the same header and column, the file
   name in the code font, a breadcrumb back to the code index, and the views
   that explain the file. The source scrolls sideways in its own box.

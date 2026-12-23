@@ -1,0 +1,95 @@
+# Glossary
+
+- **Activation**: an intermediate value computed in the forward pass (and kept
+  for the backward pass).
+- **Adam / AdamW**: optimizers with per-parameter step sizes from running
+  averages of the gradient and its square; AdamW adds decoupled weight decay.
+- **Adjoint**: ∂L/∂(a node's value): the gradient flowing back into a node.
+- **Advantage**: in RL, how much better a sample's reward is than a baseline.
+- **Attention**: tokens combining each other's values, weighted by
+  query-key similarity.
+- **Autoregressive**: generating one token at a time, each conditioned on the
+  previous ones.
+- **Backpropagation**: reverse-mode automatic differentiation applied to
+  neural networks.
+- **Bandwidth**: bytes per second between memory and processor.
+- **Barrier**: a synchronization point: work after it sees all writes before it.
+- **bf16**: 16-bit float with float32's exponent range (8 bits) and a 7-bit
+  mantissa.
+- **Binding**: a numbered slot through which a kernel accesses a buffer.
+- **Buffer**: an array in GPU-accessible memory.
+- **Causal mask**: zeroing attention to future positions.
+- **Chain rule**: the derivative of a composition is the product of the parts'
+  derivatives.
+- **Coalescing**: neighbouring threads accessing neighbouring addresses, so
+  accesses merge into few memory transactions.
+- **Command buffer**: recorded GPU work, submitted to a queue.
+- **Compute unit (CU)**: one of the GPU's cores; runs workgroups.
+- **Cross-entropy**: −log of the probability given to the right answer.
+- **Decode**: generating tokens with a trained model.
+- **Derivative**: the slope of a function at a point.
+- **Dispatch**: one kernel launch over a grid of workgroups.
+- **Distillation**: training a student to match a teacher's output
+  distributions.
+- **Embedding**: a learned vector per token, looked up from a table.
+- **Epoch**: one pass over the training data.
+- **Fence**: a flag the GPU sets when submitted work finishes.
+- **FLOP**: a floating-point operation; FLOP/s, operations per second.
+- **Fusion**: merging several operations into one kernel to avoid memory
+  round trips.
+- **GEMM**: general matrix-matrix multiplication.
+- **GGUF**: llama.cpp's model file format, usually quantized.
+- **GLSL**: the C-like language our kernels are written in.
+- **Gradient**: the vector of partial derivatives; points uphill.
+- **Gradient checking**: comparing analytic gradients with finite differences.
+- **GRPO**: group relative policy optimization: policy gradient with a
+  per-prompt group as the baseline.
+- **KL divergence**: a measure of how one probability distribution differs
+  from another; 0 when equal.
+- **KV cache**: stored keys and values of earlier tokens, so decoding doesn't
+  recompute them.
+- **Kernel**: a function the GPU runs in parallel over many threads.
+- **Learning rate**: the step size of gradient descent.
+- **Logit**: an unnormalized score; softmax turns logits into probabilities.
+- **Loss**: the number training makes small.
+- **Memory-bound / compute-bound**: limited by bytes moved / by arithmetic.
+- **MoE (mixture of experts)**: a layer where a router sends each token to a
+  few of many sub-networks.
+- **Occupancy**: how many subgroups are resident on a compute unit at once,
+  as a share of the most it can hold.
+- **Parameter**: a number the training adjusts (a weight).
+- **Perplexity**: e^(cross-entropy).
+- **Pipeline**: a kernel compiled for a specific GPU (and specialization
+  constants).
+- **Policy gradient**: raising the log-probability of actions in proportion to
+  their (relative) reward.
+- **Push constants**: small kernel arguments stored in the command buffer.
+- **Quantization**: storing numbers with fewer bits.
+- **Queue**: where command buffers are submitted.
+- **Residual stream**: the per-token vector every transformer block adds to.
+- **Reverse mode**: automatic differentiation from the output backwards; one
+  pass gives all gradients.
+- **RMSNorm**: dividing a vector by its root mean square.
+- **RoPE**: rotary position embedding: position-dependent rotations of queries
+  and keys.
+- **Roofline**: time ≥ max(bytes / bandwidth, FLOPs / peak).
+- **Shared memory (LDS)**: fast on-chip memory shared by a workgroup.
+- **Sigmoid**: σ(z) = 1 / (1 + e^(−z)), squashing to (0, 1).
+- **SiLU / SwiGLU**: x·σ(x), and the gated feed-forward layer built on it.
+- **Softmax**: exponentiate and normalize: scores to probabilities.
+- **Specialization constants**: kernel constants fixed when the pipeline is
+  compiled.
+- **SPIR-V**: the portable bytecode Vulkan kernels are shipped in.
+- **SSA**: static single assignment: every value assigned exactly once.
+- **Subgroup (wave, warp)**: threads that execute in lockstep.
+- **Tape**: the recorded list of operations of a computation.
+- **Temperature**: divides logits before sampling; sharpens or flattens.
+- **Tensor**: an n-dimensional array with a shape.
+- **Token / tokenizer**: a unit of text / the program that cuts text into
+  tokens.
+- **Transformer**: the architecture of current LLMs: attention + feed-forward
+  blocks on a residual stream.
+- **VJP**: vector-Jacobian product: an op's rule for passing gradients back.
+- **Vulkan**: the cross-vendor API for GPU graphics and compute.
+- **Workgroup**: a block of threads that share memory and can synchronize.
+- **Zero-copy**: CPU and GPU using the same memory, no transfers.

@@ -1,10 +1,13 @@
-# 6. From tape to GPU work: lowering and scheduling
+# 13. From a tape to GPU work
 
 **Read:** `LeanGrad/Gpu/Plan.lean` (what to run), then `LeanGrad/Gpu/Backend.lean`
 (handing it to a GPU API: `compile`, `Compiled`); twins `leangrad/gpu/plan.py`,
 `leangrad/gpu/backend.py`.
 **Run:** `lake exe perceptron --fuse=off` prints the plan's size: 22
 buffers, 18 dispatches, 8 barriers.
+
+`Plan.ofTape` (`plan` in Python) turns a tape into a **plan**: buffers and
+kernel launches. It works in small steps, each its own function.
 
 ## Lowering
 
@@ -18,7 +21,7 @@ buffers, 18 dispatches, 8 barriers.
 
 Every node gets its own float32 buffer. That's wasteful (exercise 1), but it
 makes the tape **SSA on the GPU too**: every buffer is written by exactly one
-dispatch, once per run. Two consequences make the rest of this lesson simple:
+dispatch, once per run. Two consequences make the rest of this chapter simple:
 
 - No write-after-read or write-after-write hazards inside a run. The only
   hazard left is read-after-write.
@@ -37,13 +40,62 @@ intermediate rows unused, and it lets you request fewer outputs.
 level(d) = 1 + the deepest level among the writers of d's inputs; level 0
 reads only host data. Dispatches on one level never depend on each other.
 Sorting by level groups independent dispatches together, so the runtime's
-barrier rule (lesson 4: insert one only before touching a freshly written
+barrier rule (chapter 11: insert one only before touching a freshly written
 buffer) puts **one barrier before each level after the first**. The unfused
 perceptron has 18 dispatches on 9 levels (0 to 8), hence 8 barriers.
 
 The levels are computed by relaxation (repeat until nothing changes) rather
 than in tape order, because fused groups are emitted out of tape order. A
 group's inputs can have higher node ids than some of its consumers.
+
+<!-- figure: levels | The unfused perceptron step as the planner orders it: 18 dispatches on 9 dependency levels, with a barrier only between levels. -->
+
+`LeanGrad/Gpu/Backend.lean` then records the plan on a backend once, and
+`Compiled.run` replays it.
+
+## Build it: read a plan
+
+You can print what the planner made of your XOR network. In `python/`, start
+`uv run python` and type:
+
+```python
+import sys; sys.path.insert(0, "mine")
+from leangrad import grad
+from leangrad.gpu.plan import plan
+from xor import build
+
+t, loss, p, params = build(hidden=True)
+outputs = [loss, *grad(t, loss, list(params.values()))]
+for d in plan(t, outputs, fuse=True, subgroup_size=64).dispatches:
+    print(d.kernel, d.buffers, d.push, d.groups)
+```
+
+It prints 23 launches. These are the first and the last few:
+
+```
+matmul (4, 0, 3) (4, 4, 3, 0) 1
+expand (8, 2) (0, 4, 0, 0) 1
+fill (15,) (0, 1, 0, 1065353216) 1
+tanh (5, 4) (0, 16, 0, 0) 1
+…
+outer (23, 21, 6) (4, 4, 0, 0) 1
+mattvec_partial (27, 5, 21) (4, 4, 512, 0) 1
+segsum (24, 27) (1, 4, 0, 4) 1
+tanh_back (25, 5, 23) (0, 16, 0, 0) 1
+matmul_tn (26, 0, 25) (3, 4, 4, 0) 1
+```
+
+Read a line as: kernel, buffers (the output first), arguments, workgroups.
+
+- `matmul (4, 0, 3)` writes node 4 from nodes 0 and 3: X·W.
+- `fill` is the 1.0 that starts the backward pass, ∂L/∂L. The strange
+  1065353216 is the float 1.0 seen as an integer: arguments are 32-bit integers,
+  so floats travel as their bits.
+- Your `tanh_back` reads buffer 5, the *output* of `tanh`, as you designed it.
+- `mattvec_partial` writes buffer 27, a scratch buffer that is no node of the
+  tape, and `segsum` adds it up into node 24.
+- The last line is Xᵀ·G, the gradient of W, one step behind `tanh_back`: the
+  chain rule, visible in the order of the work.
 
 ## How this compares
 
@@ -62,3 +114,10 @@ The real ones add the things in the exercises.
    `segsum` as late as possible. Does the barrier count change?
 3. Add `outputs` that skip the loss: train with only `dw, db` as outputs and
    check that `prune` removes the loss's dispatches.
+
+## Further reading
+
+- Cytron, Ferrante, Rosen, Wegman and Zadeck, "Efficiently computing static single assignment form and the control dependence graph", *ACM TOPLAS* 13(4), 1991. The paper behind SSA. <https://doi.org/10.1145/115372.115320>
+- Chen et al., "TVM: an automated end-to-end optimizing compiler for deep learning", OSDI 2018. <https://arxiv.org/abs/1802.04799>
+- Ansel et al., "PyTorch 2: faster machine learning through dynamic Python bytecode transformation and graph compilation", ASPLOS 2024. How `torch.compile` and Inductor work. <https://doi.org/10.1145/3620665.3640366>
+- OpenXLA, the XLA compiler's documentation. <https://openxla.org/xla>

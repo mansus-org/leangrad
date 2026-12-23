@@ -1,4 +1,4 @@
-# 13. Distilling a 35B model into a 0.8B one
+# 24. Fine-tuning and distilling a real model
 
 **Read:** `python/llm/` in pipeline order: `common.py`, `data.py`, `teacher.c`
 + `teacher.py`, `distill.py`, `chat.py`.
@@ -9,18 +9,110 @@
     uv run --group llm llm/distill.py    # fine-tune the student             (~35 min)
     uv run --group llm llm/chat.py       # answers before vs after
 
-Lessons 1 to 8 built the machinery under a training framework. This one uses
-a real framework (PyTorch + transformers) on a real model, and spells out
+The chapters so far built the machinery under a training framework. This one
+uses a real framework (PyTorch + transformers) on a real model, and spells out
 every technique a modern fine-tuning run uses.
+
+## Two ways to teach with text
+
+**Supervised fine-tuning (SFT).** Train on examples of the behaviour you
+want, such as questions with good answers, with the ordinary cross-entropy
+loss on the answer tokens.
+
+**Distillation.** A big **teacher** model gives, at every position, its whole
+probability distribution over the next token, and the small **student** is
+trained to match it. Those soft targets carry more information than one correct
+token: which wrong answers were nearly right, and how sure to be. Hinton called
+this "dark knowledge" in 2014 talks that preceded the paper (Hinton, Vinyals
+and Dean, 2015). The loss is the **KL divergence** KL(teacher ‖ student) = Σ
+p_T (log p_T − log p_S), zero when the two distributions match. Storing 248k
+probabilities per position is impossible at scale, so we keep the teacher's top
+32 tokens plus one "tail" bucket for the rest.
+
+<!-- figure: distill | The distillation pipeline. The teacher runs once over the training text and its top-32 log-probabilities are saved. Training then needs only the student and those files. -->
+
+## Build it: what is a soft target worth?
+
+How much more does a distribution say than one token? Take a made-up teacher
+with 50 tokens and compare. Save as `python/mine/soft.py`:
+
+```python
+import numpy as np
+
+V, K = 50, 8
+rng = np.random.default_rng(0)
+teacher = 1 / np.arange(1, V + 1) ** 1.5         # a few likely tokens and a long tail
+teacher /= teacher.sum()
+
+def kl(q, p):
+    return float((q * np.log(q / p)).sum())
+
+# How many sampled answers is one row of teacher probabilities worth?
+print("samples   KL(teacher || student)   (V-1)/(2n)")
+for n in (100, 1000, 10000, 100000):
+    trials = []
+    for _ in range(200):
+        counts = np.bincount(rng.choice(V, size=n, p=teacher), minlength=V)
+        trials.append(kl(teacher, (counts + 0.5) / (n + 0.5 * V)))
+    print(f"{n:7d}   {np.mean(trials):.5f}                  {(V - 1) / (2 * n):.5f}")
+
+# The loss of distill.py: the teacher's top K tokens, and one bin for the rest.
+def loss_and_grad(z):
+    p = np.exp(z - z.max()); p /= p.sum()
+    q, q_tail, p_tail = teacher[:K], 1 - teacher[:K].sum(), 1 - p[:K].sum()
+    loss = (q * np.log(q / p[:K])).sum() + q_tail * np.log(q_tail / p_tail)
+    target = np.concatenate([q, q_tail * p[K:] / p_tail])   # the tail, shared as the student does
+    return loss, p - target
+
+z = np.zeros(V)
+for step in range(1001):
+    loss, g = loss_and_grad(z)
+    if step in (0, 10, 100, 1000):
+        p = np.exp(z) / np.exp(z).sum()
+        print(f"step {step:4d}  loss {loss:.6f}  true KL {kl(teacher, p):.6f}")
+    z = z - 1.0 * g
+eps = 1e-6                                       # check the gradient, as always (chapter 6)
+z = rng.standard_normal(V)
+numeric = [(loss_and_grad(z + eps * e)[0] - loss_and_grad(z - eps * e)[0]) / (2 * eps) for e in np.eye(V)]
+print(f"gradient error {abs(loss_and_grad(z)[1] - numeric).max():.1e}")
+```
+
+```
+$ uv run mine/soft.py
+samples   KL(teacher || student)   (V-1)/(2n)
+    100   0.12733                  0.24500
+   1000   0.02242                  0.02450
+  10000   0.00243                  0.00245
+ 100000   0.00024                  0.00024
+step    0  loss 1.557321  true KL 1.607814
+step   10  loss 0.333940  true KL 0.384433
+step  100  loss 0.006996  true KL 0.057489
+step 1000  loss 0.000000  true KL 0.050493
+gradient error 4.1e-10
+```
+
+The first table learns from sampled answers, as fine-tuning does. The error
+falls as (V − 1)/(2n): to know this one distribution to within 0.0025 nats
+takes 10,000 samples. The teacher's probabilities would have told us in one
+row. In real text every context is new, so ordinary fine-tuning sees each
+distribution through a *single* sample.
+
+The second table trains on the teacher's top 8 tokens plus one bin for the
+rest, which is how `distill.py` does it with the top 32. The loss reaches 0,
+but the true KL doesn't. The missing 0.05 nats are the shape of the tail: the
+student knows how much probability belongs to the 42 other tokens together, and
+splits it evenly, because nothing told it otherwise. That is the price of
+storing less. With a real teacher the tail holds under 1% (step 2 below), so
+there is little left to get wrong.
 
 ## The models, and why these two
 
 - **Teacher: Qwen3.6-35B-A3B**, as Unsloth's 4-bit GGUF
   (`unsloth/Qwen3.6-35B-A3B-GGUF`, `UD-Q4_K_M`, 22 GB), one of the sizes
   PolyStrata offers for it. It is a mixture of experts: each of its 40 layers
-  has 256 experts, a router picks 8 of them per token (plus a shared one),
-  and so each token uses about 3B of the 35B weights. Run
-  by **llama.cpp**, the reference GGUF runtime (from nixpkgs, Vulkan backend).
+  has 256 experts, a router picks 8 of them per token (plus a shared one), and
+  so each token uses about 3B of the 35B weights. Run by **llama.cpp**, the
+  reference GGUF runtime (from nixpkgs, Vulkan backend).
 - **Student: Qwen3.5-0.8B-Base**, the smallest Qwen3.5, as pretrained, with
   no chat tuning. Before distillation it continues text; it doesn't answer.
 
@@ -82,10 +174,9 @@ missing mass is kept as one "tail" bin (step 3).
 Speed: 547 tokens/s over the 4,000 training chats. The teacher's own
 cross-entropy on the answers is 1.06 nats per token. llama.cpp's own
 `llama-bench` prompt speed for this model is 700 to 780 tokens/s, with logits
-for the last position only. The gap
-is the 248k-wide output layer at every position and moving 1 MB of logits per
-token. Prompt processing for a 3B-active MoE is compute-bound, so this is the
-GPU's ceiling, not ours.
+for the last position only. The gap is the 248k-wide output layer at every
+position and moving 1 MB of logits per token. Prompt processing for a 3B-active
+MoE is compute-bound, so this is the GPU's ceiling, not ours.
 
 ## Step 3: the loss
 
@@ -98,11 +189,8 @@ distributions coarse-grained to k + 1 bins:
 
 It is a proper KL (zero only when the student matches the teacher on every
 bin), and the tail term keeps the student from piling probability onto tokens
-outside the teacher's top 32. Compared with plain fine-tuning on the answer
-text (cross-entropy against one-hot targets), each position teaches a whole
-distribution: which wrong answers are nearly right, and how sure to be. That
-is what Hinton called "dark knowledge" (talks in 2014; Hinton et al., 2015). `--ce` mixes in plain
-cross-entropy if you want both.
+outside the teacher's top 32.
+`--ce` mixes in plain cross-entropy if you want both.
 
 ## Step 4: the training loop (`distill.py`)
 
@@ -119,19 +207,19 @@ Each technique sits where it happens in the code:
   Padding is on the right, so a causal model's real tokens never attend to
   it, and no attention mask is needed.
 - **Token-weighted gradient accumulation.** Micro-batches accumulate into
-  optimizer steps of at least 16,384 answer tokens (18,600 on average here). Each micro-batch's loss sum is
-  divided by its *step's* token count, so every token weighs the same
-  whatever micro-batch it landed in. Dividing by each micro-batch's own count
-  is a common, subtle bug.
+  optimizer steps of at least 16,384 answer tokens (18,600 on average here).
+  Each micro-batch's loss sum is divided by its *step's* token count, so every
+  token weighs the same whatever micro-batch it landed in. Dividing by each
+  micro-batch's own count is a common, subtle bug.
 - **Gradient clipping** to a global norm of 1.
 - **Activation checkpointing** in the transformer: layer inputs are kept,
   everything else is recomputed in the backward pass. That trades about 30%
-  more compute for a fraction of the activation memory (lesson 2's cost
+  more compute for a fraction of the activation memory (chapter 5's cost
   model).
 - **Chunked LM head + loss.** Logits for 8k positions × 248k vocabulary would
   be 8 GB in fp32. The head and loss run on 1,024 positions at a time under
   `torch.utils.checkpoint`, so each chunk's logits are recomputed in the
-  backward pass instead of stored. This is lesson 8 at LLM scale: don't keep
+  backward pass instead of stored. This is chapter 15 at LLM scale: don't keep
   in memory what you can recompute cheaply. (Liger Kernel's fused linear
   cross-entropy is the production version.)
 
@@ -140,9 +228,9 @@ recurrent attention) with ordinary attention, 3 to 1. Their fast kernels are
 Triton code that transformers 5 downloads from Hugging Face's
 `kernels-community` organization on first use (`USE_HUB_KERNELS`, on by
 default). With them, the full run below trained at 1,240 tokens/s (a shorter
-test reached 1,470). With `USE_HUB_KERNELS=NO`, transformers uses its
-reference PyTorch implementation: 485 tokens/s in that test, same results. The first step after a fresh install spends a few
-minutes compiling the Triton kernels.
+test reached 1,470). With `USE_HUB_KERNELS=NO`, transformers uses its reference
+PyTorch implementation: 485 tokens/s in that test, same results. The first step
+after a fresh install spends a few minutes compiling the Triton kernels.
 
 ## Results
 
@@ -199,3 +287,9 @@ writes, on hundreds of tasks.
    `torch.autograd.Function` that computes the gradient with respect to the
    hidden states in its forward pass (the Liger approach). Measure peak memory
    with `torch.cuda.max_memory_allocated`.
+
+## Further reading
+
+- Hinton, Vinyals and Dean, "Distilling the knowledge in a neural network", 2015. <https://arxiv.org/abs/1503.02531>
+- Buciluǎ, Caruana and Niculescu-Mizil, "Model compression", KDD 2006. The earlier idea of training a small model on a big one's outputs. <https://doi.org/10.1145/1150402.1150464>
+- Wei et al., "Finetuned language models are zero-shot learners", ICLR 2022. Instruction tuning, a form of supervised fine-tuning. <https://arxiv.org/abs/2109.01652>

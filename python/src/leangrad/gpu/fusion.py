@@ -1,4 +1,4 @@
-"""Lesson 8 (docs/08-fusion.md): kernel fusion, one pass over a matrix instead of two.
+"""Chapter 15 (docs/15-fusion.md): kernel fusion, one pass over a matrix instead of two.
 Twin of LeanGrad/Gpu/Fusion.lean, function for function.
 
 THE PROBLEM. The perceptron's tape reads X twice: forward in `matvec X w`,

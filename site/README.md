@@ -1,7 +1,7 @@
 # site/: the LeanGrad website
 
-The website is the main document of this project: the book, the course, and
-every source file, readable without the repository. Live at
+The website is the main document of this project: the book and every
+source file, readable without the repository. Live at
 **https://leangrad.mansus.org**. It is generated from `docs/` and from the
 code itself, so it always matches both.
 
@@ -16,8 +16,8 @@ What `site/public/` holds:
 
 | path | what |
 |---|---|
-| `index.html` | one page, one view at a time: the book's contents, its 18 chapters and glossary (`#ch-3`, `#glossary`), the course and its 14 lessons (`#course`, `#lesson-8`), the code index (`#code`), and how the book was checked (`#checked`) |
-| `code/<path>.html` | every source file, highlighted, with line numbers (`#L-42`) and the chapters and lessons that explain it |
+| `index.html` | one page, one view at a time: the contents, the 28 chapters and the glossary (`#contents`, `#ch-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
+| `code/<path>.html` | every source file, highlighted, with line numbers (`#L-42`) and the chapters that explain it |
 | `style.css`, `app.js` | the look and the little script there is |
 
 The sources here:
@@ -25,9 +25,9 @@ The sources here:
 | file | what |
 |---|---|
 | `DESIGN.md` | the look, and the reason for each choice |
-| `build.py` | the generator: splits the book and lessons into views, renders Markdown (markdown-it-py) and code (Pygments), links file names to code pages and chapter or lesson numbers to their views, places the figures |
+| `build.py` | the generator: turns each chapter into a view, renders Markdown (markdown-it-py) and code (Pygments), links file names to code pages and chapter numbers to their views, places the figures |
 | `style.css` | the styles; colours are tokens on `:root`, redefined for the dark theme |
-| `app.js` | the theme switch, the tab title, focus after navigation, keyboard scrolling of wide boxes |
+| `app.js` | the theme switch, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
 | `figures/make.py` | draws the data figures from measurements and real outputs |
 | `figures/diagrams.py` | draws the conceptual diagrams |
 | `figures/*.svg` | the drawings, generated: don't edit them by hand |
@@ -38,8 +38,7 @@ How it works, in brief:
   except the one whose id is in the address: the `:target` selector. The back
   button, bookmarks and links work with no JavaScript.
 - **Links do the cross-referencing.** In the text, a file name in backticks
-  becomes a link to its code page, and "chapter 3" or "lesson 8" a link to its
-  view. Each code page lists the views that mention it.
+  becomes a link to its code page, and "chapter 3" a link to its view. Each code page lists the views that mention it.
 - **Figures follow the theme.** The SVGs are inlined and drawn with CSS
   classes instead of fixed colours, so the dark theme recolours them.
 - **Honest numbers.** Data figures come from measured values or are computed

@@ -1,4 +1,4 @@
-"""Lesson 11 (docs/11-inference.md): an inference engine for the tiny transformer.
+"""Chapter 22 (docs/22-generating-text.md): an inference engine for the tiny transformer.
 
 Loads the model examples/transformer.py trained (examples/work/tiny.npz), then:
 

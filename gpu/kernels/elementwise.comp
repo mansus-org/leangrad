@@ -1,6 +1,6 @@
 #version 450
 // Element-wise kernels: fill, add, sub, mul, scale, sigmoid, sigmoid_back,
-// expand, silu, silu_back. Lessons 5 and 10 (docs/).
+// expand, silu, silu_back. Chapters 12 and 20 (docs/).
 //
 // Output entry i depends only on input entry i (or, for fill and expand, on a
 // constant), so the parallelization is the simplest possible: one thread per

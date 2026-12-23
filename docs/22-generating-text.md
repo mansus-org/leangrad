@@ -1,0 +1,223 @@
+# 22. Generating text
+
+**Read:** `python/src/leangrad/infer.py`, then `gpu/kernels/decode_block.comp`,
+then `python/examples/generate.py`.
+**Run:** `cd python && uv run examples/generate.py` (after chapter 20's
+`examples/transformer.py` has saved a model).
+
+To generate text, a model **decodes** autoregressively. It reads the text so
+far, produces probabilities for the next token, **samples** one, appends it,
+and repeats.
+
+**Sampling.**
+- *Greedy* (always the most likely token) is repetitive.
+- *Temperature* divides the logits before softmax: below 1 it sharpens the
+  distribution, above 1 it flattens it.
+- *Top-k* and *top-p* keep only the most likely tokens.
+
+**The KV cache.** In a causal transformer, an earlier token's keys and values
+never change. So instead of rerunning the whole sequence for each new token,
+keep them in a cache, and process only the new token, attending over the
+cache. The work per token drops from a whole sequence's worth to one token's.
+
+## Build it: a cache
+
+Take the attention you wrote in chapter 19 and feed it one token at a time.
+Save as `python/mine/cache.py`:
+
+```python
+import numpy as np
+from attend import attention, softmax
+
+rng = np.random.default_rng(0)
+T, d = 6, 8
+x = rng.standard_normal((T, d))
+Wq, Wk, Wv = (rng.standard_normal((d, d)) for _ in range(3))
+full, _ = attention(x, Wq, Wk, Wv)               # all tokens at once, as in training
+
+keys, values = np.empty((0, d)), np.empty((0, d))
+for t in range(T):                               # one token at a time, as in generation
+    q = x[t] @ Wq
+    keys = np.vstack([keys, x[t] @ Wk])          # append this token's row, keep the rest
+    values = np.vstack([values, x[t] @ Wv])
+    out = softmax(keys @ q / np.sqrt(d)) @ values
+    print(f"token {t}: cache {keys.shape}, difference {abs(out - full[t]).max():.1e}")
+```
+
+```
+$ uv run mine/cache.py
+token 0: cache (1, 8), difference 4.4e-16
+token 1: cache (2, 8), difference 1.3e-15
+token 2: cache (3, 8), difference 8.9e-16
+token 3: cache (4, 8), difference 8.9e-16
+token 4: cache (5, 8), difference 4.4e-16
+token 5: cache (6, 8), difference 1.8e-15
+```
+
+The answers are those of the full computation, to the last digits of
+float64. There is no mask: the future isn't in the cache yet. And
+each step computes one query, one key and one value, however long the text is.
+
+<!-- figure: kvcache | One decoding step with a KV cache. The new token's query is compared with every cached key, the softmax of those scores weights the cached values, and only row t (the new token's key and value) is computed this step. -->
+
+## Build it: better sampling
+
+`sample` in `python/src/leangrad/infer.py` knows about temperature. Add top-k.
+Save as `python/mine/topk.py`:
+
+```python
+import numpy as np
+
+def sample(logits, temperature, rng, top_k=None):
+    if temperature == 0:
+        return int(np.argmax(logits))
+    z = logits / temperature
+    if top_k is not None:
+        kth = np.sort(z)[-top_k]                 # the smallest logit that survives
+        z = np.where(z < kth, -np.inf, z)        # e^(-inf) = 0: never chosen
+    p = np.exp(z - z.max())
+    return int(rng.choice(len(p), p=p / p.sum()))
+
+if __name__ == "__main__":
+    logits = np.array([3.0, 2.0, 1.0, 0.0, -1.0])
+    for temperature, k in ((0, None), (0.5, None), (1.0, None), (2.0, None), (1.0, 2)):
+        rng = np.random.default_rng(0)
+        draws = [sample(logits, temperature, rng, k) for _ in range(10000)]
+        print(f"T={temperature:<4} top_k={k}: ", np.bincount(draws, minlength=5) / 10000)
+```
+
+```
+$ uv run mine/topk.py
+T=0    top_k=None:  [1. 0. 0. 0. 0.]
+T=0.5  top_k=None:  [8.682e-01 1.137e-01 1.530e-02 2.300e-03 5.000e-04]
+T=1.0  top_k=None:  [0.633  0.2415 0.0819 0.0311 0.0125]
+T=2.0  top_k=None:  [0.429  0.2597 0.1607 0.0925 0.0581]
+T=1.0  top_k=2:  [0.7325 0.2675 0.     0.     0.    ]
+```
+
+Temperature moves probability between tokens but never removes one. With
+248,000 tokens in a vocabulary, the unlikely ones are so many that *together*
+they come up often, and one absurd token can derail a whole text. Top-k cuts
+them off. Once it works, move the two new lines into `infer.py`, and give
+`generate` a `top_k` to pass on.
+
+## Three ways to generate
+
+1. **No cache.** For each new token, run the training model's forward pass on
+   the whole window and read the last row's logits. Simple, and each step
+   repeats all the previous step's work.
+2. **KV cache.** Earlier tokens' keys and values never change, so keep them.
+   Each step computes q, k, v for the new token only, appends k and v to a
+   per-layer cache, and attends over the cache. The work per token is one
+   token's worth.
+3. **KV cache + fused blocks.** One token's work is tiny, so launches and
+   barriers dominate. `decode_block.comp` runs a whole block for one token in
+   one dispatch: five dispatches per token in all.
+
+## Engineering details worth copying
+
+- **Record once, replay per token.** The position changes every step, but
+  push constants are baked into the recording. So the position lives in a
+  one-float buffer that the host writes before each replay.
+- **Weight packing.** The training model has separate per-head matrices.
+  `pack_layer` lays out one block's weights as [Wq | Wk | Wv | Wo | W1 | W3 |
+  W2], with the heads side by side, which is the layout the kernel indexes.
+- **Visibility across runs.** The cache written in one run must be visible
+  to the next run's kernels. The runtime's end-of-run barrier makes shader
+  writes visible to later shader reads as well as to the host
+  (`tvk_program_run`).
+- **Correctness first.** `generate.py` decodes a sequence token by token and
+  checks every step's logits against the training tape's, before timing
+  anything.
+
+**Why decoding is different.** One token's work is tiny: one row through
+every weight matrix. So decoding is limited by reading the weights once per
+token (memory-bound), or, for a model as small as ours, by kernel launches and
+the delays between dependent steps (latency-bound). Two fixes follow:
+- **Fusion.** `decode_block.comp` runs a whole transformer block for one token
+  in a single dispatch.
+- **Batching.** Serving systems decode many requests at once, sharing each
+  weight read.
+
+## The first fused kernel was slow (and why)
+
+The first `decode_block` gave each output column to one thread, which walked
+its whole dot product alone; attention's weighted sum used only 16 threads. A
+workgroup runs on one of the GPU's 40 compute units, so long serial loops
+inside it are pure latency. The rewrite uses 256 threads. Every matrix-vector
+product splits each output column across several threads (`partialDot`) and
+adds their partial sums in shared memory (`columnTotal`), and the weighted sum
+splits the positions the same way. Same math; the rewritten block does its work
+in about 53 µs (results below). **Fusion removes launches, but the fused kernel
+must still use the parallelism it has.**
+
+## Results
+
+`uv run examples/generate.py`, the tiny model (2 blocks, d = 64), median of
+four runs:
+
+| decoder | tokens/s |
+|---|---:|
+| no cache: rerun the 128-token window for every token | 987 |
+| KV cache + one fused `decode_block` per layer | 6,355 (6.4×) |
+
+Across the four runs the speedup ranged from 6.3× to 6.7×. The decoder's
+logits match the training tape's to 3.6e-6 (relative), over 128 positions.
+
+Where a token's time goes (`uv run bench/decode.py`, median of five runs):
+
+| what | µs |
+|---|---:|
+| any run of a recorded program: submit, then wait on the fence | 18 |
+| one `decode_block` at position 127, without that overhead | about 53 |
+| the decoder's whole program per token, at position 0 / 127 / 255 | 113 / 124 / 132 |
+
+So about a seventh of each token is fixed overhead and the rest is the two
+fused blocks; attention grows slowly with the position. The rest of
+`generate.py`'s 157 µs per token is Python choosing the next token and
+writing it in. At this size, a bigger win than faster kernels would be
+generating many sequences per run (batching, exercise 3).
+
+## Making weights smaller
+
+**Quantization.** Since decoding reads every weight per token, smaller
+weights mean faster decoding and bigger models in the same memory. **GGUF**,
+llama.cpp's file format, stores weights in blocks of, say, 32 numbers that
+share a scale. In Q4_K each number keeps 4 bits: 4.5 bits per weight with
+the scales. Files mix types: the teacher in chapter 24 keeps some tensors at
+higher precision, so its 35 billion parameters take 22.1 GB, about 5 bits
+each.
+
+**Mixture of experts (MoE).** That teacher is "35B-A3B": each layer has 256
+feed-forward "experts", and a small router picks 8 per token (plus one shared
+expert that every token uses). All 35B weights must sit in memory, but each
+token uses only about 3B, so it computes like a 3B model and knows like a much
+bigger one.
+
+## Exercises
+
+1. Build the unfused decoder: the same steps as separate dispatches
+   (rmsnorm, matmul, rope, a cache-write kernel, an attention kernel, ...).
+   Measure it between "no cache" and "fused". Where do its microseconds go?
+2. Prefill with the training kernels: run the whole prompt through the
+   training tape once, and copy its k and v rows into the cache, instead of
+   feeding the prompt one token at a time.
+3. Batch: decode B sequences at once (caches B × as large, one dispatch per
+   block for all B). How do tokens/s per sequence and in total change?
+4. Quantize: store the packed weights as 8-bit integers with a scale per row
+   and dequantize inside `decode_block`. Measure size, speed, and the change
+   in the logits.
+5. Implement top-p: keep the smallest set of tokens whose probabilities add up
+   to at least p. When does it behave differently from top-k?
+
+## Further reading
+
+- Holtzman, Buys, Du, Forbes and Choi, "The curious case of neural text degeneration", ICLR 2020. Why greedy text repeats itself, and top-p sampling. <https://arxiv.org/abs/1904.09751>
+- Fan, Lewis and Dauphin, "Hierarchical neural story generation", ACL 2018. Top-k sampling. <https://arxiv.org/abs/1805.04833>
+- Pope et al., "Efficiently scaling transformer inference", MLSys 2023. The KV cache and why decoding is memory-bound. <https://arxiv.org/abs/2211.05102>
+- Kwon et al., "Efficient memory management for large language model serving with PagedAttention", SOSP 2023. vLLM, batching and paged caches. <https://arxiv.org/abs/2309.06180>
+- Shazeer et al., "Outrageously large neural networks: the sparsely-gated mixture-of-experts layer", ICLR 2017. <https://arxiv.org/abs/1701.06538>
+- Fedus, Zoph and Shazeer, "Switch transformers: scaling to trillion parameter models with simple and efficient sparsity", *JMLR* 23, 2022. <https://arxiv.org/abs/2101.03961>
+- ggml, the GGUF file format specification. <https://github.com/ggml-org/ggml/blob/master/docs/gguf.md>
+- Hugging Face, "GGUF": the quantization types and their bits per weight. <https://huggingface.co/docs/hub/gguf>
+- llama.cpp. <https://github.com/ggml-org/llama.cpp>

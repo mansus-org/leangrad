@@ -1,5 +1,5 @@
 #version 450
-// cross_entropy and cross_entropy_back. Lesson 10 (docs/10-transformer.md).
+// cross_entropy and cross_entropy_back. Chapter 20 (docs/20-building-a-transformer.md).
 //
 // A language model outputs one score ("logit") per vocabulary entry at every
 // position; softmax turns a row of logits into probabilities. The loss at

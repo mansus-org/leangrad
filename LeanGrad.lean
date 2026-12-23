@@ -1,7 +1,7 @@
 module
 
 -- LeanGrad: tensor autodiff on a tape, run on the CPU or (through Vulkan) the GPU.
--- The course: docs/README.md; the book: docs/book.md.
+-- The book: docs/README.md.
 
 public import LeanGrad.Tape
 public import LeanGrad.Autodiff

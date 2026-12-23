@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE))
 
 from diagrams import DIAGRAMS  # noqa: E402
 
-# Measured on the Radeon 8060S (the course says how to rerun each).
+# Measured on the Radeon 8060S (the book says how to rerun each).
 PERCEPTRON_MS = {"fused": 2.61, "unfused": 5.60}  # python/bench/perceptron.py, one step
 PERCEPTRON_FLOP = 4 * 131072 * 1024  # forward X·w and backward Xᵀg: 2 FLOP each per entry of X
 X_BYTES = 131072 * 1024 * 4  # X in float32: 512 MiB

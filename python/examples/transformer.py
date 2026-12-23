@@ -1,4 +1,4 @@
-"""Lesson 10 (docs/10-transformer.md): a transformer trained on our own engine.
+"""Chapter 20 (docs/20-building-a-transformer.md): a transformer trained on our own engine.
 
 A character-level language model (leangrad/transformer.py) learns to write
 like this repository: its corpus is the repository's own docs and source.
@@ -8,7 +8,7 @@ Every op runs through our tape, our reverse mode and our Vulkan kernels.
                 differences (CPU, float64); on the real one: GPU against CPU
     2. train    forward and backward on the GPU, Adam on the host
     3. sample   generate text, one character at a time, the slow way (the
-                whole window per character; lesson 11 makes it fast), and save
+                whole window per character; chapter 22 makes it fast), and save
                 the model to examples/work/tiny.npz
 
 Inside nix-shell, from python/ (after `lake build tape_vk`):
@@ -36,7 +36,7 @@ MODEL = ROOT / "python" / "examples" / "work" / "tiny.npz"  # the trained model
 
 
 def corpus() -> str:
-    """This repository's own text: the course, the Lean engine, the kernels."""
+    """This repository's own text: the book, the Lean engine, the kernels."""
     files = (sorted((ROOT / "docs").glob("*.md")) + sorted((ROOT / "LeanGrad").rglob("*.lean"))
              + sorted((ROOT / "gpu" / "kernels").glob("*.comp")))
     return "\n\n".join(f.read_text() for f in files)

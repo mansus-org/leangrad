@@ -1,6 +1,6 @@
 import LeanGrad
 
--- Lessons 2 and 3 (docs/): every op's gradient against central differences
+-- Chapters 5 and 6 (docs/): every op's gradient against central differences
 -- (CPU, f64), then every op on the GPU against the CPU. It doubles as the
 -- exercise checker: give `opTape` a case for a new op and it gets both checks.
 -- Python twin: python/tests/test_engine.py.
@@ -72,7 +72,7 @@ def opTape (op : String) : Except String OpTape := do
   return { tape, loss, params, grads, env }
 
 /-- The whole transformer's gradients against central differences, on a model
-small enough for that (lesson 10): every parameter entry, two forward passes each. -/
+small enough for that (chapter 20): every parameter entry, two forward passes each. -/
 def transformerCheck : Except String Float := do
   let c : Transformer.Config := { vocab := 7, dim := 8, heads := 2, layers := 1, hidden := 8 }
   let build : Trace (Var × Array (String × Var) × Array Var) := do

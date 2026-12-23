@@ -2,7 +2,7 @@ module
 
 public import LeanGrad.Tape
 
--- Lesson 10 (docs/10-transformer.md): a small transformer language model, as
+-- Chapter 20 (docs/20-building-a-transformer.md): a small transformer language model, as
 -- a tape. Twin of python/src/leangrad/transformer.py: the same parameters, in
 -- the same order, and the same nodes, so both languages build identical tapes.
 --
@@ -18,7 +18,7 @@ public import LeanGrad.Tape
 --     weights = causalSoftmax(q·kᵀ / √dh)       token t's weights over tokens 0..t
 --     head = (weights · v) · Wo
 -- Multi-head attention is the sum of the heads. Feed-forward (SwiGLU):
--- (silu(h·W1) ⊙ (h·W3)) · W2. Chapter 12 of docs/book.md explains each piece.
+-- (silu(h·W1) ⊙ (h·W3)) · W2. Chapter 19 (docs/19-the-transformer.md) explains each piece.
 
 public section
 

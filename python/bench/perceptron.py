@@ -1,4 +1,4 @@
-"""Lesson 7 (docs/07-measuring.md): our tape autodiff against PyTorch on the GPU,
+"""Chapter 14 (docs/14-measuring.md): our tape autodiff against PyTorch on the GPU,
 with 512 MiB of data.
 
 One training step of the perceptron  L = mean((sigmoid(X.w + b) - y)^2):

@@ -1,4 +1,4 @@
-"""Lesson 1 (docs/01-tape.md): a computation is data. Twin of LeanGrad/Tape.lean.
+"""Chapter 4 (docs/04-the-tape.md): a computation is data. Twin of LeanGrad/Tape.lean.
 
 WHAT THIS FILE IS FOR. To compute gradients automatically (autodiff.py), a
 program needs the computation itself as a value it can walk over, not just its
@@ -173,7 +173,7 @@ class Tape:
             raise ValueError(f"expand: expected a scalar, got {self.shape(a)}")
         return self._emit("expand", (a,), tuple(shape))
 
-    # Matrix products (lesson 9). Each one's backward pass needs the other two,
+    # Matrix products (chapter 16). Each one's backward pass needs the other two,
     # so all three are ops: no separate transpose needed.
 
     def matmul(self, A: Var, B: Var) -> Var:
@@ -198,7 +198,7 @@ class Tape:
                 return self._emit("matmul_tn", (A, B), (m, n))
         raise ValueError(f"matmul_tn: incompatible shapes {self.shape(A)} and {self.shape(B)}")
 
-    # Transformer ops (lesson 10), on [rows, cols] matrices, row by row: in a
+    # Transformer ops (chapter 20), on [rows, cols] matrices, row by row: in a
     # transformer, row t is token t of the sequence.
 
     def silu(self, a: Var) -> Var:

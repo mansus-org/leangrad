@@ -1,23 +1,23 @@
-"""Build the LeanGrad website: the book, the course, and every source file.
+"""Build the LeanGrad website: the book, and every source file.
 
     cd python && uv run --group site ../site/build.py
 
 Writes site/public/, which the Dockerfile serves as it is:
 
-  index.html          one page with a view per part: the book (contents,
-                      18 chapters, glossary), the course (14 lessons), the
-                      code index, and how the book was checked. CSS shows the
-                      view whose id is in the address (#ch-3, #lesson-8, #code)
+  index.html          one page with a view per part: the contents, 28 chapters,
+                      the glossary, the code index, and how the book was
+                      checked. CSS shows the view whose id is in the address
+                      (#ch-3, #glossary, #code)
   code/<path>.html    every source file of the repository, highlighted, with
-                      line numbers, and links back to the chapters and lessons
-                      that explain it
+                      line numbers, and links back to the chapters that explain
+                      it
   style.css, app.js   the look (site/DESIGN.md) and the little script there is
 
-The text comes from docs/ (book.md, README.md for the course, NN-*.md for
-the lessons, verification.md) and the code from the repository itself, so the
-site matches both: rebuild after changing either. Inside the text, a file
-name in `backticks` links to its code page, "chapter 3" and "lesson 8" link
-to their views, and a figure marker
+The text comes from docs/ (README.md for the introduction and the parts,
+NN-*.md for the chapters, glossary.md, verification.md) and the code from the
+repository itself, so the site matches both: rebuild after changing either.
+Inside the text, a file name in `backticks` links to its code page, "chapter 3"
+links to its view, and a figure marker
     <!-- figure: tape | The perceptron's tape, forward and backward -->
 becomes the drawing site/figures/tape.svg with a numbered caption (on
 GitHub the markers are invisible comments).
@@ -46,22 +46,33 @@ REPO_URL = "https://github.com/mansus-org/leangrad"
 FONTS = ("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400"
          "&family=Atkinson+Hyperlegible+Mono:wght@400;700&display=swap")
 FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
-md = MarkdownIt("commonmark").enable("table")
+
+
+def highlight_block(code: str, language: str, _attrs: str) -> str:
+    """Colour a ``` block that names its language; "" leaves it plain."""
+    lexer = {"python": "python", "lean": "lean4", "glsl": "glsl", "nix": "nix", "c": "c"}.get(language)
+    if lexer is None:
+        return ""
+    spans = highlight(code, get_lexer_by_name(lexer, stripnl=False), HtmlFormatter(nowrap=True))
+    return f'<pre class="hl"><code>{spans}</code></pre>\n'
+
+
+md = MarkdownIt("commonmark", {"highlight": highlight_block}).enable("table")
 
 
 # ---------------------------------------------------------------- the code
 
 # Which files the site shows, and how to highlight them. Generated files
-# (models, logs, the built site, the lock file) and docs/ (which become the
-# book and course views) are left out.
+# (models, logs, the built site, the lock file), the reader's own programs
+# (python/mine/) and docs/ (which becomes the book) are left out.
 SKIP_DIRS = {".git", ".lake", ".venv", "venv", "site-packages", "__pycache__", ".pytest_cache", ".direnv", "work",
-             "public"}
+             "public", "mine"}
 LANGUAGE = {".lean": "lean4", ".py": "python", ".c": "c", ".h": "c", ".cpp": "cpp", ".comp": "glsl",
             ".glsl": "glsl", ".nix": "nix", ".toml": "toml", ".yaml": "yaml", ".yml": "yaml",
             ".patch": "diff", ".css": "css", ".js": "js", ".json": "json", ".sh": "bash"}
 NAMED = {"Dockerfile": "docker", ".dockerignore": "text", ".gitignore": "text", "lean-toolchain": "text"}
 
-# The order of the code index: the engine first, as the course reads it.
+# The order of the code index: the engine first, as the book reads it.
 DIRECTORY_ORDER = ["", "LeanGrad", "LeanGrad/Gpu", "Examples", "gpu", "gpu/kernels", "python",
                    "python/src/leangrad", "python/src/leangrad/gpu", "python/tests", "python/examples",
                    "python/bench", "python/llm", "site", "site/figures", "nix", ".k3s", ".github/workflows"]
@@ -165,39 +176,35 @@ class Site:
 # ---------------------------------------------------------------- the text
 
 def link_numbers(text: str) -> str:
-    """Chapter and lesson references become links, outside `code`:
-    'chapter 10' -> [chapter 10](#ch-10); in 'lessons 10 to 12', each number."""
+    """Chapter references become links: 'chapter 10' -> [chapter 10](#ch-10);
+    in 'chapters 10 to 12', each number. Code stays as it is, and so do lines
+    with a web address: in a reference, "chapter 6" is another book's."""
     def link(m: re.Match) -> str:
         word, numbers = m.group(1), m.group(2)
-        anchor = "ch" if word.lower().startswith("chapter") else "lesson"
-        if word.lower() in ("chapter", "lesson"):
-            return f"[{word} {numbers}](#{anchor}-{numbers})"
-        return word + " " + re.sub(r"\d+", lambda n: f"[{n.group()}](#{anchor}-{n.group()})", numbers)
+        if word.lower() == "chapter" and numbers.isdigit():
+            return f"[{word} {numbers}](#ch-{numbers})"
+        return word + " " + re.sub(r"\d+", lambda n: f"[{n.group()}](#ch-{n.group()})", numbers)
 
-    parts = re.split(r"(`[^`]*`)", text)
+    parts = re.split(r"(^ *```.*?^ *```$|^[^\n]*<http[^\n]*$|`[^`]*`)", text, flags=re.MULTILINE | re.DOTALL)
     for i in range(0, len(parts), 2):
-        parts[i] = re.sub(r"(?<![\[\w])([Cc]hapters?|[Ll]essons?) (\d+(?:(?:, | and | or | to )\d+)*)\b(?!\])",
+        parts[i] = re.sub(r"(?<![\[\w])([Cc]hapters?)[ \n](\d+(?:(?:,[ \n]|[ \n](?:and|or|to)[ \n])\d+)*)\b(?!\])",
                           link, parts[i])
     return "".join(parts)
 
 
-DOC_TARGETS = {"book.md": "#contents", "README.md": "#course", "verification.md": "#checked"}
+DOC_TARGETS = {"README.md": "#contents", "glossary.md": "#glossary", "verification.md": "#checked"}
 
 
-def doc_anchor(text: str) -> str | None:
-    """The view a reference to docs/ means: the book, the course, a lesson."""
-    t = text.strip().removeprefix("docs/") if text.strip().startswith("docs/") else None
-    if text.strip() == "book.md":
-        t = "book.md"
-    if t is None:
+def doc_anchor(path: str) -> str | None:
+    """The view that shows a file of docs/, given its path from the root."""
+    if path == "docs":
+        return "#contents"
+    if not path.startswith("docs/"):
         return None
-    if t in ("", "README.md"):
-        return "#course"
-    if t in DOC_TARGETS:
-        return DOC_TARGETS[t]
-    if m := re.match(r"(\d\d)-[\w-]+\.md$", t):
-        return f"#lesson-{int(m.group(1))}"
-    return None
+    name = path.removeprefix("docs/")
+    if m := re.match(r"(\d\d)-[\w-]+\.md$", name):
+        return f"#ch-{int(m.group(1))}"
+    return DOC_TARGETS.get(name)
 
 
 def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = "docs") -> str:
@@ -217,12 +224,8 @@ def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = 
         if url.startswith(("http:", "https:", "#", "mailto:")):
             return m.group(0)
         name = url.split("#")[0]
-        if base == "docs" and name in DOC_TARGETS:
-            return f'<a href="{DOC_TARGETS[name]}">{label}</a>'
-        if lesson := re.match(r"(\d\d)-[\w-]+\.md$", name.rsplit("/", 1)[-1]):
-            return f'<a href="#lesson-{int(lesson.group(1))}">{label}</a>'
-        if name.rsplit("/", 1)[-1] == "book.md":
-            return f'<a href="#contents">{label}</a>'
+        if anchor := doc_anchor(normalize(f"{base}/{name}")):
+            return f'<a href="{anchor}">{label}</a>'
         target = site.find(name, base)
         if target is None:
             return label
@@ -233,7 +236,7 @@ def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = 
 
     def link_code(segment: str) -> str:
         def one(m: re.Match) -> str:
-            if anchor := doc_anchor(html.unescape(m.group(1))):
+            if anchor := doc_anchor(html.unescape(m.group(1)).strip().rstrip("/")):
                 return f'<a href="{anchor}">{m.group(0)}</a>'
             target = site.find(html.unescape(m.group(1)), base)
             if target is None:
@@ -243,7 +246,7 @@ def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = 
         return re.sub(r"<code>([^<\n]+)</code>", one, segment)
 
     # Only outside links and code blocks: <pre> blocks and existing <a>s stay as they are.
-    pieces = re.split(r"(<pre>.*?</pre>|<a [^>]*>.*?</a>)", out, flags=re.DOTALL)
+    pieces = re.split(r"(<pre[ >].*?</pre>|<a [^>]*>.*?</a>)", out, flags=re.DOTALL)
     return "".join(p if i % 2 else link_code(p) for i, p in enumerate(pieces))
 
 
@@ -262,36 +265,31 @@ def figure(name: str, caption: str, label: str, site: Site, view: tuple[str, str
 class View:
     id: str
     title: str  # the heading, as shown
-    label: str  # how a mention names it: "chapter 3", "lesson 8"
+    label: str  # how a mention names it: "chapter 3"
     part: str
     body: str  # Markdown, without the title line
     number: int = 0
 
 
-def split_book(book: str) -> tuple[str, list[View], str]:
-    """(introduction, chapters, glossary) from docs/book.md."""
-    intro_end = book.index("**Contents**")
-    intro = book[book.index("\n", book.index("### ")) + 1:intro_end].strip()
-    glossary_at = book.index("\n# Glossary")
-    chapters, part = [], ""
-    for block in re.split(r"\n(?=# Part |## \d+\. )", book[intro_end:glossary_at]):
-        heading, _, rest = block.partition("\n")
-        if heading.startswith("# Part "):
-            part = heading[2:].strip()
-        elif m := re.match(r"## (\d+)\. (.+)", heading):
-            n = int(m.group(1))
-            body = re.sub(r"\n---\s*$", "", rest.strip())
-            chapters.append(View(f"ch-{n}", f"{n}. {m.group(2).strip()}", f"chapter {n}", part, body, n))
-    return intro, chapters, book[glossary_at:].split("\n", 2)[2].strip()
+def introduction() -> tuple[str, str, dict[int, str]]:
+    """From docs/README.md: the text before the contents, the text after them,
+    and the title of the part that starts at each chapter number."""
+    text = (DOCS / "README.md").read_text()
+    before, contents = text.split("\n## Contents\n")
+    list_end = contents.index("[Glossary](glossary.md)")
+    parts = {int(n): title for title, n in re.findall(r"^### (.+)\n+(\d+)\. ", contents[:list_end], re.MULTILINE)}
+    return (before[before.index("\n", before.index("### ")):].strip(),
+            contents[list_end:].split("\n", 1)[1].strip(), parts)
 
 
-def lessons() -> list[View]:
-    found = []
+def load_chapters(parts: dict[int, str]) -> list[View]:
+    found, part = [], ""
     for path in sorted(DOCS.glob("[0-9][0-9]-*.md")):
         n = int(path.name[:2])
+        part = parts.get(n, part)
         heading, _, body = path.read_text().partition("\n")
-        title = re.sub(r"^#\s*\d+\.\s*", "", heading).strip()
-        found.append(View(f"lesson-{n}", f"{n}. {title}", f"lesson {n}", "The course", body.strip(), n))
+        title = heading.removeprefix(f"# {n}. ").strip()
+        found.append(View(f"ch-{n}", f"{n}. {title}", f"chapter {n}", part, body.strip(), n))
     return found
 
 
@@ -321,7 +319,7 @@ def simple_view(id_: str, title: str, body_html: str, back: tuple[str, str] = ("
             f'<nav class="pager" aria-label="Back"><a class="up" href="#{back[0]}">{back[1]}</a></nav>\n</section>\n')
 
 
-def contents_html(intro: str, chapters: list[View], site: Site) -> str:
+def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> str:
     out = [render(intro, site, None)]
     part = None
     for ch in chapters:
@@ -333,11 +331,10 @@ def contents_html(intro: str, chapters: list[View], site: Site) -> str:
         out.append(f'<li><a href="#{ch.id}">{html.escape(ch.title.split(". ", 1)[1])}</a></li>')
     out.append("</ol>")
     out.append('<h3>Also on this site</h3>\n<ul class="toc">'
-               '<li><a href="#course">The course</a>: 14 lessons, each naming the files to read, the commands '
-               'to run, and exercises</li>'
                '<li><a href="#code">The code</a>: every source file, with links to where the text explains it</li>'
                '<li><a href="#glossary">Glossary</a></li>'
                '<li><a href="#checked">How this book was checked</a></li></ul>')
+    out.append(render(after, site, None))
     return ('<section class="view" id="contents" aria-labelledby="contents-title">\n'
             '<h2 id="contents-title" tabindex="-1">Contents</h2>\n' + "\n".join(out) + "\n</section>\n")
 
@@ -357,8 +354,8 @@ def code_index_html(site: Site) -> str:
         by_dir[f.rsplit("/", 1)[0] if "/" in f else ""].append(f)
     order = [d for d in DIRECTORY_ORDER if d in by_dir] + sorted(d for d in by_dir if d not in DIRECTORY_ORDER)
     out = ['<p>Every source file of the repository, as of this build. Each page has line numbers and '
-           'lists the chapters and lessons that explain the file. To run the code, clone '
-           f'<a href="{REPO_URL}">{REPO_URL.removeprefix("https://")}</a>; the course says what to run.</p>',
+           'lists the chapters that explain the file. To run the code, clone '
+           f'<a href="{REPO_URL}">{REPO_URL.removeprefix("https://")}</a>; each chapter says what to run.</p>',
            '<nav aria-label="Directories"><ul class="dirs">' +
            "".join(f'<li><a href="#code-{slug(d)}"><code>{html.escape(d or "/")}</code></a></li>' for d in order) +
            "</ul></nav>"]
@@ -392,7 +389,6 @@ def header(depth: int) -> str:
 <p class="title"><a href="{home}#contents">The LeanGrad Book</a></p>
 <nav aria-label="Site">
 <a href="{home}#contents">Book</a>
-<a href="{home}#course">Course</a>
 <a href="{home}#code">Code</a>
 <a href="{home}#glossary">Glossary</a>
 <button type="button" id="theme">Theme: system</button>
@@ -418,7 +414,7 @@ def document(title: str, body: str, depth: int) -> str:
 </head>
 <body>
 {header(depth)}{body}<footer class="site">
-<p>The LeanGrad book, its course, and every source file of the repository, generated from
+<p>The LeanGrad book and every source file of the repository, generated from
 <a href="{REPO_URL}">{REPO_URL.removeprefix("https://")}</a>. Every measurement was made on the machine the
 book describes (a Radeon 8060S); <a href="{up}index.html#checked">how this book was checked</a>.</p>
 </footer>
@@ -453,11 +449,8 @@ def code_page(path: str, site: Site) -> str:
     explained.update(site.mentions.get(path, {}))
     refs = ""
     if explained:
-        def order(item: tuple[str, str]) -> tuple[bool, int]:  # chapters, then lessons, in order
-            kind, num = item[0].rsplit("-", 1)
-            return (kind != "ch", int(num))
         links = ", ".join(f'<a href="{up}index.html#{vid}">{html.escape(label)}</a>'
-                          for vid, label in sorted(explained.items(), key=order))
+                          for vid, label in sorted(explained.items(), key=lambda e: int(e[0].removeprefix("ch-"))))
         refs = f'<p class="refs">Explained in {links}.</p>'
     crumbs = [f'<a href="{up}index.html#code">Code</a>']
     if directory:
@@ -473,18 +466,13 @@ def code_page(path: str, site: Site) -> str:
 
 def main() -> int:
     site = Site(sources())
-    intro, chapters, glossary = split_book((DOCS / "book.md").read_text())
-    course = lessons()
-    views = [contents_html(intro, chapters, site)]
+    intro, after, parts = introduction()
+    chapters = load_chapters(parts)
+    views = [contents_html(intro, after, chapters, site)]
     for i, ch in enumerate(chapters):
         views.append(view_html(ch, site, chapters[i - 1] if i else None,
                                chapters[i + 1] if i + 1 < len(chapters) else None, ("contents", "Contents")))
-    views.append(glossary_html(glossary))
-    course_intro = re.sub(r"\A# .*\n", "", (DOCS / "README.md").read_text())
-    views.append(simple_view("course", "The course", render(course_intro, site, None)))
-    for i, lesson in enumerate(course):
-        views.append(view_html(lesson, site, course[i - 1] if i else None,
-                               course[i + 1] if i + 1 < len(course) else None, ("course", "Course")))
+    views.append(glossary_html((DOCS / "glossary.md").read_text()))
     checked = re.sub(r"\A# .*\n", "", (DOCS / "verification.md").read_text())
     views.append(simple_view("checked", "How this book was checked", render(checked, site, None)))
     views.append(code_index_html(site))
@@ -513,7 +501,7 @@ def main() -> int:
         target.write_text(code_page(path, site))
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     figures = sum(len(FIGURE.findall(c.body)) for c in chapters)
-    print(f"site/public: {len(chapters)} chapters, {len(course)} lessons, {figures} figures, "
+    print(f"site/public: {len(chapters)} chapters, {figures} figures, "
           f"{len(site.files)} code pages, {size / 1024:.0f} KB")
     return 0
 

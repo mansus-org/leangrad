@@ -1,4 +1,4 @@
-# The LeanGrad website: the book, the course, and every source file, built
+# The LeanGrad website: the book and every source file, built
 # from this repository by site/build.py, then served as static files by
 # busybox httpd on port 8080, as an unprivileged user. The mansus.org k3s
 # cluster runs it: see .k3s/values.yaml, .github/workflows/deploy.yml and

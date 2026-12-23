@@ -3,7 +3,7 @@ module
 public import LeanGrad.Tape
 public import LeanGrad.Gpu.Fusion
 
--- Lesson 6 (docs/06-scheduling.md): turning a tape into GPU work.
+-- Chapter 13 (docs/13-from-tape-to-gpu-work.md): turning a tape into GPU work.
 --
 -- WHAT A GPU NEEDS TO HEAR
 --
@@ -76,7 +76,7 @@ def rowsPerChunk : Nat := 512
 at once (each loops over its share of the rows). On the Radeon 8060S, 448 to
 512 give 2.69 ms per perceptron step; fewer leave memory idle (256: 3.31 ms),
 more wait for a second round and add partial results (1024: 3.27 ms).
-docs/08-fusion.md; measure with python/bench/fusion_slots.py. -/
+docs/15-fusion.md; measure with python/bench/fusion_slots.py. -/
 def fusedSubgroups : Nat := 512
 
 /-- ⌈a / b⌉ for natural numbers: how many groups of b cover a items. -/

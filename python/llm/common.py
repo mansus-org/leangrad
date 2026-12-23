@@ -1,4 +1,4 @@
-"""Lesson 13 (docs/13-distillation.md). What the distillation scripts share: models, paths, and the two on-disk formats.
+"""Chapter 24 (docs/24-distilling-a-real-model.md). What the distillation scripts share: models, paths, and the two on-disk formats.
 
     data.py      chat data, tokenized        -> work/data/{train,val}.npz     (Sequences)
     teacher.py   teacher top-k per position  -> work/teacher/{train,val}.npz  (TopK)

@@ -1,4 +1,4 @@
-# 9. GEMM: the compute-bound kernel
+# 16. Matrix products: the compute-bound kernel
 
 **Read:** `gpu/kernels/gemm_naive.comp`, then `gpu/kernels/gemm.comp`; the
 `matmul` ops in `LeanGrad/Tape.lean` and their VJPs in `LeanGrad/Autodiff.lean`.
@@ -6,7 +6,7 @@
 
 ## Why matrix products are different
 
-Everything in lessons 1 to 8 was memory-bound: a matrix-vector product reads
+Everything in chapters 4 to 15 was memory-bound: a matrix-vector product reads
 each matrix entry once and does one multiply-add with it. A matrix-matrix
 product C = A·B (n × n) does n³ multiply-adds on 3n² numbers, so each number
 is used about n times. Its speed is set by arithmetic and by how well the
@@ -27,6 +27,9 @@ one's VJPs are the other two:
 So the backward pass never needs a transpose op. One kernel file serves all
 three: `left` and `right` read A or B with swapped indices.
 
+(To see where the first row comes from, use chapter 3's rule: Ā must have A's
+shape, `[m, k]`, and be made of G, `[m, n]`, and B, `[k, n]`. Only G·Bᵀ fits.)
+
 ## From naive to tiled
 
 **Naive** (one thread per entry of C): thread (i, j) reads row i of A and
@@ -46,6 +49,30 @@ fetched again for every product it takes part in.
    index is contiguous in memory (row-major A vs Aᵀ), so neighbouring threads
    always read neighbouring addresses.
 
+<!-- figure: tiling | The tiled kernel. The shaded rows of A and columns of B produce the dark tile of C. At each step the workgroup copies one 64 × 16 slice of A and one 16 × 64 slice of B (dark) into shared memory, and every thread updates its 4 × 4 block of the tile. -->
+
+So every number loaded from memory is used 64 times from shared memory and
+every number in shared memory 4 times from registers.
+
+## Where the 64 comes from
+
+Count the reads. For n × n matrices the naive kernel does n³ multiply-adds and
+fetches two numbers for each: 2n³ reads. A tile of the tiled kernel needs 64
+rows of A and 64 columns of B, 128·n numbers, and there are (n/64)² tiles, so
+2n³/64 reads. For n = 1024 that is 8.6 GB against 0.13 GB:
+
+| n = 1024 | bytes read | time at 200 GB/s | arithmetic at 14.8 TFLOP/s | measured |
+|---|---|---|---|---|
+| naive | 8.6 GB | 43 ms | 0.15 ms | 2.9 ms |
+| tiled | 0.13 GB | 0.67 ms | 0.15 ms | 0.47 ms |
+
+(Measured times from the table below, as 2n³ operations over the GFLOP/s.) Both
+are *faster* than the bytes allow. No law is broken: the caches do part of the
+tiling for us. Neighbouring threads want the same rows and columns, so many
+reads never reach memory. The count still explains the ranking, and why the
+naive kernel gets worse as n grows: larger matrices no longer fit in the
+caches, and then its 2n³ reads become real.
+
 ## Results
 
 C = A·B, n × n, Radeon 8060S (GFLOP/s, higher is better). Ours are float32;
@@ -62,6 +89,8 @@ PyTorch runs both float32 and bfloat16:
 Median of three runs. PyTorch's numbers move a lot from run to run (float32
 at n = 1024: 572 to 1,932), ours by up to 16%. The tiled kernel matches numpy
 within 4e-4 at every size.
+
+<!-- figure: gemm-speed | Measured speed of four ways to multiply n × n matrices (median of three runs, log scale). Our tiled float32 kernel beats PyTorch's float32 from n = 512 on; PyTorch in bfloat16, on the matrix cores, is in another league. -->
 
 What to take from it:
 
@@ -92,3 +121,10 @@ What to take from it:
 3. Load with `vec4` (four floats per instruction) and measure.
 4. Read about `VK_KHR_cooperative_matrix` (GLSL `coopmat`). Port the inner
    loop to it in fp16. That is the step from "teaching GEMM" to "fast GEMM".
+
+## Further reading
+
+- Volkov and Demmel, "Benchmarking GPUs to tune dense linear algebra", SC 2008. Register blocking and the classic analysis of GPU GEMM. <https://doi.org/10.1109/SC.2008.5214359>
+- Boehm, "How to Optimize a CUDA Matmul Kernel for cuBLAS-like Performance: a Worklog". A GEMM taken from naive to fast in measured steps. <https://siboehm.com/articles/22/CUDA-MMM>
+- AMD GPUOpen, "How to accelerate AI applications on RDNA 3 using WMMA": the matrix-core instructions. <https://gpuopen.com/learn/wmma_on_rdna3/>
+- Khronos, VK_KHR_cooperative_matrix: matrix cores from Vulkan. <https://registry.khronos.org/vulkan/specs/latest/man/html/VK_KHR_cooperative_matrix.html>

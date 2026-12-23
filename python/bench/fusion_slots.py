@@ -1,4 +1,4 @@
-"""Lesson 8 (docs/08-fusion.md): how fast is the fused step for each launch size?
+"""Chapter 15 (docs/15-fusion.md): how fast is the fused step for each launch size?
 
 `rowfused` launches a fixed number of subgroups that loop over the rows
 (grid-stride), each adding its rows into its own slot of partial results.

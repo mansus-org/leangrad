@@ -1,4 +1,4 @@
-"""Lesson 11 (docs/11-inference.md): generating text fast, with a KV cache and
+"""Chapter 22 (docs/22-generating-text.md): generating text fast, with a KV cache and
 one fused kernel per transformer block.
 
 THE NAIVE WAY. To generate token t + 1, run the whole model on tokens 0..t and

@@ -3,12 +3,12 @@
 `shell.nix` (in the repository root) describes the development environment;
 `nix-shell` enters it. Nix builds every package from a recipe into its own
 directory under /nix/store, so the exact versions here can't clash with
-anything else on the machine (chapter 17 of [the book](../docs/book.md)).
+anything else on the machine ([chapter 26 of the book](../docs/26-nix-and-uv.md)).
 
 | file | what it does |
 |---|---|
 | `kompute.nix` | Kompute (a C++ Vulkan library) built twice from one source: a static library the Lean FFI links (`kompute`), and its Python module (`kp`). It overrides nixpkgs' build options: logging off, position-independent code, a static fmt library. |
-| `kp-memory-barrier.patch` | exposes Kompute's `OpMemoryBarrier` to Python. Kompute's dispatch only waits for transfers, so dependent kernels need an explicit barrier (lesson 4). |
+| `kp-memory-barrier.patch` | exposes Kompute's `OpMemoryBarrier` to Python. Kompute's dispatch only waits for transfers, so dependent kernels need an explicit barrier (chapter 11). |
 
 Everything else in the shell comes straight from nixpkgs: the Vulkan loader
 and headers, `glslc` (shaderc), `uv`, Python, and llama.cpp with its Vulkan

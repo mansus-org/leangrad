@@ -19,7 +19,7 @@ llm = [
 ]
 # `uv run --group test pytest`
 test = ["pytest>=9"]
-# Building the book's website from docs/book.md: `uv run --group site ../site/build.py`
+# Building the book's website from docs/: `uv run --group site ../site/build.py`
 site = ["markdown-it-py>=4.4", "pygments>=2.21"]
 
 # pytorch.org's stable ROCm index (https://pytorch.org/get-started/locally/).
