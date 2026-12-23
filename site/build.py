@@ -443,8 +443,12 @@ def code_page(path: str, site: Site) -> str:
     else:
         lexer = get_lexer_by_name(NAMED.get(name) or LANGUAGE.get(Path(name).suffix, "text"), stripnl=False)
         formatter = HtmlFormatter(linenos="table", lineanchors="L", anchorlinenos=True, cssclass="hl", wrapcode=True)
+        code = highlight(text, lexer, formatter)
+        # Line numbers link to their line, but stay out of the tab order:
+        # tabbing through hundreds of them would bury the rest of the page.
+        code = code.replace('<a href="#L-', '<a tabindex="-1" href="#L-')
         content = (f'<div class="scroll code" role="region" aria-label="Source of {html.escape(path)}">'
-                   f'{highlight(text, lexer, formatter)}</div>')
+                   f'{code}</div>')
     explained = dict(site.mentions.get(directory, {})) if directory else {}
     explained.update(site.mentions.get(path, {}))
     refs = ""
@@ -493,6 +497,16 @@ def main() -> int:
     main_html = ('<main id="main" tabindex="-1">\n<p class="missing" id="missing" hidden>'
                  'There is no page at that address. Here are the contents.</p>\n' + "".join(views) + "</main>\n")
     (OUT / "index.html").write_text(document("The LeanGrad Book", main_html, 0))
+    # The server's page for an unknown address (Dockerfile: E404 in httpd.conf).
+    # Its links are absolute, because it answers at any depth.
+    missing = document("Not found · The LeanGrad Book",
+                       '<main id="main" tabindex="-1">\n<h1 class="file">No page here</h1>\n'
+                       '<p>There is no page at this address. The book starts at the '
+                       '<a href="/index.html#contents">contents</a>; every source file is listed in '
+                       '<a href="/index.html#code">the code</a>.</p>\n</main>\n', 0)
+    missing = missing.replace('href="style.css"', 'href="/style.css"').replace('src="app.js"', 'src="/app.js"')
+    missing = missing.replace('href="#', 'href="/index.html#').replace('href="/index.html#main"', 'href="#main"')
+    (OUT / "404.html").write_text(missing)
     for path in site.files:
         target = OUT / page_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)

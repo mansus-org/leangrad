@@ -14,7 +14,7 @@ RUN cd python && uv run --frozen --only-group site python ../site/build.py
 # Stage 2: serve the result.
 FROM busybox:stable
 RUN adduser -D -u 10001 app \
- && printf '.css:text/css\n.js:text/javascript\n.svg:image/svg+xml\n' > /etc/httpd.conf
+ && printf 'E404:/www/404.html\n.css:text/css\n.js:text/javascript\n.svg:image/svg+xml\n' > /etc/httpd.conf
 COPY --from=build /src/site/public /www
 USER 10001
 EXPOSE 8080
