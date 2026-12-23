@@ -58,7 +58,7 @@ mathematical signs they lack. The website leaves those signs to the system.
   chapter has the same structure, on purpose, because a textbook should be
   predictable.
 - Views: Contents (the default), one chapter at a time (`#ch-1` to
-  `#ch-32`), Glossary, the code index, and how the book was checked. Chapters
+  `#ch-34`), Glossary, the code index, and how the book was checked. Chapters
   end with previous/next links.
 - Code pages: one per source file, the same header and column, the file
   name in the code font, a breadcrumb back to the code index, and the views

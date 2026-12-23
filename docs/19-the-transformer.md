@@ -109,9 +109,18 @@ query at 7, key at 4: 0.5287
 
 **Positions.** Dot products don't know where tokens are. **RoPE** (rotary
 position embedding) rotates each query and key by an angle proportional to its
-position, in many planes at different frequencies. The dot product of two
-rotated vectors then depends on how far apart the tokens are. Its gradient is
-simply the opposite rotation (`rope.comp`).
+position. Rotate q by the angle aθ and k by bθ, and their dot product depends
+only on the difference (a − b)·θ, because turning both by the same amount changes
+nothing. Its gradient is simply the opposite rotation (`rope.comp`).
+
+One angle isn't enough. A fast one tells neighbours apart but comes round again
+after a few tokens; a slow one doesn't repeat but hardly sees one step. So the
+columns are taken in pairs, and pair i gets its own speed:
+
+    θ_i = 10,000^(−2i / d_h)       for i = 0, 1, …, d_h/2 − 1
+
+The first pair turns by one radian per token and the last ones hardly move, like
+the hands of a clock: seconds for the detail, hours for the overview.
 
 In the output above, a query and key two apart give 0.8630 whether they are at
 the start or at position 102. Move them one further apart and the number
@@ -128,6 +137,122 @@ one in the forward. Attention adds a term that grows with sequence length.
 In LeanGrad every one of these is an op with a hand-written VJP, a CPU
 reference and a GPU kernel, and each is gradient-checked. The whole tiny
 model is also gradient-checked end to end (chapter 20).
+
+## Attention is a soft dictionary
+
+A dictionary in Python compares your key with the stored keys, finds the *one*
+that is equal, and returns its value. Attention compares your query with *all*
+keys, and returns a mixture of the values, weighted by how well each key fits.
+If one key fits far better than the rest, the mixture is that value and you have
+the ordinary dictionary back.
+
+Why soft? Because "the best match" has no slope. Nudge a key and the best match
+stays the same, so the gradient is 0 almost everywhere, until it jumps. With a
+softmax every key has some influence on the result, and gradient descent can
+find out which should have more. The same trade as the sigmoid in place of a
+step (chapter 1).
+
+And it explains why q, k and v are three different projections. What a token is
+looking for, what it can be found by, and what it hands over are three different
+things. A closing bracket looks for an opening one, not for another closing one.
+
+## Why divide by √d_h?
+
+Take a query and a key whose entries are independent with average 0 and variance
+1. Each product q_i·k_i has variance 1, and the variances of d independent terms
+add. So q·k has variance d, and a typical size of √d. The longer the vectors,
+the larger the scores, though nothing about the *match* has changed. Softmax
+cares about size. Save as `python/mine/scale.py`:
+
+```python
+import numpy as np
+from attend import softmax
+
+rng = np.random.default_rng(0)
+print("    d   spread of q·k   largest weight   ... after dividing by √d")
+for d in (4, 64, 1024):
+    q = rng.standard_normal((2000, d))
+    k = rng.standard_normal((2000, 16, d))       # 16 keys for each query
+    scores = np.einsum("nd,njd->nj", q, k)
+    raw, scaled = softmax(scores).max(axis=1), softmax(scores / np.sqrt(d)).max(axis=1)
+    print(f"{d:5} {scores.std():15.1f} {raw.mean():16.2f} {scaled.mean():14.2f}")
+```
+
+```
+$ uv run mine/scale.py
+    d   spread of q·k   largest weight   ... after dividing by √d
+    4             2.0             0.43           0.24
+   64             8.0             0.84           0.25
+ 1024            32.0             0.96           0.25
+```
+
+These are random keys, so no key deserves attention. Yet with d = 1,024, one of the 16 gets 96% of the weight on average. Then the softmax is flat at both ends, its
+gradient (s ⊙ (g − Σ g·s), chapter 20) is close to 0, and the layer can't learn
+its way out. Dividing by √d brings the spread back to 1 for every width, and the
+model starts undecided.
+
+## Why add instead of replace?
+
+`x = x + f(x)` looks like a detail. It is what makes deep networks trainable at
+all. Take a stack of random layers, and measure how much gradient arrives at the
+bottom. Save as `python/mine/depth.py`:
+
+```python
+import numpy as np
+from leangrad import Tape, cpu, grad
+
+T, D = 4, 32
+
+def first_gradient(layers, residual, seed):
+    """The size of the gradient that reaches the input of a stack of random layers."""
+    rng = np.random.default_rng(seed)
+    t = Tape()
+    x = first = t.param("x", (T, D))
+    env = {"x": rng.standard_normal((T, D)), "target": rng.standard_normal((T, D))}
+    for i in range(layers):
+        env[f"W{i}"] = rng.standard_normal((D, D)) / np.sqrt(D)
+        out = t.silu(t.matmul(x, t.param(f"W{i}", (D, D))))
+        x = t.add(x, out) if residual else out
+        if residual:
+            env[f"W{i}"] /= np.sqrt(layers)      # many small steps instead of a few large ones
+    loss = t.sum(t.mul(x, t.input("target", (T, D))))
+    (g,) = grad(t, loss, [first])
+    return np.linalg.norm(cpu.run(t, env)[g])
+
+print("layers     plain   residual")
+for layers in (1, 2, 4, 8, 16, 32):
+    plain, residual = (np.median([first_gradient(layers, r, s) for s in range(5)]) for r in (False, True))
+    print(f"{layers:6} {plain:9.2g} {residual:10.2g}")
+```
+
+```
+$ uv run mine/depth.py
+layers     plain   residual
+     1       6.7         14
+     2       3.4         13
+     4      0.92         13
+     8     0.059         13
+    16   0.00018         13
+    32   2.8e-09         13
+```
+
+In the plain stack, the chain rule multiplies one matrix per layer. Here each layer about halves the gradient, so 32 layers leave less than a
+billionth of it, and the first layers don't learn. Start with larger weights, and it explodes
+instead. A product of many factors has no safe middle.
+
+With the addition, each layer's derivative is the identity plus something:
+
+    ∂(x + f(x)) / ∂x  =  I + ∂f/∂x
+
+Multiply many of these out, and one of the terms is just I · I · I …: a path
+from the loss to every layer that nothing on the way can weaken. (The program also
+starts deeper stacks with smaller weights, so that the sum of all the additions
+doesn't grow with depth. GPT-2 did the same.) The network starts out as nearly
+the identity, and each block learns a correction.
+
+Read the stream the other way, and it is a shared notebook. Every block reads
+all that was written before and adds its own lines. Block 7 can use what block 2
+wrote without blocks 3 to 6 having to pass it on.
 
 ## Why a stack of blocks?
 

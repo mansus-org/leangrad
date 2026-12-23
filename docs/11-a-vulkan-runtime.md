@@ -143,6 +143,39 @@ one only when a dispatch touches such a buffer. Combined with dependency-level
 ordering (chapter 13), the perceptron's 18 unfused dispatches need 8 barriers;
 Kompute puts one after every dispatch (18).
 
+## What a barrier really says
+
+"Wait until the first kernel is done" sounds like all one could ask for. It is
+only half. A kernel that has *finished* has not necessarily put its results
+where the next one will look. They may still sit in a cache close to the compute
+unit that wrote them, while the next kernel's threads, on other units, read an
+old copy from further out.
+
+So a barrier in Vulkan makes two promises, and you have to ask for both:
+
+1. **Execution.** Nothing of the later work starts before the earlier work has
+   finished. You name the *stages*: here, compute shader before compute shader.
+2. **Memory.** What the earlier work wrote is made *available* (pushed out of
+   the writer's caches) and then *visible* (the reader's caches drop their old
+   copies). You name the kinds of *access*: shader writes before shader reads.
+
+The first without the second is a classic bug: the order is right and the
+numbers are old. It also tends to appear only on some GPUs, because on others
+the two kernels happen to share a cache.
+
+The CPU is one more reader with its own rules. That is why the runtime ends each
+recording with a barrier from shader writes to *host* reads. The fence says that
+the work is over. The barrier says that the CPU may believe what it finds in
+memory.
+
+Three tools, three scopes, easily confused:
+
+| tool | who waits | for whom |
+|---|---|---|
+| `barrier()` in GLSL | threads of one workgroup | the rest of that workgroup |
+| pipeline barrier | later work on the queue | earlier work on the queue |
+| fence | the CPU | the GPU |
+
 ## What it bought
 
 On the small perceptron (256 × 16), where overhead is everything
@@ -209,3 +242,4 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-11)
 - Google, shaderc, which provides `glslc`. <https://github.com/google/shaderc>
 - NVIDIA, "CUDA Graphs": record once, replay many times. <https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html>
 - Kompute, the Vulkan wrapper compared here. <https://github.com/KomputeProject/kompute>
+- Khronos, Vulkan-Docs wiki, "Synchronization Examples": which stages and accesses to name for common cases, starting with one dispatch that reads another's output. <https://github.com/KhronosGroup/Vulkan-Docs/wiki/Synchronization-Examples>

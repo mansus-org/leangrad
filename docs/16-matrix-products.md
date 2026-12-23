@@ -78,6 +78,86 @@ reads never reach memory. The count still explains the ranking, and why the
 naive kernel gets worse as n grows: larger matrices no longer fit in the
 caches, and then its 2n³ reads become real.
 
+## Build it: count the reads
+
+"The caches do part of the tiling for us" can be tested. Write the cache. This
+one is as simple as possible: it holds a fixed count of numbers, and when it is
+full, it drops the one that hasn't been used for longest. Save as
+`python/mine/misses.py`:
+
+```python
+from collections import OrderedDict
+
+class Cache:
+    """Fast memory for `size` numbers. When it is full, the one unused for longest goes."""
+    def __init__(self, size):
+        self.size, self.data, self.misses = size, OrderedDict(), 0
+    def touch(self, *address):
+        if address in self.data:
+            self.data.move_to_end(address)
+        else:
+            self.misses += 1
+            self.data[address] = True
+            if len(self.data) > self.size:
+                self.data.popitem(last=False)
+
+def product(n, tile, size):
+    """Count the slow reads of an n x n matrix product, tile by tile (tile 1 = entry by entry)."""
+    cache = Cache(size)
+    for I in range(0, n, tile):
+        for J in range(0, n, tile):
+            for K in range(0, n, tile):          # one tile of A times one tile of B
+                for i in range(I, I + tile):
+                    for j in range(J, J + tile):
+                        for k in range(K, K + tile):
+                            cache.touch("A", i, k)
+                            cache.touch("B", k, j)
+                            cache.touch("C", i, j)
+    return cache.misses
+
+n, size = 64, 256
+print(f"{n} x {n}: {n**3:,} multiply-adds, a cache of {size} numbers")
+for tile in (1, 2, 4, 8, 16, 32):
+    m = product(n, tile, size)
+    print(f"tile {tile:2}: three tiles hold {3 * tile**2:4} numbers, {m:7,} reads, {m / n**3:.2f} per multiply-add")
+```
+
+```
+$ uv run mine/misses.py
+64 x 64: 262,144 multiply-adds, a cache of 256 numbers
+tile  1: three tiles hold    3 numbers, 270,336 reads, 1.03 per multiply-add
+tile  2: three tiles hold   12 numbers, 266,240 reads, 1.02 per multiply-add
+tile  4: three tiles hold   48 numbers, 135,168 reads, 0.52 per multiply-add
+tile  8: three tiles hold  192 numbers,  88,448 reads, 0.34 per multiply-add
+tile 16: three tiles hold  768 numbers, 294,912 reads, 1.12 per multiply-add
+tile 32: three tiles hold 3072 numbers, 278,528 reads, 1.06 per multiply-add
+```
+
+The arithmetic is the same in every row. The reads fall as 2n³ divided by the
+tile size, 2/4 = 0.5 and 2/8 = 0.25 plus a little, and then jump back up. The
+turn comes where the tiles stop fitting: three tiles of 8 are 192 numbers and
+fit into 256; three tiles of 16 are 768 and don't. A tile that is too large is
+as bad as none, because each number is thrown out just before its next use.
+
+(Tile 1 needs one read per multiply-add, not two. While the cache sweeps through
+one row of A, that row stays in it. This is the naive kernel's luck in the table
+above.)
+
+So the best tile is the largest one that fits. With room for M numbers, three t
+× t tiles fit if t = √(M/3), and the reads come to
+
+    2n³ / t  ≈  3.5 · n³ / √M
+
+Could a cleverer order do better than that? Not by much. Hong and Kung proved in
+1981 that *no* order of the n³ multiply-adds needs fewer reads than some
+constant times n³/√M. Tiling is not a trick that happens to help. Up to the
+constant, it is the best there is. The √ is worth remembering too: four times
+the fast memory only halves the traffic.
+
+Real machines have several levels, each with its own M, so real kernels tile
+several times: caches, shared memory, registers. The 64 and the 4 of our kernel
+are two of those levels.
+
 ## Results
 
 C = A·B, n × n, Radeon 8060S (GFLOP/s, higher is better). Ours are float32;
@@ -125,6 +205,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-16)
   and a full column for each. How many reads is that? How many are left with 2 × 2
   tiles that are kept in fast memory while they are used?
 - **P2.** Do the same for 1,024 × 1,024 with tiles of 64, in bytes of float32.
+- **P3.** A cache holds 32 KB. What is the largest tile, if three tiles of float32
+  must fit? How many numbers does a 1,024 × 1,024 product then read? What does
+  a cache four times as large buy?
 - **I1.** Multiply two random 8 × 8 matrices tile by tile, with tiles of 4 and `@`
   for each pair of tiles. Count the pairs, and compare the result with `A @ B`.
 
@@ -144,3 +227,4 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-16)
 - Boehm, "How to Optimize a CUDA Matmul Kernel for cuBLAS-like Performance: a Worklog". A GEMM taken from naive to fast in measured steps. <https://siboehm.com/articles/22/CUDA-MMM>
 - AMD GPUOpen, "How to accelerate AI applications on RDNA 3 using WMMA": the matrix-core instructions. <https://gpuopen.com/learn/wmma_on_rdna3/>
 - Khronos, VK_KHR_cooperative_matrix: matrix cores from Vulkan. <https://registry.khronos.org/vulkan/specs/latest/man/html/VK_KHR_cooperative_matrix.html>
+- Hong and Kung, "I/O complexity: the red-blue pebble game", STOC 1981. The lower bound on reads. <https://doi.org/10.1145/800076.802486>

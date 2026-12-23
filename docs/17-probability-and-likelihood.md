@@ -66,6 +66,57 @@ uniformly, p = (1/3, 1/3, 1/3):
 | H(q, p) = log 3 | 1.099 nats |
 | KL(q ‖ p) | 0.059 nats |
 
+## The two directions of KL
+
+KL(q ‖ p) and KL(p ‖ q) are both 0 when the model is perfect. The difference
+shows when it can't be. Suppose the truth has two peaks, and our model is a
+single bump that can only choose its center and its width. Which bump is best?
+Save as `python/mine/twokl.py`:
+
+```python
+import numpy as np
+
+x = np.arange(41)
+def bump(center, width):
+    p = np.exp(-(((x - center) / width) ** 2) / 2) + 1e-12
+    return p / p.sum()
+
+q = 0.5 * bump(10, 2) + 0.5 * bump(30, 2)        # the truth has two peaks
+kl = lambda a, b: np.sum(a * np.log(a / b))
+
+models = [(c, w) for c in range(41) for w in np.arange(1, 16, 0.5)]   # the model has only one
+for name, cost in (("KL(q || p)", lambda p: kl(q, p)), ("KL(p || q)", lambda p: kl(p, q))):
+    c, w = min(models, key=lambda m: cost(bump(*m)))
+    p = bump(c, w)
+    print(f"smallest {name}: center {c}, width {w}, chance of a value from 17 to 23: {p[17:24].sum():.3f}")
+print(f"under the truth: {q[17:24].sum():.3f}")
+```
+
+```
+$ uv run mine/twokl.py
+smallest KL(q || p): center 20, width 14.0, chance of a value from 17 to 23: 0.230
+smallest KL(p || q): center 10, width 2.0, chance of a value from 17 to 23: 0.001
+under the truth: 0.001
+```
+
+Two "best" answers, and they have nothing in common.
+
+- **KL(q ‖ p)** averages over what *really* happens. Missing something that
+  happens is punished without limit, so the bump stretches over both peaks. The
+  price is that it puts 23% of its probability in the valley, where almost
+  nothing ever happens. It **covers**.
+- **KL(p ‖ q)** averages over what *the model* does. Doing something that never
+  happens is punished; leaving something out isn't. So the bump settles on one
+  peak and forgets the other. It **chooses**.
+
+Neither is right or wrong. Training on text uses the first: the text is a sample
+of q, and we score the model on it. So does the distillation of chapter 27, and
+a small student that can't be as precise as its teacher spreads out rather than
+leaves things out. The leash of chapter 25 is the second: samples come from the
+model, and each one is charged for being something the pretrained model wouldn't
+say. There, forgetting most of what the pretrained model could say costs little,
+and you will see models do it.
+
 ## Maximum likelihood is the loss we already have
 
 We don't know the truth q. We have a text. The natural choice is the model that

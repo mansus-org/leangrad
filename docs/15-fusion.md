@@ -26,6 +26,42 @@ is still in registers.
 
 <!-- figure: fusion | Why fusion halves the time of this step. Unfused, X is read by the forward matvec and again by the backward mattvec. Fused, each row is read once and everything between the two reads happens in registers. -->
 
+## Fusion in general
+
+Ours is one case of a transformation that every array compiler does. It comes in
+two kinds:
+
+- **Vertical**: a kernel and the one that reads its result become one. The
+  result in between never goes to memory. `d = z − y` followed by `d · d` is the
+  simplest example: apart, 3 reads and 2 writes per entry (with d read once);
+  together, 2 reads and 1 write.
+- **Horizontal**: two kernels that read the *same* input become one, and share
+  the reading.
+
+Our group is both at once: a vertical chain from `X·w` to g, and a horizontal
+join of the two passes over X.
+
+When is it allowed? The question is always the same: **when the fused loop
+reaches entry r, is everything entry r needs already known?**
+
+| first | then | in one pass? |
+|---|---|---|
+| element-wise | element-wise | yes: entry r needs only entry r |
+| element-wise | sum | yes: add as you go |
+| sum | anything that uses the total | no: the total is known only after the last row |
+| `X·w` | row-local work, then `Xᵀg` | yes: g_r needs only row r |
+| `Xᵀg` | anything that uses the result | no: every entry depends on all rows |
+
+The second and last rows are the walls. A sum over all rows can *end* a fused
+group, never sit in its middle. Softmax is such a wall inside attention, and it
+takes a new algorithm to get past it (chapter 34, item 3).
+
+When is it *worth* it? Fusion saves memory traffic, and pays with registers. A
+larger body keeps more values alive, so fewer subgroups fit (chapter 10), and at
+some point the values spill to memory, which is what you wanted to avoid. A
+compiler therefore needs a limit. Ours is simple: one matrix, up to 1,024
+columns, and only operations it knows.
+
 ## Finding regions on the tape (`Fusion.group?`)
 
 `group?` works in three steps, each a function: `grow` finds candidate nodes,

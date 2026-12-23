@@ -452,8 +452,8 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27)
    them with the teacher (`teacher.c` already returns everything needed).
    Training on its own outputs fixes the mismatch between what the student
    sees in training (teacher-forced text) and at inference (its own text).
-5. **LoRA.** Freeze the model, train rank-16 adapters on the attention and
-   MLP projections. Compare memory, speed, and held-out KL.
+5. **LoRA.** Distill with chapter 30's adapters: freeze the model and train
+   rank-16 matrices beside it. Compare memory, speed, and held-out KL.
 6. **Your own kernels.** Replace the chunked head + loss with a custom
    `torch.autograd.Function` that computes the gradient with respect to the
    hidden states in its forward pass (the Liger approach). Measure peak memory

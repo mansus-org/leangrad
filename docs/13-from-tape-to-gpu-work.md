@@ -100,6 +100,83 @@ Read a line as: kernel, buffers (the output first), arguments, workgroups.
 - The last line is Xᵀ·G, the gradient of W, one step behind `tanh_back`: the
   chain rule, visible in the order of the work.
 
+## Orders and lifetimes
+
+The levels are one answer to an old question: given what depends on what, in
+which order can things be done? Any order that puts each step after everything
+it reads is a **topological order**, and one exists exactly when there is no
+cycle. A tape has none by construction, because a node can only name earlier
+nodes. For a graph that comes from elsewhere there is Kahn's method: run
+whatever has nothing left to wait for, cross it off for its readers, repeat. If
+steps are left over at the end, they form a cycle.
+
+There are usually many valid orders. They give the same numbers and need the
+same work, but they differ in two things: how many barriers they need, and how
+long each result has to be *kept*. The second one is about memory. A buffer is
+alive from the level that writes it to the last level that reads it. Two buffers
+that are never alive together could share the same memory.
+
+How much would that save? Save as `python/mine/reuse.py`. It plans the tiny
+transformer of chapter 20, then walks through the levels handing out memory:
+
+```python
+from leangrad import Tape, grad
+from leangrad import transformer as tf
+from leangrad.gpu.plan import plan
+
+t = Tape()
+_, loss, nodes = tf.build(t, tf.Config(vocab=164), 128)
+outputs = [loss, *grad(t, loss, list(nodes.values()))]
+p = plan(t, outputs, subgroup_size=64)
+
+level, last = {}, {}                             # when a buffer is written, and last read
+for d in p.dispatches:
+    out, *inputs = d.buffers
+    level[out] = 1 + max((level.get(b, 0) for b in inputs), default=0)
+    for b in inputs:
+        last[b] = max(last.get(b, 0), level[out])
+end = max(level.values()) + 1
+last.update({v: end for v in outputs})           # the host reads these at the end
+
+free, slots, slot_of = [], [], {}                # slots: the size of each piece of memory
+for now in range(1, end):
+    for b in [b for b in level if level[b] == now]:
+        fits = [s for s in free if slots[s] >= p.sizes[b]]
+        if fits:
+            s = min(fits, key=lambda s: slots[s])     # the smallest free slot that fits
+            free.remove(s)
+        else:
+            s = len(slots)
+            slots.append(p.sizes[b])
+        slot_of[b] = s
+    free += [slot_of[b] for b in level if last[b] == now]  # free again from the next level on
+
+mib = lambda floats: floats * 4 / 2**20
+print(f"{len(level)} buffers on {end - 1} levels: {mib(sum(p.sizes[b] for b in level)):.1f} MiB")
+live = [sum(p.sizes[b] for b in level if level[b] <= n <= last[b]) for n in range(1, end)]
+print(f"alive at the same time, at most: {mib(max(live)):.1f} MiB, on level {live.index(max(live)) + 1}")
+print(f"after reuse: {len(slots)} pieces, {mib(sum(slots)):.1f} MiB")
+```
+
+```
+$ uv run mine/reuse.py
+296 buffers on 97 levels: 8.1 MiB
+alive at the same time, at most: 2.0 MiB, on level 52
+after reuse: 76 pieces, 2.3 MiB
+```
+
+(These are the buffers that kernels write. The weights and the inputs come on
+top.)
+
+One buffer per node uses three and a half times as much memory as the greedy rule,
+which gets within about 15% of the least possible with this order. Look at *where* the peak is:
+level 52 of 97. The
+loss is on level 42, so this is just after the turn: the forward pass has
+produced everything it will, and the backward pass has used little of it yet. This is the memory problem of
+training in one number, and chapter 21's *activation checkpointing* attacks
+exactly this peak. Generating text has no backward pass, so it doesn't have the
+problem.
+
 ## How this compares
 
 This is a tiny version of what every ML compiler does: XLA's buffer
@@ -120,9 +197,8 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-13)
 
 ## Exercises
 
-1. **Memory planning.** Compute each buffer's lifetime (from its writer's
-   level to its last reader's level) and pack buffers with disjoint lifetimes
-   into the same memory. The SSA property breaks: now you need WAR barriers.
+1. **Memory planning.** `reuse.py` only counts. Make the backend do it: give
+   buffers with disjoint lifetimes the same memory. The SSA property breaks: now you need WAR barriers.
    Extend the runtime's hazard tracking to reads, and check with
    `uv run --group test pytest`. How much memory does the perceptron save?
 2. Level order isn't the only valid order. Write a scheduler that runs each
@@ -136,3 +212,4 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-13)
 - Chen et al., "TVM: an automated end-to-end optimizing compiler for deep learning", OSDI 2018. <https://arxiv.org/abs/1802.04799>
 - Ansel et al., "PyTorch 2: faster machine learning through dynamic Python bytecode transformation and graph compilation", ASPLOS 2024. How `torch.compile` and Inductor work. <https://doi.org/10.1145/3620665.3640366>
 - OpenXLA, the XLA compiler's documentation. <https://openxla.org/xla>
+- Kahn, "Topological sorting of large networks", *Communications of the ACM* 5, 1962. <https://doi.org/10.1145/368996.369025>

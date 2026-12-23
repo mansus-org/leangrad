@@ -261,6 +261,10 @@ lines. One reader that waits for each answer would get 64 bytes every 300 ns:
 **P2.** 10 if all take the short side. 40 as soon as one lane takes the other: the
 subgroup runs both sides, and each lane keeps the result it needs.
 
+**P3.** 512 / 40 = 12.8, so 12 fit. One is busy for 100 cycles out of 600, so 6 are
+enough. This kernel has registers to spare: it could keep more values instead of reading
+them again.
+
 **I1.** `n // 256 + 1` is wrong when n is a multiple of 256: it starts a workgroup with
 nothing to do. If the kernel doesn't check its bounds, that workgroup touches memory past
 the end.
@@ -384,6 +388,10 @@ the sum of 2 products of tiles, and each product reads 4 + 4 numbers:
 **P2.** 2 · 1,024³ numbers are 8.6 GB. Divided by 64, 134 MB. The multiplications are
 the same.
 
+**P3.** 32 KB are 8,192 numbers, and √(8,192 / 3) = 52.3, so tiles of 52. The product
+reads 2 · 1,024³ / 52 ≈ 41 million numbers, instead of 2.1 billion. Four times the cache
+doubles the tile and halves the reads.
+
 **I1.** 8 pairs: 4 tiles in the result, 2 products each.
 
 ```pycon
@@ -400,6 +408,9 @@ the same.
 (8, True)
 >>> 2 * 1024**3 * 4, 2 * 1024**3 * 4 // 64
 (8589934592, 134217728)
+>>> t = int((32 * 1024 / 4 / 3) ** 0.5)
+>>> t, 2 * 1024**3 // t
+(52, 41297762)
 ```
 
 ## Chapter 17
@@ -500,6 +511,10 @@ lr · g / √(g²), which is lr times the sign of g. (ε makes it a tiny bit sma
 **P2.** The length is 5, so (0.6, 0.8). The direction is the same; only the length
 changed.
 
+**P3.** The gradient is 4 GB, and each GPU sends 2 · 7/8 of it: 7 GB, or 0.7 seconds.
+With 16 it is 2 · 15/16, so 7.5 GB and 0.75 seconds: hardly more, for twice the
+examples.
+
 **I1.** With a steady gradient every step is lr. When the sign flips, the running mean of
 the gradients is close to 0 while the mean of their squares isn't, and the steps
 shrink. Adam takes large steps only where the gradients agree.
@@ -532,6 +547,10 @@ shrink. Adam takes large steps only where the gradients agree.
 conversation.
 
 **P3.** 4 + 16 / 32 = 4.5 bits, so 4.5 GB.
+
+**P4.** The weights are 35 GB, so at most 100 / 35 ≈ 2.9 tokens per second. More FLOP/s
+change nothing there. Reading the prompt is limited by arithmetic, so that takes half
+the time.
 
 **I1.** Near 0, all the probability goes to the largest logit: (1, 0, 0).
 
@@ -612,6 +631,11 @@ teaches nothing.
 of ln 2 and scores 1 − 0.91 · 0.693 ≈ 0.369. The pretrained model scores 0.5. With this β,
 collapsing onto the best answer is worse than not training at all.
 
+**P3.** The first token gives 11 · (½, −½) = (5.5, −5.5), the second 10 · (−½, ½) = (−5,
+5). The average is (0.25, −0.25). With the mean of 10.5 subtracted, the rewards are ½
+and −½, and *both* draws give (0.25, −0.25). The average is the same and the noise is
+gone. That is only possible with two tokens, but it shows the direction.
+
 **I1.**
 
 ```pycon
@@ -626,6 +650,10 @@ collapsing onto the best answer is worse than not training at all.
 >>> r = np.array([3, 1, 0, 0])
 >>> ((r - r.mean()) / r.std()).round(2).tolist()
 [1.63, 0.0, -0.82, -0.82]
+>>> s = np.array([[0.5, -0.5], [-0.5, 0.5]])
+>>> r = np.array([[11.0], [10.0]])
+>>> (r * s).tolist(), ((r - r.mean()) * s).tolist()
+([[5.5, -5.5], [-5.0, 5.0]], [[0.25, -0.25], [0.25, -0.25]])
 ```
 
 ## Chapter 26
@@ -717,6 +745,35 @@ positive temperature keeps the order of the logits.
 [0.88, 0.73]
 ```
 
+## Chapter 30
+
+**P1.** 2 · 4,096 · 16 = 131,072 numbers, 1/128 of the matrix, or 0.8%.
+
+**P2.** With 4 bits, s = −0.80/−8 = 0.1, the integers are 6, −3, 1, −8, and you get back 0.6,
+−0.3, 0.1, −0.8. With 3 bits, s = 0.2, the integers are 3, −1, 1, −4, and you get back 0.6,
+−0.2, 0.2, −0.8. The largest entry is always exact.
+
+**P3.** Zero, both times. Each gradient has the other matrix as a factor, so neither ever
+moves. That is why A starts random.
+
+**P4.** 140 GB, and 70 · 4.5 / 8 ≈ 39 GB.
+
+**I1.** The singular values are 7.07 and 0.71, and the first direction holds 99% of the squared size. What
+is lost has the size of the second singular value.
+
+```pycon
+>>> import numpy as np
+>>> D = np.array([[3.2, 0.4], [5.9, 2.3]])
+>>> U, s, Vt = np.linalg.svd(D)
+>>> s.round(3).tolist(), round(float(s[0]**2 / (s**2).sum()), 3)
+([7.071, 0.707], 0.99)
+>>> best = s[0] * np.outer(U[:, 0], Vt[0])
+>>> (best.round(3) + 0).tolist()
+[[3.0, 1.0], [6.0, 2.0]]
+>>> round(float(np.linalg.norm(D - best)), 3)
+0.707
+```
+
 ## Chapter 31
 
 **P1.** `diff` gives (1·x + x·1) + (0·x + 3·1). `simplify` removes the ones and the zero:
@@ -756,33 +813,4 @@ can then reuse a result, or download it, without building it again.
 '2cf24dba5fb0'
 >>> hashlib.sha256(b"hello ").hexdigest()[:12]
 '5e3235a8346e'
-```
-
-## Chapter 30
-
-**P1.** 2 · 4,096 · 16 = 131,072 numbers, 1/128 of the matrix, or 0.8%.
-
-**P2.** With 4 bits, s = −0.80/−8 = 0.1, the integers are 6, −3, 1, −8, and you get back 0.6,
-−0.3, 0.1, −0.8. With 3 bits, s = 0.2, the integers are 3, −1, 1, −4, and you get back 0.6,
-−0.2, 0.2, −0.8. The largest entry is always exact.
-
-**P3.** Zero, both times. Each gradient has the other matrix as a factor, so neither ever
-moves. That is why A starts random.
-
-**P4.** 140 GB, and 70 · 4.5 / 8 ≈ 39 GB.
-
-**I1.** The singular values are 7.07 and 0.71, and the first direction holds 99% of the squared size. What
-is lost has the size of the second singular value.
-
-```pycon
->>> import numpy as np
->>> D = np.array([[3.2, 0.4], [5.9, 2.3]])
->>> U, s, Vt = np.linalg.svd(D)
->>> s.round(3).tolist(), round(float(s[0]**2 / (s**2).sum()), 3)
-([7.071, 0.707], 0.99)
->>> best = s[0] * np.outer(U[:, 0], Vt[0])
->>> (best.round(3) + 0).tolist()
-[[3.0, 1.0], [6.0, 2.0]]
->>> round(float(np.linalg.norm(D - best)), 3)
-0.707
 ```

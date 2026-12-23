@@ -15,11 +15,11 @@ small enough to read in one sitting, commented for someone who has only
 programmed before, and checked by tests you can rerun after changing it.
 
 **Start here:**
-- [the book](docs/README.md): 32 chapters, from "what is a gradient" to GPUs and
+- [the book](docs/README.md): 34 chapters, from "what is a gradient" to GPUs and
   transformers. You write code all the way through, and each chapter has the
   theory, the files to read, the numbers to expect, warm-ups with
   [answers](docs/answers.md), and exercises;
-- [the book's website](https://leangrad.mansus.org): the same book with 29
+- [the book's website](https://leangrad.mansus.org): the same book with 33
   figures, generated from `docs/` (how: [site/README.md](site/README.md)).
 
 Four parts:

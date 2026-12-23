@@ -1,4 +1,4 @@
-"""The same model in fewer bits, scored.
+"""Chapter 30: the same model in fewer bits, scored.
 
 Cut every weight matrix into blocks of 32 numbers. Each block keeps one scale,
 and each number becomes a small integer:

@@ -97,6 +97,101 @@ answer to within 0.01. And you can read β from it: a reward advantage of β
 multiplies the odds by e. A small β listens to the reward, a large one to the
 pretrained model.
 
+## Why the baseline helps
+
+"The baseline doesn't change the average, only the noise." Both halves can be
+computed exactly for four tokens, by going through all of them instead of
+sampling. Save as `python/mine/baseline.py`:
+
+```python
+import numpy as np
+
+p = np.array([0.6, 0.3, 0.01, 0.09])             # the policy of bandit.py
+reward = np.array([0.0, 0.2, 1.0, 0.5])
+score = np.eye(4) - p                            # row a: d log p(a) / dz
+
+print("exact gradient of the average reward:", np.round(p @ (reward[:, None] * score), 4))
+print("rewards   baseline   average of the samples             noise")
+for shift in (0, 10):
+    r = reward + shift
+    for name, b in (("none", 0.0), ("mean", p @ r)):
+        g = (r - b)[:, None] * score             # what a sample contributes, if it is token a
+        average = p @ g
+        noise = np.sqrt(p @ ((g - average) ** 2).sum(axis=1))
+        print(f"+{shift:<8} {name:10} {str(np.round(average, 4)):34} {noise:.3f}")
+```
+
+```
+$ uv run mine/baseline.py
+exact gradient of the average reward: [-0.069   0.0255  0.0088  0.0346]
+rewards   baseline   average of the samples             noise
++0        none       [-0.069   0.0255  0.0088  0.0346]  0.216
++0        mean       [-0.069   0.0255  0.0088  0.0346]  0.160
++10       none       [-0.069   0.0255  0.0089  0.0347]  7.530
++10       mean       [-0.069   0.0255  0.0089  0.0347]  0.160
+```
+
+Every row has the same average (up to the fourth decimal, where the rounding of
+the last digit differs), so all four learn the same thing in the end. The noise
+is another story. Add 10 to every reward, which changes nothing about which
+token is best, and without a baseline the noise is 47 times larger. Averaging
+away 47 times the noise takes 47², over 2,000 times as many samples.
+
+Why does it leave the average alone? Write s for ∇ log p. What the baseline adds
+is −b · E[s], and E[s] is 0, because probabilities always sum to 1: what one
+token gains, the others lose (chapter 17).
+
+Why does it reduce the noise? If all rewards are near 10, every sample shouts
+"more of me!". The shouts cancel only on average, and until they do, the model
+is pushed toward whatever it happened to draw. With the mean subtracted, only
+the *differences* are left. The best baseline comes from setting the derivative
+of E[(r − b)²·|s|²] with respect to b to 0:
+
+    b  =  E[r·|s|²] / E[|s|²]
+
+This is an average of the rewards, weighted by |s|². The plain mean is close to
+it, and easier to get.
+
+## Which token deserved it?
+
+A text is many choices, and the reward comes once, at the end. If a proof fails,
+was it word 3 or word 300? This is the **credit assignment** problem. Our answer
+is the bluntest one: every token of the continuation gets the same advantage.
+That is right *on average*. A token that helps is found more often in good
+samples than in bad ones, and over many samples the innocent ones cancel out.
+But it is noisy, and the longer the text, the noisier.
+
+Two refinements exist:
+
+- **Count only what comes after.** If rewards arrive along the way, a token
+  can't have caused the earlier ones. The sum of what follows is called the
+  **return**. With a single reward at the end, as here, it is the same for all
+  tokens.
+- **Learn a value network.** A second model predicts, at each token, how it will
+  probably end. A token's advantage is then how much the prediction *changed*.
+  PPO does this. It costs a second model, which has to be right before it helps.
+  GRPO's bet is that for language it is cheaper to draw a few more samples.
+
+## Using a sample twice
+
+The average in the policy gradient runs over samples from the *current* model.
+After one step the model has changed, and yesterday's samples come from another
+distribution. Methods that throw them away are **on-policy**. That is wasteful,
+since generating is the slow part.
+
+You can correct for it. A sample that the new model would draw twice as often as
+the old one should count twice:
+
+    average over old samples of   p_new(sample) / p_old(sample) · advantage
+
+This is **importance sampling**, and it is exact on average. It also breaks down
+quickly. Once the models differ, a few samples get enormous ratios and drown the
+others. PPO therefore *clips* the ratio to a range such as 0.8 to 1.2: beyond
+it, a sample has no further influence, and the model has no reason to move
+further from the one that generated the data. GRPO as published has the same
+clipping. We take one step per batch, where the ratio is exactly 1, so we can
+leave it out (exercise 5 puts it back).
+
 ## GRPO, step by step
 
 Now the real thing. Our reward is checkable in one line: how many times does
@@ -185,6 +280,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-25)
   B earns 0, and β = 1 / ln 3. What does the formula p ∝ p_ref · e^(r/β) give?
   Compare reward − β · KL for that answer, for always choosing A, and for the
   pretrained model.
+- **P3.** Two tokens with probability ½ each earn 11 and 10. Compute r · (onehot − p)
+  for either draw. Then subtract the mean reward first. What happened to the
+  average, and what to the noise?
 - **I1.** Check P2 without the formula: try p = 0.001, 0.002, … 0.999 and keep the
   best.
 
@@ -219,3 +317,4 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-25)
 - DeepSeek-AI, "DeepSeek-R1: incentivizing reasoning capability in LLMs via reinforcement learning", 2025. <https://arxiv.org/abs/2501.12948>
 - Rafailov et al., "Direct preference optimization: your language model is secretly a reward model", NeurIPS 2023. <https://arxiv.org/abs/2305.18290>
 - Amodei et al., "Concrete problems in AI safety", 2016, and Skalse et al., "Defining and characterizing reward hacking", NeurIPS 2022. <https://arxiv.org/abs/1606.06565>, <https://arxiv.org/abs/2209.13085>
+- Schulman et al., "High-dimensional continuous control using generalized advantage estimation", ICLR 2016. How to turn a value network into advantages. <https://arxiv.org/abs/1506.02438>

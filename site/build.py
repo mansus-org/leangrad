@@ -208,7 +208,7 @@ def link_numbers(text: str) -> str:
             return f"[{word} {numbers}](#ch-{numbers})"
         return word + " " + re.sub(r"\d+", lambda n: f"[{n.group()}](#ch-{n.group()})", numbers)
 
-    parts = re.split(r"(^ *```.*?^ *```$|^[^\n]*<http[^\n]*$|`[^`]*`)", text, flags=re.MULTILINE | re.DOTALL)
+    parts = re.split(r"(^ *```.*?^ *```$|(?<=\n\n)(?: {4}[^\n]*\n?)+|^[^\n]*<http[^\n]*$|`[^`]*`)", text, flags=re.MULTILINE | re.DOTALL)
     for i in range(0, len(parts), 2):
         parts[i] = re.sub(r"(?<![\[\w])([Cc]hapters?)[ \n](\d+(?:(?:,[ \n]|[ \n](?:and|or|to)[ \n])\d+)*)\b(?!\])",
                           link, parts[i])

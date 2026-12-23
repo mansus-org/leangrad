@@ -81,11 +81,74 @@ What this text says often becomes one token. The new sentence still works:
 "date" isn't in the vocabulary, so it falls apart into `da`, `t`, `e `. Nothing
 is ever unknown, only longer.
 
-Real tokenizers start from bytes instead of characters, so any language and any
-emoji works, and don't merge across word boundaries as ours does. The trade is
-always the same. A larger vocabulary makes shorter sequences and a wider output
-layer. And the model never sees letters, only token numbers, which is why
-language models have trouble counting the letters in a word.
+Real tokenizers don't merge across word boundaries as ours does. And the model
+never sees letters, only token numbers, which is why language models have trouble
+counting the letters in a word.
+
+## Bytes, and how many merges
+
+Two things separate this toy from a real tokenizer: where it starts, and how
+long it goes on. Save as `python/mine/vocab.py`:
+
+```python
+import pathlib
+from bpe import encode, learn
+
+docs = sorted(pathlib.Path("../docs").glob("0*.md"))
+train = "".join(p.read_text() for p in docs[:4])              # chapters 1 to 4
+other = docs[8].read_text()[:10000]                           # chapter 9, never counted
+print(f"{len(train):,} characters to learn from")
+merges, _ = learn(train, 1000)
+for n in (0, 100, 300, 1000):
+    a, b = encode(train, merges[:n]), encode(other, merges[:n])
+    print(f"{n:5} merges: {len(train) / len(a):.2f} characters per token, {len(other) / len(b):.2f} on other text")
+words = {a + b for a, b in merges if (a + b).replace(" ", "").isalpha()}
+print("the longest without punctuation:", sorted(words, key=lambda w: (len(w), w))[-5:])
+for s in ("e", "é", "€"):
+    print(s, "in bytes:", list(s.encode()))
+```
+
+It learns merges on this book, so your numbers will move as the book does:
+
+```
+$ uv run mine/vocab.py
+43,118 characters to learn from
+    0 merges: 1.00 characters per token, 1.00 on other text
+  100 merges: 1.58 characters per token, 1.56 on other text
+  300 merges: 2.03 characters per token, 1.91 on other text
+ 1000 merges: 2.94 characters per token, 2.41 on other text
+the longest without punctuation: ['the teacher ', 'the gradient ', '            cas', '            case ', 'the best learning rat']
+e in bytes: [101]
+é in bytes: [195, 169]
+€ in bytes: [226, 130, 172]
+```
+
+**Where to start.** Start from characters, and a character that wasn't in the
+training text has no token at all. Unicode has over 150,000 of them, so a table
+of all isn't attractive either. But every text is stored as *bytes*, and there
+are only 256 of those. **UTF-8** writes the English letters as one byte each,
+`é` as two, `€` as three, and an emoji as four. Start from the 256 bytes, and
+any text in any language can be written down, whatever the merges. The bill is
+uneven, though. Merges follow the training text, so a language that was rare in
+it stays in small pieces, and the same sentence costs its speakers several times
+as many tokens.
+
+**How long to go on.** Each merge makes texts shorter, and each helps less than
+the one before. The last column is the honest one: on a chapter the merges were
+not counted on, 1,000 of them give 2.41 characters per token, not 2.94. The
+final merges learned this text, not English (`the best learning rat`). It is
+overfitting, in a tokenizer.
+
+A longer vocabulary has a price at both ends of the model. Every entry needs a
+row in the embedding table. For Qwen3.5-0.8B that is 248,320 × 1,024, or 254
+million numbers, a third of the whole model. And every prediction needs one
+score per entry. Against that stands everything in between, which runs once per
+*token*: half the tokens is half the work, and twice as much text in the same
+context.
+
+**Special tokens** are entries that no text can produce: end of document, start
+of a chat message, end of one. They are how structure gets into a row of
+numbers. Chapter 27 shows the ones a chat model uses.
 
 ## From token to vector, and back
 
@@ -97,6 +160,14 @@ numbers (d = 64 for the tiny model, 1,024 for Qwen3.5-0.8B).
 This is the same `embed` as in chapter 17's bigram table. There, a row held the
 logits of the next character. Here it holds d numbers whose meaning
 the model invents, for the following layers to read.
+
+What will the d numbers mean? Nobody says. Training moves two rows closer when
+the model does better treating their tokens alike, so tokens that are used alike
+end up pointing in similar directions. Chapter 3's cosine measures it. The
+output layer works the same way, read backwards: the logit of a token is the dot
+product of the model's last vector with that token's row of weights. Predicting
+is *pointing at* the next token. Many models, for this reason, use one table for
+both jobs.
 
 The last layer produces one logit per vocabulary entry, and softmax makes them
 probabilities (chapter 17). In code, subtract the maximum score first. It

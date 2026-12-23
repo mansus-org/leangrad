@@ -384,3 +384,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-20)
 5. Make the validation text fair: in `main`, hold out every tenth block of
    1,000 characters instead of the last 10%. Do you get our 2.43? How much of
    the gap between the two losses is left, and what is that part?
+
+## Further reading
+
+- Olsson et al., "In-context learning and induction heads", 2022. The copying model of this chapter, found inside real language models: heads that look for an earlier occurrence of the current token and predict what came after it. <https://arxiv.org/abs/2209.11895>
+- Karpathy, nanoGPT: a small, complete GPT training codebase, to compare with `transformer.py`. <https://github.com/karpathy/nanoGPT>
+- Vaswani et al., "Attention is all you need", NeurIPS 2017. Read it now, after building one. <https://arxiv.org/abs/1706.03762>

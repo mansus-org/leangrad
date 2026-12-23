@@ -17,6 +17,29 @@ glslc, Kompute, llama.cpp, a Python, and PyTorch built for ROCm.
 - Native libraries that Python wheels expect (libstdc++, zlib) are put on
   `LD_LIBRARY_PATH` by the shell, again because NixOS has no global `/usr/lib`.
 
+## What "the same environment" means
+
+"Install PyTorch and numpy" is a description. It gives something different next
+month. There are three levels of saying more:
+
+1. **A range**: `numpy>=2.0`. It says what *should* work. This is what
+   `pyproject.toml` holds, and it is written by hand.
+2. **A lockfile**: numpy 2.x.y exactly, the exact version of everything numpy
+   needs, and a hash of each file. A program (the *resolver*) found one
+   combination that satisfies all the ranges at once, and wrote it down. This is
+   `uv.lock`. It makes the *Python packages* the same everywhere.
+3. **A closure**: also the C library, the compiler, the Vulkan loader, and
+   whatever *they* need, down to the bottom. This is what Nix records.
+
+The hashes matter as much as the versions. A version is a name, and somebody
+could put other contents under the same name. A hash can't be reused: if one
+byte differs, the installation stops.
+
+Even level 3 stops short of the results. The same program can give slightly
+different numbers on another GPU, because additions happen in another order
+(chapter 12), and the driver of the machine isn't in the lockfile at all. So we
+write down the hardware and the driver next to every measurement.
+
 ## Build it: watch the hash
 
 A Nix package is a function from inputs to a directory. Save as

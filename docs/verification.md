@@ -13,11 +13,11 @@ in December 2026, with two kinds of evidence:
   (`vulkaninfo`), a model's configuration file, a file's own metadata, the
   installed library's source, or an independent measurement.
 - **Statements from the literature**: from the original paper. Every
-  arXiv and DOI reference was resolved through the arXiv API (55 papers) or
-  Crossref (23 DOIs) and its title compared, and every web page by its title.
+  arXiv and DOI reference was resolved through the arXiv API (104 papers) or
+  Crossref (29 DOIs) and its title compared, and every web page by its title.
 - **The programs you type** (`python/mine/`): run when the chapter was
   written, then copied back out of the finished text and run again. All of
-  them print what the book prints, except the timings of `speed.py`, which
+  them print what the book prints, except the timings of `speed.py` and `stride.py`, which
   vary as chapter 14 describes.
 
 - **The answers to the warm-ups** (`docs/answers.md`): worked out by hand, then
@@ -166,18 +166,30 @@ same output again.
 |---|---|---|---|
 | 6 | the optimal h is about ε^(1/3) ≈ 5·10⁻⁶ | arithmetic | the measured agreement at h = 10⁻⁵ |
 | 6 | tolerances: 10⁻⁵ in tests, 10⁻⁴ in the benchmark | `test_engine.py` | `bench/perceptron.py` |
+| 10 | the outputs of `lockstep.py`; 128 KB of registers are 512 for each of 64 lanes | run; arithmetic | rerun |
 | 11 | the runtime's functions named in the table | `tape_vk.c` | they run in every program the checks execute |
 | 12 | `sum` uses one workgroup of 256 | `sum.comp` | the plan dispatches one group |
 | 12 | subgroups of 64 here, 8 on llvmpipe | `vulkaninfo` for both devices | the tests run on both |
+| 12 | the outputs of `race.py`; the listings of `sum` and `matvec` | run; the shader files | rerun |
 | 13 | 22 buffers, 18 dispatches, 8 barriers | `lake exe perceptron --fuse=off` | the levels recomputed |
+| 13 | the outputs of `reuse.py`; the loss is on level 42 | run | the plan's levels, printed separately |
 | 14 | five warm-up steps | `bench/perceptron.py` | none |
+| 14 | the outputs of `noisy.py` | run | rerun |
 | 15 | the row program | printed by `lake exe perceptron` | the fused kernel's results match the CPU |
 | 16 | each matmul's VJPs are the other two | re-derived | the gradient checks |
+| 16 | the outputs of `misses.py`; about 3.5 · n³/√M reads | run; arithmetic | the reads follow 2n³/t while three tiles fit |
+| 17 | the outputs of `twokl.py` | run | rerun |
+| 18 | the outputs of `vocab.py` (it reads chapters 1 to 4 and 9, so they move with the text) | run | rerun |
+| 18 | Qwen's token table: 254M of 0.75B numbers | the model's config.json | the log's parameter count |
+| 19 | the outputs of `scale.py` and `depth.py` | run | the variance of q·k is d: derived |
 | 20 | 338 nodes, 296 dispatches, 97 levels | the plan | the run prints 96 barriers |
 | 20 | 102,912 parameters, and the table of their parts | arithmetic from `shapes` | the run prints the total |
 | 20 | an untrained model costs about ln 164 + ½ = 5.60 nats | the mean of e^z for normal z with variance 1 is e^½ | the measured loss at step 0, 5.597 |
 | 20 | learning rates 0.0001, 0.0030, 0.0017, 0.0003 | the formula in `transformer.py` | recomputed by a script |
+| 21 | the outputs of `smallfloats.py` and `parallel.py`; 1.5 gradients sent per GPU | run | 2(P − 1)/P, derived |
+| 21 | Chinchilla: 70B parameters, 1.4T tokens | the paper | about 20 tokens per parameter: arithmetic |
 | 22 | five dispatches per token | `infer.py` | none |
+| 22 | 44 tokens/s; 0.8 s and 22.5 s for 1,000 tokens; 28 requests | arithmetic | recomputed by a script |
 | 23 | cache sizes per token and layer: 2,048, 32,768 and 576 numbers | the models' config.json files | DeepSeek-V2's formula, d_c + d_r |
 | 23 | V3.2 and V4 read 135M and 34M or 4M numbers per query at 1M tokens | arithmetic from the config files | DeepSeek-V4's PyTorch code (block sizes, index width, top k) |
 | 23 | LSA: 16 + 1,024 + 1,008 tokens; 83%, 93%, 4.5%, and the timings | LongCat's paper | none: one team's measurements |
@@ -187,6 +199,8 @@ same output again.
 | 24 | unconstrained streams reached a gain of about 3,000; mHC costs 6.7% | the mHC paper | none: one team's measurements |
 | 24 | accept-or-redraw reproduces p exactly | the algebra in the text | `draft.py`, 100,000 tokens |
 | 25 | groups with equal rewards are skipped; temperature 1 | `grpo.py` | none |
+| 25 | the outputs of `baseline.py`; 47 times the noise | run | answer P3, by hand |
+| 26 | what the cleaning removed: 60,000 chats to 57,644 | the run's log | the four counts add up |
 | 27 | 1.27M answer tokens of 1.89M | the data files | the distillation log |
 | 27 | the 23 tokens of "What is 2 + 2?", with the answer from 20 | `encode` in `data.py`, run | the positions `distill.py` selects |
 | 27 | uniform guessing costs 12.42 nats; 1.385 nats is 25% | arithmetic | recomputed by a script |
@@ -195,12 +209,12 @@ same output again.
 | 27 | hub kernels are on by default | the installed transformers: `USE_HUB_KERNELS` defaults to "YES" | the training log shows no fallback |
 | 27 | Qwen3.8-Flash-Next's architecture is missing from llama.cpp | Hugging Face GGUF notes | no `qwen4_exp` in this llama.cpp |
 | 27 | PolyStrata's ROCm and log-probability details | PolyStrata's `STRIX_HALO.md` and `DETAILS.md` | its README |
-
 | 27 | plain fine-tuning: KL 0.543 to 0.609, cross-entropy 1.385 to 1.321 | the run's log | the starting values equal the distillation run's |
 | 28 | 7,473 training problems; advantages +1.73 and −0.58 | the data files; `advantages`, run | the standard deviation worked out by hand |
 | 29 | what Jev returns, and what isn't published about it | TypeSafe's documentation | none |
 | 29 | guessing: 61.3%, 15.0%, 59.5%, 12.5% | the test split, rebuilt from the seed | `unseen` has 8 options: 1/8 |
 | 29 | accuracy, ECE and latency | the run's log | the saved model, scored again on the CPU in float32: accuracy within 0.2 points, ECE within 0.007 (`choice` and latency weren't repeated) |
+| 30 | LoRA against full fine-tuning, two seeds | the runs' logs | none: two seeds only |
 
 ### Code comments
 

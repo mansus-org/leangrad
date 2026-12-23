@@ -13,16 +13,19 @@ that builds on what you have. Each is a project in its own right.
    buffering, vectorized loads, per-shape tile choices. Read llama.cpp's
    Vulkan `mul_mm` shaders after trying it yourself.
 2. **Low precision.** fp16/bf16 storage (`VK_KHR_16bit_storage`) halves memory
-   traffic, which is the whole cost of memory-bound work. Then quantized
-   weights: dequantize 4-bit blocks inside the matmul, as GGUF's Q4_K does.
-   That's how the teacher in chapter 27 fits in 22 GB.
+   traffic, which is the whole cost of memory-bound work. Chapter 21
+   shows what the two formats can and can't hold. Then quantized weights:
+   chapter 30 rounds them and measures the damage, but its products still run on
+   unpacked numbers. Unpack the 4-bit blocks *inside* the matmul kernel, and the
+   speed follows the size.
 3. **FlashAttention.** Chapter 22 fused attention for one token. For whole
    sequences, compute softmax(QKᵀ)V tile by tile without ever writing the
    T × T scores to memory: tiling plus the "online softmax" (a running max and
    sum, corrected as tiles arrive).
 4. **Memory planning.** Our plans give every node its own buffer. Real engines
    reuse memory between values whose lifetimes don't overlap (chapter 13's
-   exercise), which is what makes long sequences fit.
+   `reuse.py` counts a saving of three and a half times for the tiny
+   transformer), which is what makes long sequences fit.
 5. **Batched decoding and paged KV caches.** Serving engines (vLLM, llama.cpp's
    server) decode many requests at once and manage cache memory in pages.
 
@@ -32,14 +35,16 @@ that builds on what you have. Each is a project in its own right.
    gradients and both moments), instead of numpy on the host.
 7. **Scaling the transformer.** Grow chapter 20's model until GEMM dominates,
    and compare with an equivalent PyTorch model step for step.
-8. **LoRA**, on-policy distillation, DPO (chapter 25's exercise 6): the
-   fine-tuning variants used in practice.
+8. **More ways to fine-tune.** Chapter 30 does LoRA. Left are LoRA on top of a
+   quantized model (QLoRA), on-policy distillation, and DPO (chapter 25's
+   exercise 6).
 9. **Evaluation.** Perplexity is not quality. Chapter 28 scores maths answers
    exactly. Do the same for chapter 27's models: base, fine-tuned, distilled and
    teacher.
 10. **Scale.** Data, tensor and pipeline parallelism, and what each one has to
-    communicate per step. This needs more than one GPU to measure, but the
-    arithmetic is worth doing on paper first.
+    communicate per step. Chapter 21
+    counts it for a ring of four pretend machines. Measuring it takes more than
+    one GPU.
 
 ## Proofs (the readme's objective)
 

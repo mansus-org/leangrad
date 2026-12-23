@@ -44,6 +44,104 @@ adding where several tokens hit the same row.
 
 **Fused** and **tiled** kernels have a chapter each: 15 and 16.
 
+## Read two: `sum` and `matvec`
+
+The patterns are easier to see in the code. Here is all of `sum.comp`'s `main`:
+
+```glsl
+shared float partial[256];                         // on-chip, seen by this workgroup only
+
+void main() {
+  uint t = gl_LocalInvocationID.x;
+  float s = 0.0;
+  for (uint i = t; i < pc.n; i += 256) s += a[i];  // my slice: t, t + 256, t + 512, ...
+  partial[t] = s;
+  barrier();
+  for (uint stride = 128; stride > 0; stride /= 2) {
+    if (t < stride) partial[t] += partial[t + stride];
+    barrier();
+  }
+  if (t == 0) o[0] = partial[0];
+}
+```
+
+Follow thread 3. It adds every 256th entry, starting at entry 3, and posts its
+total. In the first round it adds what thread 131 posted, in the second what
+thread 67 holds, then 35, 19, 11, 7, then nothing: from stride 2 on it only
+waits. Every read of `partial[t + stride]` needs the other thread to have
+*finished* its previous round, and that is what the `barrier()` is for. Remove
+it and the kernel still runs, and sometimes is right.
+
+And the loop of `matvec.comp`, where a whole subgroup shares a row:
+
+```glsl
+for (uint r = first; r < rows; r += subgroups) {   // my rows: every so-many-th
+  float s = 0.0;
+  for (uint j = gl_SubgroupInvocationID; j < cols; j += gl_SubgroupSize)
+    s += A[r * cols + j] * x[j];                   // lane l reads entries l, l + 64, ...
+  s = subgroupAdd(s);                              // add across the lanes
+  if (subgroupElect()) o[r] = s;                   // one lane writes the result
+}
+```
+
+There is no `shared` and no `barrier()`. Lanes of a subgroup run in lockstep, so
+`subgroupAdd` can add their values directly from registers. In both kernels the
+shape is the same: split, sum the parts separately, combine. The only choice is
+*where* the combining happens: registers (64 lanes), shared memory (256
+threads), or a second kernel (everyone).
+
+## Races
+
+Why not let all threads add into one number, `total += a[i]`? Because `+=` isn't
+one step. It is a load, an addition and a store, and other threads can act in
+between. With two threads that each add 1, there are few enough orders to try
+them all. Save as `python/mine/race.py`:
+
+```python
+from collections import Counter
+from itertools import combinations
+
+def run(order):
+    """Two threads each do `total = total + 1` as three steps; `order` says who moves next."""
+    total, register, step = 0, [0, 0], [0, 0]
+    for thread in order:
+        if step[thread] == 0:
+            register[thread] = total             # load
+        elif step[thread] == 1:
+            register[thread] += 1                # add
+        else:
+            total = register[thread]             # store
+        step[thread] += 1
+    return total
+
+orders = [[int(i not in mine) for i in range(6)] for mine in combinations(range(6), 3)]
+print(len(orders), "possible orders, totals:", dict(Counter(run(o) for o in orders)))
+print("an order that loses one:", next(o for o in orders if run(o) == 1))
+```
+
+```
+$ uv run mine/race.py
+20 possible orders, totals: {2: 2, 1: 18}
+an order that loses one: [0, 0, 1, 0, 1, 1]
+```
+
+Only two of the twenty orders give the right answer: the ones where one thread
+goes entirely before the other. In all others, both load 0, both compute 1, and
+one of the additions is lost. (On hardware the orders aren't equally likely,
+which makes it worse: a race can stay hidden through a thousand tests.)
+
+This is a **data race**: two threads use the same address at the same time and
+at least one writes. There are three ways out.
+
+- **Don't share.** Give every thread its own place to write, and combine
+  afterwards. All our kernels do this, and the patterns above are ways to do it.
+- **Take turns.** A barrier separates the writing from the reading.
+- **Atomics.** `atomicAdd` does the load, the addition and the store as one step
+  that nobody can interrupt. The total is right for integers. For floats it is
+  right up to rounding, but the order of the additions differs from run to run,
+  and with it the last digits. Threads that all want the same address also have
+  to queue for it, so a hot atomic is as sequential as one thread.
+
 ## Kernel arguments
 
 The runtime fixes one interface for every kernel: up to 8 storage buffers

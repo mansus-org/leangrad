@@ -1,4 +1,4 @@
-"""Fine-tune with small matrices beside frozen ones.
+"""Chapter 30: fine-tune with small matrices beside frozen ones.
 
 Fine-tuning changes a weight matrix W into W + D. LoRA (Hu et al., 2021) bets
 that a D of low rank is enough, and trains it as a product of two thin matrices:

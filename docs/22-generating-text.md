@@ -101,14 +101,54 @@ they come up often, and one absurd token can derail a whole text. Top-k cuts
 them off. Once it works, move the two new lines into `infer.py`, and give
 `generate` a `top_k` to pass on.
 
+## What a token costs
+
+One token's work is one row through every weight matrix. Each weight is read
+once, and used for one multiplication and one addition. Compare that with
+training, where each weight, once read, serves thousands of tokens. By chapter
+8's roofline, generating is limited by *memory*, and there is a rule of thumb:
+
+    tokens per second  ≤  bandwidth / size of the weights
+
+A model of 8 billion parameters at 4.5 bits each is 4.5 GB. With 200 GB/s of
+bandwidth, it can't write more than 44 tokens per second, on any amount of
+arithmetic hardware.
+
+Reading the prompt is another matter. All its tokens are known, so they go
+through together, as in training. The two phases have names, and different
+limits:
+
+| | **prefill** (read the prompt) | **decode** (write the answer) |
+|---|---|---|
+| tokens at a time | all | one |
+| limited by | arithmetic | bandwidth |
+| 1,000 tokens, 8B model | 16 TFLOP: 0.8 s at 20 TFLOP/s | 22.5 s at 44 tokens/s |
+| what you notice | the wait for the first word | the speed of the writing |
+
+If decoding wastes arithmetic, give it more to do per read. **Batching** decodes
+many requests at once and shares each read of the weights. Sixteen requests take
+hardly longer than one, until the arithmetic becomes the limit: in this example
+20 TFLOP/s divided by 16 GFLOP per token is 1,250 tokens per second, or 28
+requests at full speed. (Each request also reads its own cache, so in practice
+it is fewer.)
+
+Requests don't start and end together, though. A server that waits for the whole
+batch to finish leaves the short ones' places empty. So serving systems rebuild
+the batch after *every token*: finished requests leave, new ones enter
+(**continuous batching**). A newcomer's long prefill would make everyone else
+stutter, so it is cut into pieces that run along with the others' decoding. And
+because nobody knows how long an answer will get, the cache isn't reserved in
+advance but handed out in pages, like an operating system's memory.
+
+For a model as small as ours the limit is a third one: launches, and the waits
+between dependent steps. That is what the next section is about.
+
 ## Three ways to generate
 
 1. **No cache.** For each new token, run the training model's forward pass on
    the whole window and read the last row's logits. Simple, and each step
    repeats all the previous step's work.
-2. **KV cache.** Earlier tokens' keys and values never change, so keep them.
-   Each step computes q, k, v for the new token only, appends k and v to a
-   per-layer cache, and attends over the cache. The work per token is one
+2. **KV cache**, as above, with one cache per layer. The work per token is one
    token's worth.
 3. **KV cache + fused blocks.** One token's work is tiny, so launches and
    barriers dominate. `decode_block.comp` runs a whole block for one token in
@@ -129,15 +169,6 @@ them off. Once it works, move the two new lines into `infer.py`, and give
 - **Correctness first.** `generate.py` decodes a sequence token by token and
   checks every step's logits against the training tape's, before timing
   anything.
-
-**Why decoding is different.** One token's work is tiny: one row through
-every weight matrix. So decoding is limited by reading the weights once per
-token (memory-bound), or, for a model as small as ours, by kernel launches and
-the delays between dependent steps (latency-bound). Two fixes follow:
-- **Fusion.** `decode_block.comp` runs a whole transformer block for one token
-  in a single dispatch.
-- **Batching.** Serving systems decode many requests at once, sharing each
-  weight read.
 
 ## The first fused kernel was slow (and why)
 
@@ -205,6 +236,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-22)
   fp16 numbers in each block. How large is the cache after 4,096 tokens?
 - **P3.** Weights are stored in blocks of 32: 4 bits each, plus one fp16 scale per
   block. How many bits is that per weight? How large is a model of 8 billion?
+- **P4.** A model of 70 billion parameters at 4 bits runs on a machine with 100 GB/s
+  of bandwidth. How fast can it write? What does a GPU with twice the FLOP/s
+  change, for writing and for reading the prompt?
 - **I1.** The logits are (2, 1, 0). Compute the probabilities at temperatures 0.5, 1
   and 2. What do they become as the temperature approaches 0?
 
@@ -235,3 +269,4 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-22)
 - ggml, the GGUF file format specification. <https://github.com/ggml-org/ggml/blob/master/docs/gguf.md>
 - Hugging Face, "GGUF": the quantization types and their bits per weight. <https://huggingface.co/docs/hub/gguf>
 - llama.cpp. <https://github.com/ggml-org/llama.cpp>
+- Agrawal et al., "SARATHI: efficient LLM inference by piggybacking decodes with chunked prefills", 2023. <https://arxiv.org/abs/2308.16369>

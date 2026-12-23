@@ -1,4 +1,4 @@
-"""Look at a fine-tuning set, and clean it.
+"""Chapter 26 (docs/26-data.md): look at a fine-tuning set, and clean it.
 
 The chats chapter 27 fine-tunes on, checked before a model sees them:
 

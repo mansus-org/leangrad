@@ -75,6 +75,78 @@ are buffers, and `pc.n` is a small argument sent with the launch. Threads i and
 i + 1 touch neighbouring addresses, so rule 1 holds without any effort. Other
 kernels have to work for it.
 
+## What divergence costs
+
+An `if` inside a subgroup costs the sum of its two sides. A loop is worse. If
+each lane needs a different number of rounds, the subgroup keeps going until its
+*last* lane is done, and the others wait with their results. How bad is that? No
+GPU is needed to find out, only the rule. Save as `python/mine/lockstep.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+lanes = 1 << 16
+steps = rng.geometric(1 / 20, lanes)             # rounds each lane's loop needs: 20 on average
+
+print("subgroup   rounds run   lanes doing useful work")
+for size in (1, 8, 32, 64):
+    groups = steps.reshape(-1, size)
+    rounds = groups.max(axis=1)                  # a subgroup loops until its last lane is done
+    print(f"{size:8} {rounds.mean():12.1f} {steps.sum() / (rounds.sum() * size):15.0%}")
+
+groups = np.sort(steps).reshape(-1, 64)          # the same work, similar lanes side by side
+print(f"64, sorted {groups.max(axis=1).mean():10.1f} {steps.sum() / (groups.max(axis=1).sum() * 64):15.0%}")
+```
+
+```
+$ uv run mine/lockstep.py
+subgroup   rounds run   lanes doing useful work
+       1         20.0            100%
+       8         53.6             37%
+      32         79.6             25%
+      64         93.1             21%
+64, sorted       20.1             99%
+```
+
+Each lane needs 20 rounds on average. Alone, that is what it runs. In a group of
+64, it is nearly certain that one of the lanes is unlucky, so the group runs 93,
+and four fifths of the arithmetic units produce nothing. Wider subgroups make it
+worse.
+
+The last line does the same work, with similar lanes put next to each other
+first. Almost all of the loss is gone. That is the general cure: don't make
+threads smarter, *arrange the data* so that neighbours do the same thing. It is
+also why language models suit GPUs so well. A matrix product has no `if` at all.
+
+## How many subgroups fit
+
+Rule 2 said that a compute unit hides waiting by keeping many subgroups
+resident. Two small calculations say how many it wants, and how many it can
+have. The numbers are round ones, chosen to show the arithmetic.
+
+**How many it wants.** Suppose a read takes 500 cycles to come back, and a
+subgroup has 50 cycles of arithmetic to do between two reads. One subgroup alone
+is busy 50 cycles out of 550. To fill the 500 cycles of waiting, 10 others must
+have work, so 11 are needed. This is chapter 9's law about things in flight,
+inside one compute unit.
+
+**How many it can have.** Registers are allotted when a subgroup starts and stay
+taken until it ends. One vector register holds 4 bytes for each of 64 lanes, 256
+bytes. If the unit that runs them has 128 KB for registers, that makes 512 of
+them:
+
+| registers the kernel needs | subgroups resident | enough to hide the wait? |
+|---:|---:|---|
+| 32 | 16 | yes |
+| 60 | 8 | not quite |
+| 130 | 3 | no: idle more than two thirds of the time |
+
+So a variable that you keep alive across a memory read isn't free, even though
+registers are the fastest memory there is. It is paid for in subgroups that
+don't fit. Kernels are tuned between these two: hold more in registers and read
+less, or hold less and wait better.
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-10).
@@ -84,6 +156,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-10)
 - **P2.** One side of an `if` costs 10 instructions, the other 30. How many does a
   subgroup spend if all its lanes take the short side? If one lane takes the long
   one?
+- **P3.** Take the numbers of "How many subgroups fit": 512 registers, reads of 500
+  cycles. A kernel needs 40 registers and computes for 100 cycles between reads.
+  How many subgroups fit, and how many are needed to stay busy?
 - **I1.** Compare `n // 256 + 1` with `(n + 255) // 256` for n = 511, 512 and 513.
   Which one is wrong, and when?
 

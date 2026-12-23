@@ -95,6 +95,71 @@ short the GPU can change its clock speed, and whole runs land in one state or
 another. So repeat the *program*, not only the loop, and be most suspicious of
 the number you were about to build a story on.
 
+## How to compare two versions
+
+Timing noise has a shape. Nothing makes a kernel finish early, but many things
+can make it late: another program, a clock change, an interrupt. So the times
+pile up near the true cost with a long tail on one side. That decides which
+summary to use. Let us invent such a kernel, compare it with *itself*, and count
+false discoveries. Save as `python/mine/noisy.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+def times(n):
+    """n timings of a 2 ms kernel: a little jitter, and now and then an interruption."""
+    return 2.0 + rng.exponential(0.05, n) + np.where(rng.random(n) < 0.1, rng.exponential(2.0, n), 0)
+
+# "Is version B faster than A?" They are the same program, so any difference is noise.
+print("how often two identical versions seem to differ by more than 5%")
+print("runs     mean   median      min")
+for n in (1, 5, 25, 100):
+    wrong = {"mean": 0, "median": 0, "min": 0}
+    for _ in range(2000):
+        a, b = times(n), times(n)
+        for name in wrong:
+            f = getattr(np, name)
+            wrong[name] += abs(f(a) / f(b) - 1) > 0.05
+    print(f"{n:4}  " + " ".join(f"{w / 2000:8.1%}" for w in wrong.values()))
+```
+
+```
+$ uv run mine/noisy.py
+how often two identical versions seem to differ by more than 5%
+runs     mean   median      min
+   1     29.9%    29.9%    29.9%
+   5     52.2%     5.5%     0.1%
+  25     60.5%     0.0%     0.0%
+ 100     33.6%     0.0%     0.0%
+```
+
+One run each, and you "find" a difference of more than 5% in 30% of the
+attempts, though there is none. More runs don't rescue the mean at first. They
+make it *worse*, because with 25 runs it is nearly certain that some were
+interrupted. The median ignores the tail as long as fewer than half the runs are
+in it, and five runs are already decent.
+
+The minimum looks best of all here, since the noise only ever adds. Use it to
+ask what the kernel *can* do. But it hides anything that happens in most runs
+and not in the best one, such as a clock that is usually lower. And neither
+helps when the whole program lands in a slow state, as ours did above. For that,
+repeat the program.
+
+So before you believe that B is faster than A:
+
+1. Compare A with A first. The difference you find is your noise, and anything
+   smaller is nothing.
+2. Alternate A, B, A, B instead of all A then all B, so that a slow drift hits
+   both.
+3. Report the spread along with the middle.
+
+And before you start optimizing at all, look at the shares. A kernel that takes
+5% of the step can't give you more than 5%, however clever the rewrite (Amdahl's
+law, chapter 9). The first question is never "what can I make faster?" but
+"where does the time go?".
+
 ## Against PyTorch
 
 One step at 131072 × 1024 float32 (X = 512 MiB), Radeon 8060S, PyTorch 2.15
@@ -146,3 +211,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-14)
    table: the fastest anything can be.
 4. In `speed.py`, remove the warm-up and use the mean instead of the median.
    Which cells change most?
+
+## Further reading
+
+- Hoefler and Belli, "Scientific benchmarking of parallel computing systems", SC 2015. Twelve rules for reporting performance honestly. <https://doi.org/10.1145/2807591.2807644>
+- Georges, Buytaert and Eeckhout, "Statistically rigorous Java performance evaluation", OOPSLA 2007. How often sloppy timing gives the wrong conclusion. <https://doi.org/10.1145/1297027.1297033>
+- Williams, Waterman and Patterson, "Roofline: an insightful visual performance model for multicore architectures", *Communications of the ACM* 52, 2009. The model of chapter 8. <https://doi.org/10.1145/1498765.1498785>
