@@ -1,12 +1,12 @@
-# python/llm/: training real language models (chapters 24 to 26)
+# python/llm/: training real language models (chapters 26 to 28)
 
-## Distilling and fine-tuning (chapter 24)
+## Distilling and fine-tuning (chapter 26)
 
 Teach Qwen3.5-0.8B-Base (the student) to imitate Qwen3.6-35B-A3B (the teacher)
 by matching the teacher's next-token distributions on 4,000 chat examples.
-This is the real-scale counterpart of chapters 20 to 23: PyTorch and
+This is the real-scale counterpart of chapters 20 to 25: PyTorch and
 transformers train the student, and llama.cpp runs the 4-bit teacher.
-Chapter 24 ([../../docs/24-distilling-a-real-model.md](../../docs/24-distilling-a-real-model.md))
+Chapter 26 ([../../docs/26-distilling-a-real-model.md](../../docs/26-distilling-a-real-model.md))
 explains every technique used here.
 
 Run in order, inside `nix-shell`, from `python/`:
@@ -28,22 +28,22 @@ Run in order, inside `nix-shell`, from `python/`:
 | `distill.py` | the fine-tuning loop: KL loss on top-k + tail (or plain cross-entropy), AdamW, warmup + cosine, bf16, length bucketing, gradient accumulation, clipping, activation checkpointing, chunked LM head |
 | `chat.py` | greedy answers from the student before and after each kind of training |
 
-## Rewards and decisions (chapters 25 and 26)
+## Rewards and decisions (chapters 27 and 28)
 
 Both start from Qwen2.5-0.5B-Instruct, need no teacher, and are independent of
 the steps above.
 
 | command | what | produces | time |
 |---|---|---|---|
-| `uv run --group llm llm/rlvr.py` | GRPO on GSM8K: a program checks the final number ([chapter 25](../../docs/25-verifiable-rewards.md)) | `work/rlvr/` | over an hour |
-| `uv run --group llm llm/system_one.py` | probabilities for the options of a closed question, in one pass ([chapter 26](../../docs/26-a-system-one-model.md)) | `work/system_one/` | ~25 min |
+| `uv run --group llm llm/rlvr.py` | GRPO on GSM8K: a program checks the final number ([chapter 27](../../docs/27-verifiable-rewards.md)) | `work/rlvr/` | over an hour |
+| `uv run --group llm llm/system_one.py` | probabilities for the options of a closed question, in one pass ([chapter 28](../../docs/28-a-system-one-model.md)) | `work/system_one/` | ~25 min |
 
 `scoring.py` holds the arithmetic of both (rewards, advantages, calibration
 error, temperature) in numpy, tested by `../tests/test_scoring.py`.
 
 ## Downloads and outputs
 
-Chapter 24 downloads about 25 GB into `~/.cache/huggingface` (the teacher GGUF is 22
+Chapter 26 downloads about 25 GB into `~/.cache/huggingface` (the teacher GGUF is 22
 GB). Outputs go to `work/` (a few GB, safe to delete). transformers fetches
 Hugging Face's Triton kernels for Qwen3.5's linear-attention layers on first
 use; `USE_HUB_KERNELS=NO` turns that off (about 3× slower training).

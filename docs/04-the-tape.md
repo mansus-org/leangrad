@@ -160,7 +160,7 @@ def sigmoid(self, a: Var) -> Var:
 
 In Lean, the builders run in `Trace := StateT Tape (Except String)`: a *state
 monad* that passes the tape along from line to line and stops at the first bad
-shape (chapter 27 explains the notation).
+shape (chapter 29 explains the notation).
 
 ```lean
 def perceptron (B n : Nat) : Trace (Var × Array Var) := do

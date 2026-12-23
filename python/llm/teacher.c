@@ -1,5 +1,5 @@
 // teacher: a GGUF model's next-token distributions, through llama.cpp's C API.
-// Chapter 24 (docs/24-distilling-a-real-model.md).
+// Chapter 26 (docs/26-distilling-a-real-model.md).
 //
 // llama.cpp's tools print text or sample tokens; distillation needs the
 // teacher's whole distribution at every position of a given text. This is

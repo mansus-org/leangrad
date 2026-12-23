@@ -3,7 +3,7 @@
 `shell.nix` (in the repository root) describes the development environment;
 `nix-shell` enters it. Nix builds every package from a recipe into its own
 directory under /nix/store, so the exact versions here can't clash with
-anything else on the machine ([chapter 28 of the book](../docs/28-nix-and-uv.md)).
+anything else on the machine ([chapter 30 of the book](../docs/30-nix-and-uv.md)).
 
 | file | what it does |
 |---|---|

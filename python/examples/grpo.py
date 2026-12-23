@@ -1,4 +1,4 @@
-"""Chapter 23 (docs/23-reinforcement-learning.md): reinforcement learning on our engine, with GRPO.
+"""Chapter 25 (docs/25-reinforcement-learning.md): reinforcement learning on our engine, with GRPO.
 
 After pretraining (examples/transformer.py) a model imitates its data. RL
 changes what it *wants*: it generates, a program scores what it generated, and
@@ -26,7 +26,7 @@ GRPO (Group Relative Policy Optimization, DeepSeekMath 2024), per step:
      pretrained one (p_ref), which keeps it from "reward hacking" its way into
      text that scores but is garbage (try --beta 0 to watch it happen).
      beta = 0.2 by default: at 0.05 the penalty is too weak and the model
-     still collapses into "thethethe" (chapter 23's results).
+     still collapses into "thethethe" (chapter 25's results).
 Since the samples come from the current model and we take one step per batch,
 this is plain policy gradient with a group baseline (PPO's ratio clipping
 would only matter for several steps on one batch).

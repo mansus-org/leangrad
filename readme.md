@@ -15,11 +15,11 @@ small enough to read in one sitting, commented for someone who has only
 programmed before, and checked by tests you can rerun after changing it.
 
 **Start here:**
-- [the book](docs/README.md): 30 chapters, from "what is a gradient" to GPUs and
+- [the book](docs/README.md): 32 chapters, from "what is a gradient" to GPUs and
   transformers. You write code all the way through, and each chapter has the
   theory, the files to read, the numbers to expect, warm-ups with
   [answers](docs/answers.md), and exercises;
-- [the book's website](https://leangrad.mansus.org): the same book with 20
+- [the book's website](https://leangrad.mansus.org): the same book with 29
   figures, generated from `docs/` (how: [site/README.md](site/README.md)).
 
 Four parts:
@@ -56,15 +56,15 @@ in `python/`.
     uv run examples/transformer.py          # train a small transformer on our engine
     uv run examples/generate.py             # generate with it (KV cache, fused kernel)
     uv run examples/grpo.py                 # reinforcement learning on it
-    uv run --group llm llm/data.py          # chapter 24: distill a real LLM, step 1 of 4
+    uv run --group llm llm/data.py          # chapter 26: distill a real LLM, step 1 of 4
                                             # (see python/llm/README.md)
-    uv run --group llm llm/rlvr.py          # chapter 25: RL with a program as the judge
-    uv run --group llm llm/system_one.py    # chapter 26: a model that decides
+    uv run --group llm llm/rlvr.py          # chapter 27: RL with a program as the judge
+    uv run --group llm llm/system_one.py    # chapter 28: a model that decides
 
 `--device` is a Vulkan device index from `vulkaninfo --summary` (here 0 is the
 Radeon 8060S, 1 is llvmpipe on the CPU). Plain `lake build` and the editor need
 no Nix shell: the library is pure Lean. The `bench` and `llm` groups install
-PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); chapter 24
+PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); chapter 26
 downloads about 25 GB of models into `~/.cache/huggingface`.
 
 ## Layout

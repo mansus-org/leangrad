@@ -57,9 +57,9 @@ PyTorch 2.15 for ROCm 10.0, llama.cpp b9190.
 | "every example compares GPU against CPU", "every benchmark against PyTorch" | the ones that do, named | the code of each script |
 | chapter 11's small-problem timings (0.075, 0.11 ms) | 0.063 and 0.094 ms, plus the fused rows | measured |
 | chapter 20: "96 dependency levels" | 97 levels, 96 barriers | the plan, recomputed |
-| chapter 24: Qwen4-35B-A3B "has a different tokenizer" | same vocabulary; its architecture isn't in llama.cpp b9190 | Qwen4's tokenizer README; every regular token has the same id; no `qwen4_moe` in the library |
-| chapter 24: llama.cpp's tools can't return distributions | `llama-perplexity --kl-divergence-base` can, for whole chunks | llama.cpp's perplexity README |
-| chapter 24: optimizer steps "of 16,384 answer tokens" | at least 16,384 (18,600 on average) | `distill.py`; 1,267,775 tokens over 68 steps |
+| chapter 26: Qwen4-35B-A3B "has a different tokenizer" | same vocabulary; its architecture isn't in llama.cpp b9190 | Qwen4's tokenizer README; every regular token has the same id; no `qwen4_moe` in the library |
+| chapter 26: llama.cpp's tools can't return distributions | `llama-perplexity --kl-divergence-base` can, for whole chunks | llama.cpp's perplexity README |
+| chapter 26: optimizer steps "of 16,384 answer tokens" | at least 16,384 (18,600 on average) | `distill.py`; 1,267,775 tokens over 68 steps |
 | chapter 22 and a comment: the first block kernel "~0.8 ms" | removed (no longer measurable) | the kernel no longer exists |
 | GRPO's default β = 0.05 | 0.2 | the β sweep: at 0.05 the model still collapses into "thethethe" |
 
@@ -154,9 +154,11 @@ same output again.
 | 17 | entropy 1.040, cross-entropy 1.099, KL 0.059 nats | arithmetic | recomputed by a second script |
 | 17 | the logits' gradient is p − onehot(y) | `counts.py`: equal to the tape's | finite differences |
 | 18, 19, 20, 21 | the outputs of `bpe.py`, `attend.py`, `copycat.py`, `adam.py` | run | rerun |
-| 22, 23, 24 | the outputs of `cache.py`, `topk.py`, `bandit.py`, `soft.py` | run | rerun |
-| 25, 26 | the outputs of `checker.py`, `decide.py` | run | rerun |
-| 27 | `Simplify.lean` is proved correct | Lean accepts it | a deliberately broken pass is rejected |
+| 22, 25, 26 | the outputs of `cache.py`, `topk.py`, `bandit.py`, `soft.py` | run | rerun |
+| 23 | the outputs of `cachesize.py`, `latent.py`, `indexer.py`, `compress.py`, `delta.py` | run | rerun |
+| 24 | the outputs of `experts.py`, `hyper.py`, `draft.py` | run | rerun |
+| 27, 28 | the outputs of `checker.py`, `decide.py` | run | rerun |
+| 29 | `Simplify.lean` is proved correct | Lean accepts it | a deliberately broken pass is rejected |
 
 ### Details, by chapter
 
@@ -176,21 +178,29 @@ same output again.
 | 20 | an untrained model costs about ln 164 + ½ = 5.60 nats | the mean of e^z for normal z with variance 1 is e^½ | the measured loss at step 0, 5.597 |
 | 20 | learning rates 0.0001, 0.0030, 0.0017, 0.0003 | the formula in `transformer.py` | recomputed by a script |
 | 22 | five dispatches per token | `infer.py` | none |
-| 23 | groups with equal rewards are skipped; temperature 1 | `grpo.py` | none |
-| 24 | 1.27M answer tokens of 1.89M | the data files | the distillation log |
-| 24 | the 23 tokens of "What is 2 + 2?", with the answer from 20 | `encode` in `data.py`, run | the positions `distill.py` selects |
-| 24 | uniform guessing costs 12.42 nats; 1.385 nats is 25% | arithmetic | recomputed by a script |
-| 24 | LIMA's 1,000 examples and 65B model; InstructGPT's order of training | the papers' abstracts | none |
-| 24 | all 248,077 student tokens match the teacher's | `teacher.py`'s log | the two configs' vocabularies |
-| 24 | hub kernels are on by default | the installed transformers: `USE_HUB_KERNELS` defaults to "YES" | the training log shows no fallback |
-| 24 | Qwen3.8-Flash-Next's architecture is missing from llama.cpp | Hugging Face GGUF notes | no `qwen4_exp` in this llama.cpp |
-| 24 | PolyStrata's ROCm and log-probability details | PolyStrata's `STRIX_HALO.md` and `DETAILS.md` | its README |
+| 23 | cache sizes per token and layer: 2,048, 32,768 and 576 numbers | the models' config.json files | DeepSeek-V2's formula, d_c + d_r |
+| 23 | V3.2 and V4 read 135M and 34M or 4M numbers per query at 1M tokens | arithmetic from the config files | DeepSeek-V4's PyTorch code (block sizes, index width, top k) |
+| 23 | LSA: 16 + 1,024 + 1,008 tokens; 83%, 93%, 4.5%, and the timings | LongCat's paper | none: one team's measurements |
+| 23 | V4 mixes 8 tokens per entry, a softmax per column, finished blocks only | DeepSeek-V4's paper | its PyTorch code |
+| 24 | the bias changes who is chosen, not the weights | DeepSeek-V3's paper | DeepSeek-V4's PyTorch code |
+| 24 | experts, streams and drafts of each model | config.json files | the papers and model pages |
+| 24 | unconstrained streams reached a gain of about 3,000; mHC costs 6.7% | the mHC paper | none: one team's measurements |
+| 24 | accept-or-redraw reproduces p exactly | the algebra in the text | `draft.py`, 100,000 tokens |
+| 25 | groups with equal rewards are skipped; temperature 1 | `grpo.py` | none |
+| 26 | 1.27M answer tokens of 1.89M | the data files | the distillation log |
+| 26 | the 23 tokens of "What is 2 + 2?", with the answer from 20 | `encode` in `data.py`, run | the positions `distill.py` selects |
+| 26 | uniform guessing costs 12.42 nats; 1.385 nats is 25% | arithmetic | recomputed by a script |
+| 26 | LIMA's 1,000 examples and 65B model; InstructGPT's order of training | the papers' abstracts | none |
+| 26 | all 248,077 student tokens match the teacher's | `teacher.py`'s log | the two configs' vocabularies |
+| 26 | hub kernels are on by default | the installed transformers: `USE_HUB_KERNELS` defaults to "YES" | the training log shows no fallback |
+| 26 | Qwen3.8-Flash-Next's architecture is missing from llama.cpp | Hugging Face GGUF notes | no `qwen4_exp` in this llama.cpp |
+| 26 | PolyStrata's ROCm and log-probability details | PolyStrata's `STRIX_HALO.md` and `DETAILS.md` | its README |
 
-| 24 | plain fine-tuning: KL 0.543 to 0.609, cross-entropy 1.385 to 1.321 | the run's log | the starting values equal the distillation run's |
-| 25 | 7,473 training problems; advantages +1.73 and −0.58 | the data files; `advantages`, run | the standard deviation worked out by hand |
-| 26 | what Jev returns, and what isn't published about it | TypeSafe's documentation | none |
-| 26 | guessing: 61.3%, 15.0%, 59.5%, 12.5% | the test split, rebuilt from the seed | `unseen` has 8 options: 1/8 |
-| 26 | accuracy, ECE and latency | the run's log | the saved model, scored again on the CPU in float32: accuracy within 0.2 points, ECE within 0.007 (`choice` and latency weren't repeated) |
+| 26 | plain fine-tuning: KL 0.543 to 0.609, cross-entropy 1.385 to 1.321 | the run's log | the starting values equal the distillation run's |
+| 27 | 7,473 training problems; advantages +1.73 and −0.58 | the data files; `advantages`, run | the standard deviation worked out by hand |
+| 28 | what Jev returns, and what isn't published about it | TypeSafe's documentation | none |
+| 28 | guessing: 61.3%, 15.0%, 59.5%, 12.5% | the test split, rebuilt from the seed | `unseen` has 8 options: 1/8 |
+| 28 | accuracy, ECE and latency | the run's log | the saved model, scored again on the CPU in float32: accuracy within 0.2 points, ECE within 0.007 (`choice` and latency weren't repeated) |
 
 ### Code comments
 

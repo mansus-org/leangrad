@@ -1,4 +1,4 @@
-# 26. A System One model
+# 28. A System One model
 
 **Read:** `python/llm/system_one.py`; the second half of
 `python/llm/scoring.py`.
@@ -155,7 +155,7 @@ z = option_logits(model, letters, prompts, counts)
 loss = torch.nn.functional.cross_entropy(z, labels)
 ```
 
-This is chapter 24's plain fine-tuning with an answer one token long and a vocabulary of
+This is chapter 26's plain fine-tuning with an answer one token long and a vocabulary of
 at most 14. It is also a sensible loss for calibration. Chapter 17 showed that
 the cross-entropy is lowest when the model's probabilities equal the true ones,
 so boasting costs something on every question the model gets wrong.
@@ -248,7 +248,7 @@ wrong.
 
 ## What a System One model can't do
 
-It has one pass to think. A problem that needs steps, such as chapter 25's, gives it
+It has one pass to think. A problem that needs steps, such as chapter 27's, gives it
 nowhere to write them down. That is what "System Two" would be for. A
 practical design uses both: decide fast, and pass the question on when the
 probability is low.
@@ -261,7 +261,7 @@ exercise 3.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-26).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-28).
 
 - **P1.** A model answers ten questions. On five it says 90% and gets four right. On
   the other five it says 60% and gets two right. What is its ECE?

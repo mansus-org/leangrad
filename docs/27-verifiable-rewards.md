@@ -1,4 +1,4 @@
-# 25. Rewards a program can check
+# 27. Rewards a program can check
 
 **Read:** `python/llm/rlvr.py`; the first half of `python/llm/scoring.py`.
 **Run** (inside nix-shell, from `python/`):
@@ -6,12 +6,12 @@
     uv run --group test pytest tests/test_scoring.py   # the reward, on small examples
     uv run --group llm llm/rlvr.py                     # train and score (over an hour)
 
-Chapter 24 showed the model good answers. This chapter shows it none. The model
+Chapter 26 showed the model good answers. This chapter shows it none. The model
 attempts a problem several times, a program checks the results, and the attempts
 that worked become more likely. This is **reinforcement learning with verifiable
 rewards** (RLVR), a name from the Tülu 3 paper (Lambert et al., 2024).
 
-The algorithm is chapter 23's GRPO, unchanged. There, a tiny model learned to
+The algorithm is chapter 25's GRPO, unchanged. There, a tiny model learned to
 write "the". Here, Qwen2.5-0.5B-Instruct, an ordinary small chat model,
 practises grade-school maths.
 
@@ -142,14 +142,14 @@ The advantages of a group add up to zero. The rarer a success is, the harder it
 is pushed.
 
 **Update.** Every token of an attempt gets the attempt's advantage as its
-weight, and the loss is the weighted cross-entropy of chapter 23:
+weight, and the loss is the weighted cross-entropy of chapter 25:
 
 ```python
 logits = (h @ head.T).float()
 return (weight * cross_entropy(logits, target, reduction="none")).sum()
 ```
 
-Put this beside chapter 24's plain fine-tuning. The loss is the same function.
+Put this beside chapter 26's plain fine-tuning. The loss is the same function.
 There, the target was a token someone else wrote, with weight 1. Here, it is a token the
 *model* wrote, with a weight that says how well things went. RL is fine-tuning on your
 own attempts, with negative weights for the bad ones.
@@ -161,34 +161,41 @@ signal, which is why RL needs so many samples.
 
 ### What we left out
 
-Chapter 23's run needed a KL penalty, or the model fell into "thethethe". This
+Chapter 25's run needed a KL penalty, or the model fell into "thethethe". This
 script has none. The checker is much harder to fool than a count of "the", the
-learning rate is small (2·10⁻⁶, fifteen times below chapter 24's), and the run is short.
+learning rate is small (2·10⁻⁶, fifteen times below chapter 26's), and the run is short.
 Those are reasons, not guarantees. So the script also measures things the reward
 doesn't: whether the final number is right in *any* form, and how long the
 answers are. If you train longer, keep watching both.
 
-## Results so far
+## Results
 
-These are partial: the 200-step run hadn't finished when this was written. Each
-row scores the same 500 test problems.
+One run of 200 steps. Each row scores the same 500 test problems.
 
 | | right, on an `Answer:` line | right in any form | tokens per answer |
 |---|---:|---:|---:|
 | before | 7.8% | 42.8% | 268 |
 | after 50 steps | 43.2% | 43.4% | 123 |
 | after 100 steps | 50.0% | 50.2% | 167 |
+| after 150 steps | 51.2% | 51.4% | 161 |
+| after 200 steps | 49.0% | 49.0% | 169 |
 
 Read the first two columns together. The reward sees only the first, and in 50
 steps it rises more than fivefold. The second barely moves: the model could
 already do those problems and has learned to state the answer where the checker
 looks. That is formatting, not maths. By step 100 the second column has risen
-too, by 7 points. With 500 problems each figure has a standard error of about 2
-points, so that is encouraging rather than settled, and it is one run.
+too, by 7 points, and then it stops: the last three rows differ by less than
+chance would explain. With 500 problems each figure has a standard error of
+about 2 points.
+
+Meanwhile the reward on the training problems kept rising, from 0.50 around step
+100 to 0.63 around step 200. The test score didn't follow. That gap is why you
+score problems the model never trained on. So the honest summary is: most of the
+gain is formatting, about 6 points may be maths, and one run can't settle it.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-25).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27).
 
 - **P1.** A group teaches something only if it has both right and wrong answers.
   How likely is that when the model is right half the time and G = 4? When it is
@@ -207,13 +214,13 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-25)
    same cost. Use the formula above to predict which has the most useful groups,
    given the reward at the start.
 3. **Same data, plain fine-tuning.** GSM8K has worked solutions. Fine-tune on
-   them with chapter 24's loss and score the result the same way. Then
+   them with chapter 26's loss and score the result the same way. Then
    think about which data you'd need for each method on a task of your own.
 4. **Keep the best.** Drop the negative weights and train only on the right
    attempts. This is close to rejection sampling plus fine-tuning. What is lost?
 5. **Another verifier.** Write a reward for something you can check in ten
    lines: valid JSON, a sorted list, a haiku's line count. First write down how
-   you would cheat, as in chapter 23.
+   you would cheat, as in chapter 25.
 
 ## Further reading
 

@@ -5,7 +5,7 @@ and each number becomes a small integer:
 
     w  ~  scale * q,     q an integer of `bits` bits
 
-The model is then scored on chapter 26's test decisions, with the weights
+The model is then scored on chapter 28's test decisions, with the weights
 rounded this way. The rounded numbers are written back as floats, so this
 measures the damage and the size, not the speed (that needs integer kernels,
 such as llama.cpp's).

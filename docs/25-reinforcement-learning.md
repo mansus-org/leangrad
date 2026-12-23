@@ -1,4 +1,4 @@
-# 23. Reinforcement learning
+# 25. Reinforcement learning
 
 **Read:** `python/examples/grpo.py`; the `weighted` option of `build` in
 `python/src/leangrad/transformer.py`.
@@ -14,7 +14,7 @@ likely. Where the reward comes from:
 - **RLHF** (reinforcement learning from human feedback): a model of human
   preferences;
 - **RLVR** (verifiable rewards): a checker, such as a math answer key or unit
-  tests. This is how today's "reasoning" models are trained, and chapter 25
+  tests. This is how today's "reasoning" models are trained, and chapter 27
   does it with a real one.
 - **DPO** skips RL by training directly on preference pairs.
 
@@ -177,7 +177,7 @@ something better. Designing rewards is mostly this exercise.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-23).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-25).
 
 - **P1.** A group of four answers earns the rewards 3, 1, 0 and 0. Compute the four
   advantages (r − mean) / std.

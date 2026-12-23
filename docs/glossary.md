@@ -32,10 +32,13 @@
 - **Compute unit (CU)**: one of the GPU's cores; runs workgroups.
 - **Cross-entropy**: −log of the probability given to the right answer.
 - **Decode**: generating tokens with a trained model.
+- **Delta rule (linear attention)**: a fixed-size memory that writes only the
+  difference between the new value and what it already returns.
 - **Derivative**: the slope of a function at a point.
 - **Dispatch**: one kernel launch over a grid of workgroups.
 - **Distillation**: training a student to match a teacher's output
   distributions.
+- **Doubly stochastic matrix**: positive entries, every row and column summing to 1.
 - **Embedding**: a learned vector per token, looked up from a table.
 - **Epoch**: one pass over the training data.
 - **Expected calibration error (ECE)**: the average gap between how sure a
@@ -51,21 +54,30 @@
 - **GLSL**: the C-like language our kernels are written in.
 - **Gradient**: the vector of partial derivatives; points uphill.
 - **Gradient checking**: comparing analytic gradients with finite differences.
+- **Grouped-query attention (GQA)**: groups of query heads that share one key and
+  value.
 - **GRPO**: group relative policy optimization: policy gradient with a
   per-prompt group as the baseline.
+- **Hyper-connections**: several residual streams, mixed by small matrices at every
+  layer; mHC keeps those matrices doubly stochastic.
+- **Indexer**: a small scorer that decides which past tokens attention reads.
 - **KL divergence**: a measure of how one probability distribution differs
   from another; 0 when equal.
 - **KV cache**: stored keys and values of earlier tokens, so decoding doesn't
   recompute them.
 - **Kernel**: a function the GPU runs in parallel over many threads.
+- **Latent attention (MLA)**: caching one small vector per token, from which all
+  heads' keys and values derive.
 - **Learning rate**: the step size of gradient descent.
 - **Logit**: an unnormalized score; softmax turns logits into probabilities.
 - **Loss**: the number training makes small.
 - **Loss mask**: the choice of which positions count in the loss; in
   fine-tuning, those of the answer.
 - **Memory-bound / compute-bound**: limited by bytes moved / by arithmetic.
-- **MoE (mixture of experts)**: a layer where a router sends each token to a
-  few of many sub-networks.
+- **Mixture of experts (MoE)**: many feed-forward layers, of which a router picks a
+  few per token.
+- **Multi-token prediction (MTP)**: an extra block that predicts the token after the
+  next one.
 - **Occupancy**: how many subgroups are resident on a compute unit at once,
   as a share of the most it can hold.
 - **Parameter**: a number the training adjusts (a weight).
@@ -90,8 +102,11 @@
 - **Sigmoid**: σ(z) = 1 / (1 + e^(−z)), squashing to (0, 1).
 - **SiLU / SwiGLU**: x·σ(x), and the gated feed-forward layer built on it.
 - **Softmax**: exponentiate and normalize: scores to probabilities.
+- **Sparse attention**: attention that reads a chosen part of the past.
 - **Specialization constants**: kernel constants fixed when the pipeline is
   compiled.
+- **Speculative decoding**: a cheap model drafts tokens and the big one checks them
+  together, without changing the distribution.
 - **SPIR-V**: the portable bytecode Vulkan kernels are shipped in.
 - **SSA**: static single assignment: every value assigned exactly once.
 - **Subgroup (wave, warp)**: threads that execute in lockstep.

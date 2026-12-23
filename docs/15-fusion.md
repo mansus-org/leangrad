@@ -242,7 +242,7 @@ forward/backward boundary needs the backward on the same graph as the forward
 plus a pass that pairs `X·w` with `Xᵀg`. Our tape has both by construction. The
 same idea at LLM scale is **FlashAttention** (attention scores never reach
 memory) and Liger's **fused linear cross-entropy** (the [tokens × vocab] logits
-never reach memory; chapter 24 does a version of it in PyTorch).
+never reach memory; chapter 26 does a version of it in PyTorch).
 
 ## Warm-ups
 

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 280" width="700" height="280" role="img" aria-label="Speculative sampling: the overlap of the two models' distributions is the chance a guess is accepted">
+<title>Speculative sampling: the overlap of the two models' distributions is the chance a guess is accepted</title>
+<defs><marker id="speculate-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="speculate-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="speculate-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="10" y1="214" x2="420" y2="214" class="rule"/>
+<rect x="24" y="119.0" width="56" height="95.0" class="solid-link" fill-opacity="0.35"/>
+<line x1="24" y1="62" x2="80" y2="62" class="ink"/>
+<line x1="24" y1="119.0" x2="80" y2="119.0" class="ink" stroke-dasharray="5 4"/>
+<text x="52" y="232" class="small" text-anchor="middle">token 0</text>
+<rect x="104" y="119.0" width="56" height="95.0" class="solid-link" fill-opacity="0.35"/>
+<line x1="104" y1="119" x2="160" y2="119" class="ink"/>
+<line x1="104" y1="43.0" x2="160" y2="43.0" class="ink" stroke-dasharray="5 4"/>
+<text x="132" y="232" class="small" text-anchor="middle">token 1</text>
+<rect x="184" y="176.0" width="56" height="38.0" class="solid-link" fill-opacity="0.35"/>
+<line x1="184" y1="138" x2="240" y2="138" class="ink"/>
+<line x1="184" y1="176.0" x2="240" y2="176.0" class="ink" stroke-dasharray="5 4"/>
+<text x="212" y="232" class="small" text-anchor="middle">token 2</text>
+<rect x="264" y="176.0" width="56" height="38.0" class="solid-link" fill-opacity="0.35"/>
+<line x1="264" y1="176" x2="320" y2="176" class="ink"/>
+<line x1="264" y1="157.0" x2="320" y2="157.0" class="ink" stroke-dasharray="5 4"/>
+<text x="292" y="232" class="small" text-anchor="middle">token 3</text>
+<rect x="344" y="195.0" width="56" height="19.0" class="solid-link" fill-opacity="0.35"/>
+<line x1="344" y1="195" x2="400" y2="195" class="ink"/>
+<line x1="344" y1="195.0" x2="400" y2="195.0" class="ink" stroke-dasharray="5 4"/>
+<text x="372" y="232" class="small" text-anchor="middle">token 4</text>
+<text x="440" y="60" class="small" text-anchor="start">big model p</text>
+<line x1="540" y1="56" x2="580" y2="56" class="ink"/>
+<text x="440" y="84" class="small" text-anchor="start">small model q</text>
+<line x1="540" y1="80" x2="580" y2="80" class="ink" stroke-dasharray="5 4"/>
+<text x="440" y="120" class="small link" text-anchor="start">shaded: min(p, q), the guesses kept</text>
+<text x="440" y="148" class="small" text-anchor="start">it adds up to 0.75: that is</text>
+<text x="440" y="166" class="small" text-anchor="start">the chance to accept</text>
+<text x="440" y="194" class="small" text-anchor="start">above the shade, p &gt; q: what a</text>
+<text x="440" y="212" class="small" text-anchor="start">rejected guess is redrawn from</text>
+<text x="10" y="262" class="small" text-anchor="start">Token 1 is guessed too often, so it is kept with probability 0.25 / 0.45 = 0.56.</text>
+</svg>

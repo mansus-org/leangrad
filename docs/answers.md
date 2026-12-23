@@ -550,6 +550,59 @@ conversation.
 
 ## Chapter 23
 
+**P1.** 2 · 64 · 128 = 16,384 with full heads, 2 · 8 · 128 = 2,048 with 8 groups,
+2 · 128 = 256 with one key and value, and 512 + 64 = 576 with the latent.
+
+**P2.** L > L/128 + 131,072 means L > 131,072 · 128/127 ≈ 132,104. LongCat
+starts at twice that, 256K, because the second step has its own overhead.
+
+**P3.** Linear attention returns v₁ + v₂. The delta rule at β = 1 returns v₂:
+the old value is gone. At β = ½, the first write leaves v₁/2, and the second moves
+halfway from there to v₂: v₁/4 + v₂/2.
+
+**I1.** Without the sink the three get ⅓ each, however low the scores. With it, they
+share 5%, and the head says almost nothing.
+
+```pycon
+>>> import numpy as np
+>>> e = np.exp(np.array([-4.0, -4.0, -4.0]))
+>>> (e / e.sum()).round(3)
+array([0.333, 0.333, 0.333])
+>>> (e / (1 + e.sum())).round(3)
+array([0.017, 0.017, 0.017])
+>>> print(round(float(e.sum() / (1 + e.sum())), 3))
+0.052
+```
+
+## Chapter 24
+
+**P1.** 4 / 64 = 6.25%. The bias changes by 0.002 · (0.0625 − 0.1) = −0.000075: down,
+because the expert is overloaded.
+
+**P2.** 0.9 · 2 + 0.1 · 0 = 1.8, and 0.2. The sum stays 2. The difference shrinks by a
+factor of 0.8 per layer, so after very many both hold 1.
+
+**P3.** (1 − 0.8⁴) / 0.2 = 2.952 tokens. A round costs 1 + 3 · 0.1 = 1.3 big
+runs, so it is 2.952 / 1.3 ≈ 2.27 times faster.
+
+**I1.** A draft is accepted 70% of the time. After a rejection only token 0 is
+left, the one the draft proposes too rarely.
+
+```pycon
+>>> import numpy as np
+>>> p, q = np.array([0.5, 0.3, 0.2]), np.array([0.2, 0.3, 0.5])
+>>> accepted = np.minimum(p, q)
+>>> print(round(float(accepted.sum()), 2))
+0.7
+>>> rest = np.maximum(p - q, 0)
+>>> (rest / rest.sum()).round(2)
+array([1., 0., 0.])
+>>> (accepted + (1 - accepted.sum()) * rest / rest.sum()).round(2)
+array([0.5, 0.3, 0.2])
+```
+
+## Chapter 25
+
 **P1.** The mean is 1. The squared differences are 4, 0, 1 and 1, so the standard
 deviation is √1.5 ≈ 1.22. The advantages are 1.63, 0, −0.82 and −0.82. An average answer
 teaches nothing.
@@ -575,7 +628,7 @@ collapsing onto the best answer is worse than not training at all.
 [1.63, 0.0, -0.82, -0.82]
 ```
 
-## Chapter 24
+## Chapter 26
 
 **P1.** Counting from 0, positions 4 and 5: `<assistant>` predicts `4`, and `4` predicts
 `<end>`. The mask is one place to the left of the words it is about, which is easy to get
@@ -596,7 +649,7 @@ overstates the true one.
 0.0948
 ```
 
-## Chapter 25
+## Chapter 27
 
 **P1.** 1 − 1/16 − 1/16 = 0.875. For 10% and G = 8, 1 − 0.1⁸ − 0.9⁸ ≈ 0.57: in the other
 43% of the groups all eight are wrong.
@@ -615,7 +668,7 @@ usually right, it learns mostly from its mistakes.
 14
 ```
 
-## Chapter 26
+## Chapter 28
 
 **P1.** In the first group it says 0.9 and is right 0.8 of the time: a gap of 0.1. In the
 second it says 0.6 and is right 0.4 of the time: 0.2. Each holds half of the questions, so
@@ -641,7 +694,7 @@ positive temperature keeps the order of the logits.
 [0.88, 0.73]
 ```
 
-## Chapter 27
+## Chapter 29
 
 **P1.** `diff` gives (1·x + x·1) + (0·x + 3·1). `simplify` removes the ones and the zero:
 (x + x) + 3. At x = 2 that is 7. It doesn't write 2·x, because it has no rule for that.
@@ -668,7 +721,7 @@ and it can check a proof that `simplify` never changes a value.
 7
 ```
 
-## Chapter 28
+## Chapter 30
 
 **I1.** One added space changes the whole hash. So if any input of a build changes,
 its path changes too, and two paths with the same name were made from the same inputs. Nix

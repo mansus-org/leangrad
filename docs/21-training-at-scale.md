@@ -86,7 +86,7 @@ the spread between seeds before concluding anything from one run.
 
 ## The rest of the list
 
-These all show up in `python/llm/distill.py` (chapter 24):
+These all show up in `python/llm/distill.py` (chapter 26):
 
 - **AdamW** is Adam with weight decay (a pull toward zero), applied to weight
   matrices only.

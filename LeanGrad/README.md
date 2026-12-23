@@ -2,7 +2,7 @@
 
 The autodiff engine and its GPU planner. Pure Lean: `lake build` compiles it
 without any GPU toolchain. (Running on a GPU needs `nix-shell`; see the readme.)
-New to Lean? Read [chapter 27 of the book](../docs/27-lean.md) first.
+New to Lean? Read [chapter 29 of the book](../docs/29-lean.md) first.
 
 Read the files in this order; each depends only on the ones before:
 

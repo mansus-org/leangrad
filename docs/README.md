@@ -13,7 +13,8 @@ in small files of your own, then read the real one and add an operation to it.
 In Part II you give that operation a GPU kernel and teach the compiler to fuse
 it. In Part III you build a tokenizer, attention, a model that learns to copy,
 Adam, a cache and a reinforcement learner before opening the full-size
-versions. Chapters with a section called *Build it* have a complete program in
+versions, and small working copies of the parts inside DeepSeek-V4 and
+LongCat-2.0. Chapters with a section called *Build it* have a complete program in
 them, with the output we got. Type it, run it, and break it.
 
 Work through it in order. For each chapter, read the files it names, run the
@@ -64,23 +65,25 @@ type were run again from the finished text. The full record is in [How this book
 20. [Building a transformer from ops](20-building-a-transformer.md)
 21. [Training at scale](21-training-at-scale.md)
 22. [Generating text](22-generating-text.md)
-23. [Reinforcement learning](23-reinforcement-learning.md)
-24. [Fine-tuning and distilling a real model](24-distilling-a-real-model.md)
-25. [Rewards a program can check](25-verifiable-rewards.md)
-26. [A System One model](26-a-system-one-model.md)
+23. [Modern attention](23-modern-attention.md)
+24. [Experts, streams and drafts](24-experts-and-connections.md)
+25. [Reinforcement learning](25-reinforcement-learning.md)
+26. [Fine-tuning and distilling a real model](26-distilling-a-real-model.md)
+27. [Rewards a program can check](27-verifiable-rewards.md)
+28. [A System One model](28-a-system-one-model.md)
 
 ### Part IV: The tools around the work
 
-27. [Lean, for this repository](27-lean.md)
-28. [Reproducible environments: Nix and uv](28-nix-and-uv.md)
-29. [How the repository fits together](29-how-the-repository-fits.md)
-30. [What's next, in order](30-whats-next.md)
+29. [Lean, for this repository](29-lean.md)
+30. [Reproducible environments: Nix and uv](30-nix-and-uv.md)
+31. [How the repository fits together](31-how-the-repository-fits.md)
+32. [What's next, in order](32-whats-next.md)
 
 [Glossary](glossary.md)
 
 The engine exists twice, in Lean and in Python, and the two produce the same
 tapes and numbers node for node (every op is checked by both `lake exe check`
-and the Python tests). The transformer examples are in Python. Chapters 24 to 26
+and the Python tests). The transformer examples are in Python. Chapters 26 to 28
 use PyTorch on real models of 0.5B and 0.8B parameters (and llama.cpp for a
 35B teacher): the same ideas at a scale our engine can't reach.
 

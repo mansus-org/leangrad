@@ -170,7 +170,7 @@ chain rule, and forgetting it is a classic bug.
   for an N-parameter LLM: 2N forward, 4N backward.
 - **Memory:** VJPs read forward values (`sigmoidBack` reads s, `mul` reads the
   other factor). Every such value stays alive until the backward pass uses it.
-  In LLM training these **activations** dominate memory. Chapter 24 trades them
+  In LLM training these **activations** dominate memory. Chapter 26 trades them
   for recomputation (activation checkpointing).
 
 ## Warm-ups

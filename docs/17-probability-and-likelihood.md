@@ -54,7 +54,7 @@ truth. The difference is the **Kullback-Leibler divergence**:
 It is 0 only when p = q, and it is the price of having the wrong model. Keep
 two things in mind. It isn't symmetric: KL(q ‖ p) and KL(p ‖ q) differ. And it
 becomes infinite when p says "impossible" about something that does happen. KL
-returns twice: as a leash in chapter 23 and as the loss in chapter 24.
+returns twice: as a leash in chapter 25 and as the loss in chapter 26.
 
 An example, with the truth q = (1/2, 1/4, 1/4) and a model that guesses
 uniformly, p = (1/3, 1/3, 1/3):
@@ -104,7 +104,7 @@ use the cross-entropy and not the squared error.
 
 ## The gradient of an average you can only sample
 
-One more tool, for chapter 23. Suppose tokens are drawn from the model's own p,
+One more tool, for chapter 25. Suppose tokens are drawn from the model's own p,
 each earns a reward r_i, and we want to raise the average reward Σ p_i r_i. Its
 gradient is Σ r_i ∇p_i. With a huge vocabulary we can't compute the sum, only
 draw samples. But ∇p_i = p_i ∇log p_i (the derivative of a logarithm,

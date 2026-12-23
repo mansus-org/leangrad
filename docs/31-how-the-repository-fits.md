@@ -1,4 +1,4 @@
-# 29. How the repository fits together
+# 31. How the repository fits together
 
 Follow one training step of the perceptron through every layer:
 

@@ -1,4 +1,4 @@
-# 27. Lean, for this repository
+# 29. Lean, for this repository
 
 Lean 4 is a programming language and a proof assistant. You can write a
 program in it, and also state and prove facts about that program, and the
@@ -127,7 +127,7 @@ and treat rounding separately.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-29).
 
 - **P1.** Differentiate x·x + 3·x with the rules of `diff`, writing down every term,
   zeros and ones included. Then apply the rules of `simplify`. What is left, and what

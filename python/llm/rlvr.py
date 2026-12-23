@@ -1,4 +1,4 @@
-"""Chapter 25 (docs/25-verifiable-rewards.md): reinforcement learning with verifiable rewards.
+"""Chapter 27 (docs/27-verifiable-rewards.md): reinforcement learning with verifiable rewards.
 
 An ordinary small chat model (Qwen2.5-0.5B-Instruct) practises grade-school
 maths (GSM8K). Nobody shows it a worked solution. It writes several attempts at
