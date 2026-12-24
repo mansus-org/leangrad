@@ -9,8 +9,8 @@ C = A·B for n × n matrices, on the same GPU:
 
 A product does 2n³ floating-point operations (n³ multiplies, n³ adds) on 3n²
 numbers, so unlike chapter 14's matrix-vector work it is compute-bound: the
-number to watch is GFLOP/s, against the GPU's peak. Every result is checked
-against numpy first.
+number to watch is GFLOP/s, against the GPU's peak. After timing, the tiled
+kernel's result is compared with numpy's, and its error printed next to its speed.
 
 Inside nix-shell, from python/:  uv run --group bench bench/gemm.py [--device 0]
 """

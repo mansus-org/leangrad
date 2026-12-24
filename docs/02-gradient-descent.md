@@ -1,42 +1,50 @@
 # 2. Derivatives and gradient descent
 
-How do you make L smaller when you can't see the shape of the function?
-Locally, by feel: try to find which direction is "downhill" and take a small
-step that way.
+Chapter 1 left the untrained neuron at a loss of 0.091368 and the teacher at 0.
+Closing that gap means making L smaller without being able to see the shape of
+the function. Someone coming down a hill in thick fog solves the same problem
+by feeling which way the ground slopes underfoot, taking a small step downhill,
+and feeling again.
 
 The **derivative** of a function at a point is its slope there: how much the
 output changes per unit change of the input, for very small changes. For
 f(w) = w², the slope at w = 3 is 6: nudging w from 3 to 3.001 changes f by
-about 0.006.
+about 0.006 (from 9 to 9.006001, if you want every digit).
 
-With many parameters, each has its own slope: the **partial derivative**
-∂L/∂wᵢ is how L changes when only wᵢ moves. Together, the partial derivatives
-of all parameters form the **gradient**, written ∇L or ∂L/∂w. It has the same
-shape as the parameters, and it points in the direction in which L *increases*
-fastest. So stepping against it decreases L fastest:
+With many parameters, each has a slope of its own. The **partial derivative**
+∂L/∂wᵢ (read "the partial derivative of L with respect to wᵢ"; the curly ∂
+says that everything else is held still) is how L changes when only wᵢ moves.
+Together, the partial derivatives of all the parameters form the **gradient**,
+written ∇L or ∂L/∂w. It has the same shape as the parameters, and it points in
+the direction in which L *increases* fastest, which means that stepping against
+it decreases L fastest:
 
     w ← w − lr · ∂L/∂w            (gradient descent)
 
-`lr`, the **learning rate**, is the step size. Too small and training crawls;
-too large and each step overshoots the valley and L goes up instead (change
-`lr` in [`Examples/Perceptron.lean`](../Examples/Perceptron.lean) or in
-[`python/examples/perceptron.py`](../python/examples/perceptron.py) to 40 and watch the loss). The perceptron
-uses lr = 4; the language model of chapter 20 uses Adam (chapter 21) with
-3·10⁻³.
+`lr`, the **learning rate**, is the step size. With too small a step training
+crawls, and with too large a one each step overshoots the valley and L goes up
+instead of down (change `lr` in
+[`Examples/Perceptron.lean`](../Examples/Perceptron.lean) or in
+[`python/examples/perceptron.py`](../python/examples/perceptron.py) to 40 and watch the loss). The
+right value depends on the loss (the next section works out how): the
+perceptron uses lr = 4, and the language model of chapter 20 uses Adam
+(chapter 21) with 3·10⁻³.
 
 <!-- figure: descent | Gradient descent on L(w) = (w − 3)² + 1, starting from w = 0 with learning rate 0.3. Each step moves against the slope, so the steps shrink as the curve flattens near the minimum. The values are computed, not sketched. -->
 
-Why does it work? Near a point, any smooth function looks like a straight
-line (that's what having a derivative means): L(w + δ) ≈ L(w) + ∇L · δ. With
-δ = −lr·∇L, the change is −lr·|∇L|², negative for small lr. Repeat until the
-gradient is (nearly) zero: a minimum, or at least a flat spot.
+Why does a step against the gradient lower L? Up close, any smooth function
+looks like a straight line (that is what having a derivative means), so for a
+small step δ, L(w + δ) ≈ L(w) + ∇L · δ. Choose δ = −lr·∇L and the change is
+−lr·|∇L|², where |∇L|² is the sum of the squared partial derivatives: negative
+for small lr, whichever way the gradient points. Repeat until the gradient is
+(nearly) zero, and you have reached a minimum, or at least a flat point.
 
-## How big a step
+## Step size
 
-The straight-line picture is only good near the point. What limits the step
-is **curvature**: how fast the slope itself changes. The figure's function
-shows it exactly. For L(w) = (w − 3)² + 1 the slope is 2(w − 3), so one step
-gives
+The straight-line picture is only good near the point, and what limits the step
+is **curvature**: how fast the slope itself changes. The figure's function lets
+us work this out exactly. For L(w) = (w − 3)² + 1 the slope is 2(w − 3), so one
+step gives
 
     w − 3  ←  (w − 3) − lr · 2(w − 3)  =  (1 − 2·lr) · (w − 3)
 
@@ -50,18 +58,19 @@ Every step multiplies the distance to the minimum by the same factor,
 | 0.9 | −0.8 | 2.678: jumps across the minimum each time, still converges |
 | 1.1 | −1.2 | −15.58: each jump lands further away |
 
-The rule for a parabola with curvature c (its second derivative, here 2) is
-that descent converges when lr < 2/c. A real loss has a different curvature in
-every direction, and one learning rate has to suit them all: the steepest
-direction sets the largest lr that is stable, and the flattest one then crawls.
-That mismatch, called **ill-conditioning**, is what momentum and Adam
-(chapter 21) are designed to soften.
+For a parabola with curvature c (its second derivative, the slope of the slope:
+here 2), descent converges when lr < 2/c. A real loss has a different curvature
+in every direction, and a single learning rate has to suit them all: the most
+curved direction sets the largest lr that is stable, and the least curved one
+then crawls along at that rate. The mismatch is called **ill-conditioning**,
+and momentum (at the end of this chapter) and Adam (chapter 21) are designed to
+soften it.
 
-## Which minimum?
+## Minima and saddle points
 
 A parabola has one minimum, and downhill leads there. The loss of a neural
-network, as a function of all its weights, is not a parabola. The gradient is
-zero in three kinds of places:
+network, seen as a function of all its weights, is nothing like a parabola, and
+its gradient is zero at more than one kind of point:
 
 - a **minimum**, where every direction goes up. It may be *local*: lower points
   can exist elsewhere;
@@ -69,31 +78,33 @@ zero in three kinds of places:
 - a **saddle point**, up in some directions and down in others, like the middle
   of a horse's saddle.
 
-People long worried about bad local minima. For large networks that turned out
-to be the smaller problem, and there is an intuition for it. To be a minimum, a
-flat point must curve up in *every* direction. If each of a million directions
-were a coin toss, that would almost never happen. Dauphin et al. (2014) argue
-that most of the flat points you meet at a high loss are saddles. Gradient
-descent slows down near one, but any small push toward a downhill direction
-grows.
+For a long time the worry was bad local minima, valleys that trap training far
+above the best answer, and for large networks they turned out to be the smaller
+problem. The intuition comes from counting directions: a flat point is a
+minimum only if it curves up in *every* direction, and if each of a million
+directions were a coin toss, that would happen about as often as a million
+coins all landing heads. Dauphin et al. (2014) argue that most of the flat
+points you meet at a high loss are saddles instead. Gradient descent slows down
+near a saddle, but any small push toward a downhill direction grows.
 
-What you get in practice isn't *the* lowest point. It is a point that is low
-enough, and which one depends on where you start. Two trainings from different
-random weights end with different weights and about the same loss.
+What training finds in practice is a point that is low enough, and not
+necessarily *the* lowest one. Which point it finds depends on where it starts:
+two training runs from different random weights end with different weights and
+about the same loss.
 
 ## Build it: gradient descent by hand
 
-For one neuron the gradient can be worked out on paper. Write s = σ(z) for
-the predictions. Moving z changes the loss through s, and the slope of the
-sigmoid is s(1 − s), so
+For one neuron, the gradient can be worked out on paper. Write z = X·w + b, and
+s = σ(z) for the predictions. Moving z changes the loss through s, and the
+slope of the sigmoid is s(1 − s), so
 
     ∂L/∂z = 2/B · (s − y) · s · (1 − s)        one number per example
     ∂L/∂w = Xᵀ · ∂L/∂z                          each weight moves every z through its column of X
     ∂L/∂b = sum of ∂L/∂z                        b moves every z equally
 
-Chapter 5 derives these steps properly. For now, the point is that we
-don't need to trust them: a slope can always be measured by nudging. Save as
-`python/mine/descend.py`:
+Chapter 5 derives these steps properly. For now you don't have to trust them,
+because a slope can always be measured by nudging, and the program below does
+both. Save it as `python/mine/descend.py`:
 
 ```python
 import numpy as np
@@ -120,8 +131,10 @@ if __name__ == "__main__":
     print("learned", w.round(3), round(b, 3))
 ```
 
-`gradient` is the formula, `nudged` measures the same slopes by moving one
-parameter at a time, and the loop at the end is all of training.
+`gradient` is the three formulas above, written in numpy. `nudged` measures the
+same slopes by moving one parameter at a time a little each way (chapter 6
+calls this *central differences*). Training itself is the last two lines of
+the loop.
 
 ```
 $ uv run mine/descend.py
@@ -135,25 +148,29 @@ step 1000  loss 7.17e-32
 learned [ 1.5 -2.   0.5] 0.5
 ```
 
-The two agree to about ten digits, and training recovers the teacher's
-weights from the data alone. Notice also the signs: ∂L/∂w₁ is negative, so
-descent *increases* w₁, toward the teacher's 1.5.
+The formula and the nudging agree to about ten digits. In 1,000 steps the loss
+falls from 9.14e-02 to 7.17e-32, and training recovers the teacher's weights
+from the data alone. Look at the signs, too: ∂L/∂w₁ is negative, so descent
+*increases* w₁, toward the teacher's 1.5.
 
-`nudged` needs two loss evaluations per parameter: 8 here, and two million for
-a model with a million parameters, per step. `gradient` costs about as much as
-one or two evaluations however many parameters there are. That gap is why the
-next chapters exist.
+Nudging is too slow to train with. `nudged` needs two loss evaluations per
+parameter: 8 here, and two million per step for a model with a million
+parameters. `gradient` costs about as much as one or two evaluations, however
+many parameters there are. Closing that gap for any model is the job of
+chapters 4 and 5, which build a program that computes what `gradient` computes,
+working from the code of the loss instead of from a formula on paper.
 
 ## A gradient from a few examples
 
-L is an average over all examples, so its exact gradient needs all of them. For
-a language model that would be trillions of tokens for one step. Instead, take a
-random handful, a **mini-batch**, and use the gradient of its loss. This is
-**stochastic gradient descent** (SGD).
+L is an average over all the examples, so its exact gradient needs every one of
+them, and for a language model that would mean trillions of tokens for a single
+step. Instead, take a random handful, a **mini-batch**, and use the gradient of
+its loss. This is **stochastic gradient descent** (SGD); "stochastic" is a long
+word for random.
 
-It works because the average of a random sample is right on average: the
-mini-batch gradient is the true one plus noise, and the noise has no preferred
-direction. Its size falls as 1/√B, where B is the batch size. Save as
+It works because a random sample gets the average right on average: the
+mini-batch gradient is the exact one plus noise with no preferred direction,
+and the size of that noise falls as 1/√B, where B is the batch size. Save as
 `python/mine/noise.py`:
 
 ```python
@@ -195,32 +212,42 @@ batch     64,   60 steps:     3,840 examples read, distance to the teacher 1.1e-
 batch     64, 2000 steps:   128,000 examples read, distance to the teacher 2.6e-15
 ```
 
-16 times more examples make the gradient 4 times more accurate. That is a bad
-bargain. After 60 steps, batches of 64 are about as far as the full gradient,
-having read 1,500 times fewer examples. For the price of one exact step you can take 1,500 rough ones.
+16 times more examples make the gradient 4 times more accurate (the error goes
+from 39.7% to 10.1%, and again from 10.1% to 2.5%). That is the 1/√B at work,
+and it makes extra examples a poor bargain; the three training runs show what
+to do instead. After 60 steps, batches of 64 are about as close to the teacher
+as the exact gradient, having read 1,500 times fewer examples. For the price of
+one exact step you can take 1,500 rough ones. Take 2,000 and you end 2.6e-15
+from the teacher, having read 128,000 examples: about 47 times fewer than the
+60 exact steps read to get within 1.0e-01.
 
-Two remarks. With *one* example, the noise is larger than the gradient itself,
-and the steps still go the right way on average. And here SGD reaches the exact
-answer because the teacher fits every example perfectly, so the noise fades as
-we get close. With real data it doesn't fade. The weights end up jittering
-around the minimum, and the cure is to lower the learning rate toward the end of
-training (chapter 21).
+With *one* example the noise is larger than the gradient itself (an error of
+161.2%), and still the steps go the right way on average. Here SGD even reaches
+the exact answer, but only because the teacher fits every example perfectly, so
+the noise fades as we get close. With real data it doesn't fade: the weights
+end up jittering around the minimum, and the cure is to lower the learning rate
+toward the end of training (chapter 21).
 
-Large batches have another advantage: a GPU does 64 examples nearly as fast as
-one (Part II). In practice, the batch size is mostly a question of hardware.
+Large batches have one more thing going for them: a GPU does 64 examples nearly
+as fast as one (Part II). In practice, the batch size is mostly a question of
+hardware.
 
 ## Momentum
 
-Picture a long, narrow valley: steep across, gentle along. The steep direction
-forces a small learning rate, and then progress along the valley is slow.
-**Momentum** keeps a running sum of past gradients and follows that:
+In two dimensions, an ill-conditioned loss (see *Step size*) is a long, narrow
+valley, steep across and gentle along. The steep direction forces a small
+learning rate, and with a small learning rate the progress along the valley is
+slow. **Momentum** keeps a running sum of past gradients and follows the sum
+instead of the latest gradient:
 
     v ← β·v + ∂L/∂w
     w ← w − lr · v
 
-Across the valley the gradients change sign from step to step and cancel in the
-sum. Along the valley they agree and add up. If the gradient stayed the same
-forever, v would grow to 1/(1 − β) times the gradient: 10 times for β = 0.9.
+At every step the old sum shrinks by the factor β (a number between 0 and 1)
+before the new gradient joins it. Across the valley the gradients change sign
+from step to step and cancel in the sum; along the valley they agree and pile
+up. If the gradient stayed the same forever, v would grow to 1/(1 − β) times
+the gradient: 10 times for β = 0.9.
 
 Save as `python/mine/valley.py`. One direction is curved 100 times more than the
 other:
@@ -255,11 +282,13 @@ momentum 0.8:   60 steps at the best learning rate, 0.020
 momentum 0.9:  116 steps at the best learning rate, 0.025
 ```
 
-Each line uses the best learning rate for its β. Momentum needs six times fewer
-steps, at the cost of one more number per parameter. For such a valley, with a
-ratio κ between the curvatures, plain descent needs a number of steps that grows
-like κ, and well-tuned momentum one that grows like √κ. Too much momentum is bad
-too: at 0.9 the ball swings back and forth before it settles.
+Each line uses the best learning rate for its β. Momentum at β = 0.8 needs six
+times fewer steps than plain descent, 60 instead of 385, and costs one more
+stored number per parameter (its entry of v). For such a valley, with a ratio κ
+between the curvatures (here κ = 100), plain descent needs a number of steps
+that grows like κ, and well-tuned momentum one that grows like √κ. Too much
+momentum hurts, though: at 0.9 the weights swing from one wall of the valley to
+the other before they settle, and take 116 steps, against 60 at 0.8.
 
 Adam (chapter 21) uses this idea and adds a second one: a separate step size for
 each parameter.
@@ -279,7 +308,7 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-2).
 
 ## Exercises
 
-1. Train for 200 steps with lr = 0.1, 1, 4, 16, 64 and 256. We measured
+1. Train for 200 steps with lr = 0.1, 1, 4, 16, 64 and 256. I measured
    final losses of 1.8e-02, 1.0e-04, 9.1e-10, 3.3e-31, 5.5e-03 and 3.4e-02.
    Explain the shape of that list with the table above.
 2. Start from `w = np.full(3, 20.0)`. Why does training barely move at first?

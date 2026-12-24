@@ -15,12 +15,13 @@ style, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
 - **What it is:** the main document of the project: the book and every
   source file, generated from `docs/` and the code (`site/build.py`),
   so the site never disagrees with either.
-- **Personality:** patient, exact, plain-spoken. It explains; it never sells.
+- **Personality:** patient, exact and personal: one author talking, with
+  asides and a dry sense of humour. It explains; it never sells.
 - **Identity motif:** the book's visual grammar for computation. In every
   diagram about a computation, the forward direction is drawn in ink and the
   backward direction (gradients) in the accent colour, and nothing else is.
-  It recurs in chapters 2, 5, 25 and 27 (gradient descent, the tape,
-  distillation and GRPO).
+  It recurs in chapters 2, 5, 25 and 27 (gradient descent, the tape, GRPO
+  and distillation).
 
 ## Palette (two core colours and one accent; neutrals don't count)
 

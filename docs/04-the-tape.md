@@ -8,16 +8,18 @@ Read it in either language; the two match node for node.
 - **Lean:** [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean) (`Op`, `Node`, then the builders from `input` on)
 - **Python:** [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py) (`Node`, then the methods of `Tape`)
 
-In chapter 2 we derived a gradient on paper. Doing that by hand for every model
-would be miserable. A program can do it instead, exactly, from the code that
-computes the loss: **automatic differentiation**. But to differentiate a
-computation, a program needs the computation as a value it can inspect, not
-just its result.
+In chapter 2 we derived a gradient on paper, for one neuron. Doing that by hand
+for every model would be miserable (and for a transformer, a career). A
+program can do it instead, exactly, from the code that computes the loss; that
+is **automatic differentiation**. To differentiate a computation, though, the
+program has to see it, as a value it can inspect, and an ordinary numpy program
+keeps no such value: chapter 1's neuron hands you 0.091368 and no record of how
+it got there.
 
 ## The idea
 
 LeanGrad records a **tape**: an array of nodes, where each node is an
-operation plus the *numbers* of the earlier nodes it reads. This is the
+operation plus the *numbers* of the earlier nodes it reads. Here is the
 perceptron, `L = mean((σ(X·w + b) − y)²)`:
 
 ```
@@ -35,25 +37,29 @@ perceptron, `L = mean((σ(X·w + b) − y)²)`:
 %11 = scale 0.003906 %10 : []    loss = mean(d²)
 ```
 
-`%4` is node 4. Each line ends with the shape of its result. The same format
-has many names: Wengert list, SSA (static single assignment), jaxpr in JAX, FX
-graph in PyTorch's compiler.
+`%4` is node 4, and each line ends with the shape of its result (`[]` for a
+scalar, as in chapter 3). The format appears in a 1964 paper by Wengert (in the
+further reading) and goes by several names: Wengert list (after him), SSA
+(static single assignment), jaxpr in JAX, and FX graph in PyTorch's compiler.
 
-Three properties make it useful:
+A node's number is its identity. In `%9 = mul %8 %8` the two reads are of one
+value, and the backward pass relies on that (chapter 5). The numbering also
+gives the tape its order, which is a **topological sort** by construction: a
+node can only name nodes that already exist, so every node comes after
+everything it reads (that is what *topological* means here), cycles can't
+exist, and evaluating in array order is always valid.
 
-- **The index is the identity.** `%8` read twice is one value read twice. The
-  backward pass relies on this (chapter 5).
-- **Order is a topological sort, by construction.** A node can only name nodes
-  that already exist, so cycles can't exist and evaluating in array order
-  is always valid.
-- **Nodes are tensor ops.** micrograd builds one node per scalar operation:
-  about 268 million nodes for `X·w` at the benchmark's size (a multiply and an
-  add per entry of X). Here it is one node, which becomes one GPU kernel
-  (chapter 13) or part of one (chapter 15).
+The nodes are whole tensor operations, and that keeps the tape short.
+micrograd, Karpathy's tiny autodiff library (in the further reading), builds
+one node per scalar operation, so for `X·w` at the size of chapter 14's
+benchmark it needs about 268 million of them: a multiply and an add per entry
+of X. Here `X·w` is one node, `%4`, which becomes one GPU kernel (chapter 13) or part
+of one (chapter 15).
 
 ## Build it: a tape and its interpreter
 
-Your own version fits on a page. Save as `python/mine/mytape.py`:
+Your own version fits on a page. Save it as `python/mine/mytape.py`, in the
+same folder as chapter 1's neuron, which it imports:
 
 ```python
 import numpy as np
@@ -114,17 +120,14 @@ if __name__ == "__main__":
     print(f"tape: {vals[loss]:.6f}   by hand: {n.loss(n.w, n.b):.6f}")
 ```
 
-There are three pieces, and LeanGrad has the same three:
-
-- **The builders** (`add`, `matvec`, …) compute nothing. They append a node and
-  return its number. When `build` says `t.matvec(X, w)`, `X` and `w` are the
-  integers 0 and 2.
-- **`run`** goes through the list once, in order, and keeps every result in
-  `vals`. Because a node only reads earlier nodes, its inputs are always
-  ready.
-- **`build`** is the model. It looks like the numpy version and does
-  something quite different: it returns a description of the computation, which
-  we can run, print, transform, or hand to a GPU.
+Each piece of the file has a counterpart in LeanGrad. The builders (`add`,
+`matvec`, …) compute nothing: each one appends a node and returns its number, so
+when `build` says `t.matvec(X, w)`, `X` and `w` are the integers 0 and 2. The
+computing happens in the interpreter, `run`, which goes through the list once,
+in order, and keeps every result in `vals`; because a node only reads earlier
+nodes, its inputs are always ready. And `build` is the model. It looks like the numpy
+version and does something else entirely: it returns a description of the
+computation, which we can run, print, transform, or hand to a GPU.
 
 ```
 $ uv run mine/mytape.py
@@ -143,29 +146,31 @@ $ uv run mine/mytape.py
 tape: 0.091368   by hand: 0.091368
 ```
 
-The same twelve nodes as LeanGrad's, and the same loss as chapter 1.
+Both numbers on the last line are 0.091368, the loss chapter 1 printed for the
+untrained neuron, and the tape has twelve nodes, as LeanGrad's does. The 64 in
+`expand` and the 0.015625 (1/64) in `scale` differ from LeanGrad's 256 and
+0.003906 only because chapter 1's data has 64 examples.
 
 ## The real one
 
-Open `python/src/leangrad/tape.py` next to yours. It differs in three ways:
+Open `python/src/leangrad/tape.py` next to yours. It has more operations, for
+the transformer of Part III, and its leaves come in two kinds: `input` for data
+and `param` for what we train.
 
-- It has more operations, for the transformer of Part III.
-- Leaves come in two kinds, `input` (data) and `param` (what we train).
-- Every node has a shape, checked by the builder. In yours, a wrong shape shows
-  up as a numpy error when the tape runs, or worse, broadcasts into a wrong
-  answer. In LeanGrad it is an error on the line that recorded the node, so
-  every executor can trust the shapes.
-
-A builder in the real file is as short as yours:
+Every node in it also has a shape, checked by the builder. In yours, a wrong
+shape shows up as a numpy error when the tape runs, or worse, broadcasts into a
+wrong answer. In LeanGrad it is an error on the line that recorded the node, so
+every executor can trust the shapes. A builder in the real file is as short as
+yours, shape and all:
 
 ```python
 def sigmoid(self, a: Var) -> Var:
     return self._emit("sigmoid", (a,), self.shape(a))
 ```
 
-In Lean, the builders run in `Trace := StateT Tape (Except String)`: a *state
-monad* that passes the tape along from line to line and stops at the first bad
-shape (chapter 31 explains the notation).
+In Lean, the builders run in `Trace := StateT Tape (Except String)`, a *state
+monad*, which passes the tape along from line to line (the job your `t` does in
+Python) and stops at the first bad shape. Chapter 31 explains the notation.
 
 ```lean
 def perceptron (B n : Nat) : Trace (Var × Array Var) := do
@@ -174,18 +179,20 @@ def perceptron (B n : Nat) : Trace (Var × Array Var) := do
   let z ← add (← matvec X w) (← expand b [B])
 ```
 
-## How others do it
+## PyTorch and JAX
 
-- **PyTorch** records its autograd graph as you run eager code (define-by-run).
-  The graph lives in C++ objects hanging off the tensors, not in a list you
-  can print. `torch.compile` re-traces Python into an FX graph, which is a
-  tape like this one.
-- **JAX** traces a function with abstract values into a *jaxpr*. A jaxpr is an
-  SSA list of primitive ops, close to this tape. `grad`, `jit` and `vmap` are
-  transformations of jaxprs.
+PyTorch records its autograd graph as you run eager code (define-by-run). The
+graph lives in C++ objects hanging off the tensors, not in a list you can
+print, though `torch.compile` re-traces Python into an FX graph, which is a
+tape like this one.
 
-LeanGrad's tape is the JAX design at toy scale. Everything after this chapter
-is a function from tapes to tapes, or from tapes to GPU work.
+JAX traces a function with abstract values into a *jaxpr*, an SSA list of
+primitive ops close to this tape, and `grad`, `jit` and `vmap` are
+transformations of jaxprs. LeanGrad's tape is the JAX design at toy scale.
+
+Everything after this chapter is a function from tapes to tapes, or from tapes
+to GPU work. The first is the backward pass of chapter 5, which reads the tape
+you just built and appends to it the nodes that compute the gradient.
 
 ## Warm-ups
 

@@ -73,7 +73,7 @@ Every directory has a README saying what's inside and in what order to read it.
 
 | path | what |
 |---|---|
-| `docs/` | the book: `README.md` (start here), chapters `01` to `30`, the answers to the warm-ups, the glossary, and how it was checked |
+| `docs/` | the book: `README.md` (start here), chapters `01` to `34`, the answers to the warm-ups, the glossary, and how it was checked |
 | `LeanGrad/` | the engine in Lean: tape, autodiff, CPU reference, gradient check, GPU planner, fusion, backends |
 | `Examples/` | `Perceptron.lean` (the pipeline end to end) and `Check.lean` (every op, checked) |
 | `gpu/` | the Vulkan runtime (`tape_vk.c`), the Lean FFI glue, and every kernel (`kernels/`) |

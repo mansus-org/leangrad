@@ -5,20 +5,26 @@ then `python/examples/generate.py`.
 **Run:** `cd python && uv run examples/generate.py` (after chapter 20's
 `examples/transformer.py` has saved a model).
 
-To generate text, a model **decodes** autoregressively. It reads the text so
-far, produces probabilities for the next token, **samples** one, appends it,
-and repeats.
+Chapter 20's model can already write, by rerunning its whole 128-character
+window for every new character, and the measurements at the end of this chapter
+put that at 987 tokens per second (its tokens are characters). This chapter
+takes the same model to 6,355 tokens per second, and on the way meets the limits
+that decide how fast any model can write. To generate text, a model **decodes**
+autoregressively: it reads the text so far, produces probabilities for the next
+token, **samples** one, appends it, and goes round again.
 
-**Sampling.**
-- *Greedy* (always the most likely token) is repetitive.
-- *Temperature* divides the logits before softmax: below 1 it sharpens the
-  distribution, above 1 it flattens it.
-- *Top-k* and *top-p* keep only the most likely tokens.
+To pick the token, a decoder can take the most likely one every time (*greedy*
+decoding), which gives repetitive text. *Temperature* (chapter 20) divides the
+logits before the softmax; below 1 it sharpens the distribution, and above 1 it
+flattens it. *Top-k* and *top-p* keep only the most likely tokens, the k
+likeliest or the fewest whose probabilities add up to p, and sample among those.
 
-**The KV cache.** In a causal transformer, an earlier token's keys and values
-never change. So instead of rerunning the whole sequence for each new token,
-keep them in a cache, and process only the new token, attending over the
-cache. The work per token drops from a whole sequence's worth to one token's.
+Rerunning the whole sequence for every new token repeats work, because in a
+causal transformer an earlier token's keys and values never change: the causal
+mask of chapter 19 lets them depend only on the tokens up to it. A decoder can
+keep them in a **KV cache** instead, run only the new token through the model,
+and let it attend over the cache. The work per token drops from a whole
+sequence's worth to one token's.
 
 ## Build it: a cache
 
@@ -54,16 +60,18 @@ token 4: cache (5, 8), difference 4.4e-16
 token 5: cache (6, 8), difference 1.8e-15
 ```
 
-The answers are those of the full computation, to the last digits of
-float64. There is no mask: the future isn't in the cache yet. And
-each step computes one query, one key and one value, however long the text is.
+The largest difference is 1.8e-15: the cached answers are those of the full
+computation, to the last digits of float64. There is no mask, because there is
+nothing to hide; the future isn't in the cache yet. Each step computes one
+query, one key and one value, however long the text is, while the cache gains
+one row per token.
 
 <!-- figure: kvcache | One decoding step with a KV cache. The new token's query is compared with every cached key, the softmax of those scores weights the cached values, and only row t (the new token's key and value) is computed this step. -->
 
 ## Build it: better sampling
 
-`sample` in `python/src/leangrad/infer.py` knows about temperature. Add top-k.
-Save as `python/mine/topk.py`:
+`sample` in `python/src/leangrad/infer.py` knows about temperature and nothing
+else. This version adds top-k; save it as `python/mine/topk.py`:
 
 ```python
 import numpy as np
@@ -95,28 +103,32 @@ T=2.0  top_k=None:  [0.429  0.2597 0.1607 0.0925 0.0581]
 T=1.0  top_k=2:  [0.7325 0.2675 0.     0.     0.    ]
 ```
 
-Temperature moves probability between tokens but never removes one. With
-248,000 tokens in a vocabulary, the unlikely ones are so many that *together*
-they come up often, and one absurd token can derail a whole text. Top-k cuts
-them off. Once it works, move the two new lines into `infer.py`, and give
-`generate` a `top_k` to pass on.
+At temperature 2.0, the least likely of the five tokens still comes up 581
+times in 10,000 draws. Temperature moves probability between tokens but never
+removes any, and with 248,000 tokens in a vocabulary the unlikely ones are so
+many that *together* they come up often; one absurd token can derail a whole
+text. Top-k cuts them off, and with k = 2 the last three tokens are never drawn.
+Once it works, move the two new lines into `infer.py`, and give `generate` a
+`top_k` to pass on.
 
-## What a token costs
+## The cost of a token
 
-One token's work is one row through every weight matrix. Each weight is read
-once, and used for one multiplication and one addition. Compare that with
-training, where each weight, once read, serves thousands of tokens. By chapter
-8's roofline, generating is limited by *memory*, and there is a rule of thumb:
+Decoding does little arithmetic per token and is slow all the same, because by
+chapter 8's roofline it is limited by *memory*. One token's work is one row
+through every weight matrix: each weight is read once, and used for one
+multiplication and one addition. In training, by contrast, each weight, once
+read, serves thousands of tokens. For decoding, that gives a rule of thumb:
 
     tokens per second  ≤  bandwidth / size of the weights
 
-A model of 8 billion parameters at 4.5 bits each is 4.5 GB. With 200 GB/s of
-bandwidth, it can't write more than 44 tokens per second, on any amount of
-arithmetic hardware.
+A model of 8 billion parameters at 4.5 bits each (a quantized format, explained
+in *Making weights smaller*) is 4.5 GB. With 200 GB/s of bandwidth, it can't
+write more than 44 tokens per second, whatever arithmetic hardware sits next to
+the memory.
 
 Reading the prompt is another matter. All its tokens are known, so they go
-through together, as in training. The two phases have names, and different
-limits:
+through together, as in training, and each weight read serves all of them. The
+two phases have their own names and their own limits:
 
 | | **prefill** (read the prompt) | **decode** (write the answer) |
 |---|---|---|
@@ -125,62 +137,73 @@ limits:
 | 1,000 tokens, 8B model | 16 TFLOP: 0.8 s at 20 TFLOP/s | 22.5 s at 44 tokens/s |
 | what you notice | the wait for the first word | the speed of the writing |
 
-If decoding wastes arithmetic, give it more to do per read. **Batching** decodes
-many requests at once and shares each read of the weights. Sixteen requests take
-hardly longer than one, until the arithmetic becomes the limit: in this example
-20 TFLOP/s divided by 16 GFLOP per token is 1,250 tokens per second, or 28
-requests at full speed. (Each request also reads its own cache, so in practice
-it is fewer.)
+If decoding leaves the arithmetic idle, give it more to do per read.
+**Batching** decodes many requests at once, so that they share each read of the
+weights, and sixteen requests take hardly longer than one. The batch can grow
+until the arithmetic becomes the limit: in this example, 20 TFLOP/s divided by
+16 GFLOP per token is 1,250 tokens per second, or 28 requests at full speed.
+(Each request also reads its own cache, so in practice the number is smaller.)
 
-Requests don't start and end together, though. A server that waits for the whole
-batch to finish leaves the short ones' places empty. So serving systems rebuild
-the batch after *every token*: finished requests leave, new ones enter
-(**continuous batching**). A newcomer's long prefill would make everyone else
-stutter, so it is cut into pieces that run along with the others' decoding. And
-because nobody knows how long an answer will get, the cache isn't reserved in
-advance but handed out in pages, like an operating system's memory.
+Requests don't start and end together, though. Suppose fifteen requests in a
+batch of sixteen finish after 50 tokens and the last one runs to 1,000: a server
+that waits for the whole batch to finish keeps fifteen places empty for 950
+steps. So serving systems rebuild the batch after *every token*, letting
+finished requests leave and new ones enter (**continuous batching**). A
+newcomer's long prefill would make everyone else stutter, so it is cut into
+pieces that run along with the others' decoding (chunked prefill). And because
+nobody knows how long an answer will get, the cache is handed out in pages as
+the answer grows, the way an operating system hands out memory, instead of
+being reserved in advance.
 
-For a model as small as ours the limit is a third one: launches, and the waits
-between dependent steps. That is what the next section is about.
+A model as small as ours hits neither limit. It is held up by dispatches, and
+by the waits between dependent steps.
 
 ## Three ways to generate
 
-1. **No cache.** For each new token, run the training model's forward pass on
-   the whole window and read the last row's logits. Simple, and each step
-   repeats all the previous step's work.
-2. **KV cache**, as above, with one cache per layer. The work per token is one
-   token's worth.
-3. **KV cache + fused blocks.** One token's work is tiny, so launches and
-   barriers dominate. `decode_block.comp` runs a whole block for one token in
-   one dispatch: five dispatches per token in all.
+Without a cache, each new token means running the training model's forward
+pass on the whole window and reading the last row's logits, so every step
+repeats all of the previous step's work. With a KV cache (one per block, as
+above), the work per token is one token's worth, and that is so little that
+dispatches and barriers dominate. The third decoder therefore fuses:
+`decode_block.comp` runs a whole block for one token in one dispatch, which
+brings a token down to five dispatches in all for our two blocks (the
+embedding, one `decode_block` per block, a final RMSNorm, and the output
+matrix).
 
 ## Engineering details worth copying
 
-- **Record once, replay per token.** The position changes every step, but
-  push constants are baked into the recording. So the position lives in a
-  one-float buffer that the host writes before each replay.
-- **Weight packing.** The training model has separate per-head matrices.
-  `pack_layer` lays out one block's weights as [Wq | Wk | Wv | Wo | W1 | W3 |
-  W2], with the heads side by side, which is the layout the kernel indexes.
-- **Visibility across runs.** The cache written in one run must be visible
-  to the next run's kernels. The runtime's end-of-run barrier makes shader
-  writes visible to later shader reads as well as to the host
-  (`tvk_program_run`).
-- **Correctness first.** `generate.py` decodes a sequence token by token and
-  checks every step's logits against the training tape's, before timing
-  anything.
+A few details of `infer.py` and the runtime are small enough to miss and worth
+stealing:
 
-## The first fused kernel was slow (and why)
+- The decoder records its program once and replays it for every token. The
+  position changes every step, but push constants are baked into the
+  recording, so the position lives in a one-float buffer that the host writes
+  before each replay.
+- The training model has separate per-head matrices. `pack_layer` lays out one
+  block's weights as [Wq | Wk | Wv | Wo | W1 | W3 | W2], with the heads side by
+  side, which is the layout the kernel indexes.
+- The cache written in one run must be visible to the next run's kernels. The
+  runtime's end-of-run barrier makes shader writes visible to later shader
+  reads as well as to the host (`tvk_program_run`).
+- Before timing anything, `generate.py` decodes a sequence token by token and
+  checks every step's logits against the training tape's.
 
-The first `decode_block` gave each output column to one thread, which walked
-its whole dot product alone; attention's weighted sum used only 16 threads. A
-workgroup runs on one of the GPU's 40 compute units, so long serial loops
-inside it are pure latency. The rewrite uses 256 threads. Every matrix-vector
-product splits each output column across several threads (`partialDot`) and
-adds their partial sums in shared memory (`columnTotal`), and the weighted sum
-splits the positions the same way. Same math; the rewritten block does its work
-in about 53 µs (results below). **Fusion removes launches, but the fused kernel
-must still use the parallelism it has.**
+## Parallelism inside a fused kernel
+
+Fusion removes dispatches, and it is tempting to stop there. But a fused kernel
+like this one runs as a single workgroup, and a workgroup runs on one of the
+GPU's 40 compute units, so whatever its threads do one after another is pure
+latency, and the other 39 units can't help. Inside the kernel, the work must
+still be spread over the threads it has.
+
+The first version of `decode_block.comp` didn't spread it. It gave each output
+column to one thread, which walked its whole dot product alone (64 or 128
+multiply-adds in a row), and attention's weighted sum used only 16 threads. The
+current kernel keeps 256 threads busy: every matrix-vector product splits each
+output column across several threads (`partialDot`) and adds their partial sums
+in shared memory (`columnTotal`), and the weighted sum splits the positions the
+same way. The maths is the same as before. What changed is how many threads
+share it, and the block now does its work in about 53 µs (see *Results*).
 
 ## Results
 
@@ -190,7 +213,7 @@ four runs:
 | decoder | tokens/s |
 |---|---:|
 | no cache: rerun the 128-token window for every token | 987 |
-| KV cache + one fused `decode_block` per layer | 6,355 (6.4×) |
+| KV cache + one fused `decode_block` per block | 6,355 (6.4×) |
 
 Across the four runs the speedup ranged from 6.3× to 6.7×. The decoder's
 logits match the training tape's to 3.6e-6 (relative), over 128 positions.
@@ -203,27 +226,35 @@ Where a token's time goes (`uv run bench/decode.py`, median of five runs):
 | one `decode_block` at position 127, without that overhead | about 53 |
 | the decoder's whole program per token, at position 0 / 127 / 255 | 113 / 124 / 132 |
 
-So about a seventh of each token is fixed overhead and the rest is the two
-fused blocks; attention grows slowly with the position. The rest of
-`generate.py`'s 157 µs per token is Python choosing the next token and
-writing it in. At this size, a bigger win than faster kernels would be
-generating many sequences per run (batching, exercise 3).
+About a seventh of each token (the 18 µs) is fixed overhead, and the rest is the
+two fused blocks. From position 0 to position 255 the whole program grows by
+only 19 µs, which is attention reading a longer cache. `generate.py` takes
+157 µs per token (6,355 tokens per second), and the remainder is Python choosing
+the next token and writing it in. At this size, a bigger win than faster
+kernels would be generating many sequences per run (batching, exercise 3).
 
 ## Making weights smaller
 
-**Quantization.** Since decoding reads every weight per token, smaller
-weights mean faster decoding and bigger models in the same memory. **GGUF**,
-llama.cpp's file format, stores weights in blocks of, say, 32 numbers that
-share a scale. In Q4_K each number keeps 4 bits: 4.5 bits per weight with
-the scales. Files mix types: the teacher in chapter 27 keeps some tensors at
-higher precision, so its 35 billion parameters take 22.1 GB, about 5 bits
-each. Chapter 30 writes the rounding and measures what it costs in accuracy.
+A small model is held up by dispatches; a large one, as *The cost of a token*
+showed, by reading its weights once per token. The way out is to have fewer
+bytes to read, either because each weight is smaller or because each token
+reads fewer of them.
 
-**Mixture of experts (MoE).** That teacher is "35B-A3B": each layer has 256
-feed-forward "experts", and a small router picks 8 per token (plus one shared
-expert that every token uses). All 35B weights must sit in memory, but each
-token uses only about 3B, so it computes like a 3B model and knows like a much
-bigger one. Chapter 24 builds the router.
+**Quantization** stores each weight in fewer bits, so the model decodes faster
+and a bigger one fits in the same memory. **GGUF**, llama.cpp's file format,
+stores weights in blocks of, say, 32 numbers that share a scale. In Q4_K each
+number keeps 4 bits, which comes to 4.5 bits per weight with the scales. Files
+mix types: the teacher in chapter 27 keeps some tensors at higher precision, so
+its 35 billion parameters take 22.1 GB, about 5 bits each. How a weight becomes
+a small integer and a scale, and what the rounding costs in accuracy, is the
+subject of chapter 30.
+
+**Mixture of experts (MoE)** reads fewer weights instead of smaller ones. That
+teacher is "35B-A3B": each block has 256 feed-forward "experts", and a small
+router picks 8 per token (plus one shared expert that every token uses). All 35B
+weights must sit in memory, but each token uses only about 3B, so its arithmetic
+per token is that of a 3B model while what it knows is that of a much bigger
+one. Chapter 24 builds the router.
 
 ## Warm-ups
 
@@ -246,7 +277,8 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-22)
 
 1. Build the unfused decoder: the same steps as separate dispatches
    (rmsnorm, matmul, rope, a cache-write kernel, an attention kernel, ...).
-   Measure it between "no cache" and "fused". Where do its microseconds go?
+   Measure where it lands between "no cache" and "fused". Where do its
+   microseconds go?
 2. Prefill with the training kernels: run the whole prompt through the
    training tape once, and copy its k and v rows into the cache, instead of
    feeding the prompt one token at a time.
