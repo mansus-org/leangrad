@@ -26,17 +26,14 @@ mean square (the square root of the mean of its d squared entries), so every
 token's vector arrives at each sub-layer at about the same size. Without it,
 sizes drift from layer to layer and training becomes unstable.
 
-**Attention** is how tokens use each other, and since it is the heart of this
-chapter, I'll take it slowly. Row t of the stream starts out as the embedding
-of token t alone, yet the next token depends on the ones before it: after
-`the tap` an `e` is likely, and an open `(` will need a `)`. So each token
-gathers information from the earlier ones, and it chooses which by their
-*content*, not by where they are. It asks a question, every token so far offers
-a description of itself, and the tokens whose descriptions fit the question
-best pass on the most. (This is a lookup in a dictionary where every key
-matches a little; "Attention is a soft dictionary" below takes the comparison
-further.) For this, each token's vector is projected three ways, that is,
-multiplied by three learned matrices:
+**Attention** is how tokens use each other. Row t of the stream starts out as
+the embedding of token t alone, yet the next token depends on the ones before
+it: after `the tap` an `e` is likely, and an open `(` will need a `)`. So each token gathers information
+from the earlier ones, and it chooses which by their *content*, not by where
+they are. (The mechanism is a lookup in a dictionary where every key matches a
+little; "Attention is a soft dictionary" below takes the comparison further.)
+For this, each token's vector is projected three ways, that is, multiplied by
+three learned matrices:
 
 - a **query** q ("what am I looking for"),
 - a **key** k ("what do I contain"),
@@ -53,16 +50,16 @@ add up to 1, and token t's output is the weighted average of the values:
 Here d_h is the length of each query, key and value. The √d_h keeps the dot
 products near unit size (a section below shows why that matters). A **causal
 mask** sets the weights for j > t to zero, so a token can only look at itself
-and the past: the model is trained to predict the future, so it must not see
-it.
+and the past; a model trained to predict the future must not see it.
 
 <!-- figure: attention | Real attention weights of the trained tiny model (last layer, first head) on the text "the tape is data". Row t shows how the character at position t spreads its attention over positions 0 to t: the stronger the colour, the more weight. The empty triangle above the diagonal is the causal mask. -->
 
-One attention gives each token one set of weights: one opinion about where to
-look. **Multi-head** attention runs several smaller attentions side by side (4
-heads of 16 columns here), each free to look for different things, and adds
-their projected outputs. Each head has its own matrices, and d_h is d divided
-by the number of heads: 64 / 4 = 16 in the tiny model of chapter 20.
+One attention gives each token one set of weights, one opinion about where to
+look. **Multi-head** attention runs several smaller attentions side by side,
+each with its own matrices and free to look for different things, and adds
+their projected outputs. A head's width d_h is d divided by the number of
+heads: the tiny model of chapter 20 splits d = 64 into 4 heads of 64 / 4 = 16
+columns.
 
 If you are the kind of reader who checks shapes (I am), here is one block's
 attention with every shape, as `build` in `transformer.py` records it, for T
@@ -80,7 +77,7 @@ change their shapes.
 
 ## Build it: attention by hand
 
-Fifteen lines of numpy are enough for one head, so let's write them. Save as
+Fifteen lines of numpy are enough for one head. Save as
 `python/mine/attend.py`:
 
 ```python
@@ -139,23 +136,25 @@ query at 102, key at 100: 0.8630
 query at 7, key at 4: 0.5287
 ```
 
-Each row is a set of weights that sum to 1, and the first token, with nothing
-before it, can only look at itself. The mask puts −∞ into the scores *before*
-the softmax, so the future gets exactly 0 and the rest still sums to 1;
-zeroing the weights afterwards would not do that.
+Each row is a set of weights that sum to 1, and row 0 puts all its weight on
+column 0: the first token has nothing before it, so it can only look at
+itself. The mask puts −∞ into the scores *before* the softmax, so the future
+gets exactly 0 and the rest still sums to 1; zeroing the weights afterwards
+would not do that.
 
-Then the experiment. We replaced token 3, and the outputs for tokens 0 to 2
-didn't change at all. That is what "causal" buys: one pass over a sequence
-trains T predictions at once, none of which can cheat, and the same property is
-what makes the cache of chapter 22 possible. The last four lines belong to the
-next idea.
+The program then replaces token 3 with a new vector, and the outputs for
+tokens 0 to 2 don't change at all (the line reads
+`False False False True True`). That is what "causal" buys. One pass over a
+sequence trains T predictions at once, none of which can cheat, and the same
+property is what makes the cache of chapter 22 possible. The four `query at`
+lines belong to the next idea.
 
 **Positions.** There is a hole in everything so far: dot products don't know
 where tokens are (exercise 3 lets you check). **RoPE** (rotary position
 embedding) fills it by rotating each query and key by an angle proportional to
 its position. Rotate q by the angle aθ and k by bθ, and their dot product
 depends only on the difference (a − b)·θ, because turning both by the same
-amount changes nothing. Its gradient is the opposite rotation (`rope.comp`).
+amount changes nothing. RoPE's gradient is the opposite rotation (`rope.comp`).
 
 One angle isn't enough. A fast one tells neighbours apart but comes round again
 after a few tokens; a slow one doesn't repeat but hardly sees one step. So the
@@ -167,17 +166,16 @@ The first pair turns by one radian per token and the last ones hardly move, like
 the hands of a clock: seconds for the detail, hours for the overview.
 
 In the output above, a query and key two apart give 0.8630 whether they are at
-the start or at position 102. Move them one further apart and the number
-changes.
+the start or at position 102. Move them one further apart, to positions 7 and
+4, and the dot product drops to 0.5287.
 
 **The feed-forward layer** is the other half of a block. Attention has moved
 information between tokens; this layer transforms each token on its own.
-Modern models use
-**SwiGLU**: (silu(x·W1) ⊙ (x·W3))·W2, where silu(x) = x·σ(x) is a smooth gate
-and ⊙ multiplies entry by entry (chapter 3). W1 and W3 are [d, f] and W2 is
-[f, d], for a hidden size f (128 in the tiny model): each token's d numbers are
-widened to f, and brought back to d. The silu half decides, entry by entry, how
-much of the other half passes.
+Modern models use **SwiGLU**: (silu(x·W1) ⊙ (x·W3))·W2, where
+silu(x) = x·σ(x) is a smooth gate and ⊙ multiplies entry by entry (chapter 3).
+W1 and W3 are [d, f] and W2 is [f, d], for a hidden size f (128 in the tiny
+model), so each token's d numbers are widened to f and then brought back to d.
+The silu half decides, entry by entry, how much of the other half passes.
 
 **Costs.** For a model with N parameters, a forward pass costs about 2N
 FLOPs per token (a multiply and an add per weight), and training about 6N:
@@ -196,18 +194,19 @@ keys, and returns a mixture of the values, weighted by how well each key fits.
 If one key fits far better than the rest, the mixture is that value and you have
 the ordinary dictionary back.
 
-Why soft? Because "the best match" has no slope. Nudge a key and the best match
-stays the same, so the gradient is 0 almost everywhere, until it suddenly
-jumps. With a softmax every key has some influence on the result, and gradient
-descent can find out which should have more. It is the same trade as the
-sigmoid in place of a step in chapter 1, made for the same reason.
+The softness is there for the gradient, since "the best match" has no slope.
+Nudge a key and the best match stays the same, so the gradient is 0 almost
+everywhere, until it suddenly jumps. With a softmax every key has some
+influence on the result, and gradient descent can find out which should have
+more. Chapter 1 made the same trade, for the same reason, when it put a
+sigmoid in place of a step.
 
-The analogy also explains why q, k and v are three different projections. What
-a token is looking for, what it can be found by, and what it hands over are
-three different things: a closing bracket looks for an opening one, and would
-be ill served by finding another closing one.
+The comparison also explains why q, k and v are three different projections:
+what a token is looking for, what it can be found by and what it hands over
+are different things. A closing bracket looks for an opening one, and would be
+ill served by finding another closing one.
 
-## Why divide by √d_h?
+## Scaling by √d_h
 
 The **variance** of a random number is the average of its squared distance from
 its average, and its square root is the number's typical size. Take a query and
@@ -215,7 +214,8 @@ a key of length d whose entries are independent with average 0 and variance 1.
 Each product q_i·k_i then has average 0 and variance 1 · 1 = 1, and the
 variances of d independent terms add. So q·k has variance d, and a typical size
 of √d. The longer the vectors, the larger the scores, though nothing about the
-*match* has changed. Softmax cares about size. Save as `python/mine/scale.py`:
+*match* has changed, and softmax cares about size. This program measures how
+much. Save as `python/mine/scale.py`:
 
 ```python
 import numpy as np
@@ -239,19 +239,20 @@ $ uv run mine/scale.py
  1024            32.0             0.96           0.25
 ```
 
-These are random keys, so no key deserves attention. Yet with d = 1,024, one of
-the 16 walks off with 96% of the weight on average. Then the softmax is flat at both ends:
-its gradient, s ⊙ (g − Σ g·s) for the output s and the incoming gradient g
-(chapter 20), is close to 0, and the layer can't learn its way out. Dividing by
-√d brings the spread back to 1 for every width, and the model starts undecided.
-In the model, d is the head width d_h.
+These are random keys, so no key deserves attention. Yet with d = 1,024, one
+of the 16 walks off with 96% of the weight on average. A softmax that lopsided
+is flat at both ends: its gradient, s ⊙ (g − Σ g·s) for the output s and the
+incoming gradient g (chapter 20), is close to 0, and the layer can't learn its
+way out. Dividing by √d brings the spread back to 1 for every width, and the
+model starts undecided. In the transformer, the d of this section is the head
+width d_h.
 
-## Why add instead of replace?
+## Adding instead of replacing
 
-`x = x + f(x)` looks like a detail, the kind of line you skim on the way to
-something interesting. It is, in fact, what makes deep networks trainable at
-all. To see why, take a stack of random layers and measure how much gradient
-arrives at the bottom. Save as `python/mine/depth.py`:
+The addition in `x = x + f(x)` is what makes deep networks trainable at all.
+A stack of random layers shows it: build one with and without the addition,
+and measure how much gradient arrives at the bottom. Save as
+`python/mine/depth.py`:
 
 ```python
 import numpy as np
@@ -292,10 +293,11 @@ layers     plain   residual
     32   2.8e-09         13
 ```
 
-In the plain stack the chain rule multiplies one matrix per layer, and here
-each layer about halves the gradient, so 32 layers leave less than a billionth
-of it and the first layers don't learn. Start with larger weights and it
-explodes instead. A product of many factors has no safe middle.
+The residual column hardly moves, from 14 at one layer to 13 at 32. In the
+plain stack the chain rule multiplies one matrix per layer, and here each
+layer about halves the gradient, so 32 layers leave less than a billionth of
+it and the first layers don't learn. Start with larger weights and it explodes
+instead; for a product of that many factors there is no safe middle.
 
 With the addition, each layer's derivative is the identity matrix I, which
 changes nothing it multiplies, plus something:
@@ -308,24 +310,27 @@ starts deeper stacks with smaller weights, so that the sum of all the additions
 doesn't grow with depth; GPT-2 did the same.) The network starts out as nearly
 the identity, and each block learns a correction to it.
 
-I find it helps to read the stream the other way too, as a shared notebook.
-Every block reads all that was written before and adds its own lines, so block
-7 can use what block 2 wrote without blocks 3 to 6 having to pass it on.
+I find it helps to look at the stream from a block's side as well. Every block
+reads the embedding plus everything the blocks before it added, and adds its
+own output on top, so block 7 can use what block 2 added without blocks 3 to 6
+having to pass it on.
 
-## Why a stack of blocks?
+## A stack of blocks
 
-Count what each layer can do. Attention moves information *between* tokens,
-but all it makes is averages, so it can't compute much. The feed-forward layer
-computes, but on each token alone. Alternate them and each block can work on
-what the previous one gathered. The bigram model of chapter 17 is this
-architecture with 0 blocks: nothing moves between tokens, so all it can use is
-the current one, and the next chapter measures exactly what that costs.
+Each sub-layer has a limit that the other makes up for. Attention moves
+information *between* tokens, but all it makes is averages, so it can't
+compute much; the feed-forward layer computes, but on each token alone.
+Alternate them and each block can work on what the previous one gathered. The
+bigram model of chapter 17 is this architecture with 0 blocks: nothing moves
+between tokens, so all it can use is the current one, and the next chapter
+measures exactly what that costs.
 
-There is a hardware argument as well, in the terms of chapter 9. Every row of
-every matrix here can be computed at the same time, for all tokens, so the span
-depends on the number of blocks but hardly on the length of the text. Older
-networks that read one token after another had a span as long as the text,
-which is a long time to keep a GPU waiting.
+The design also suits the hardware, in the terms of chapter 9. Every row of
+every matrix here can be computed at the same time, for all tokens, so the
+span depends on the number of blocks but hardly on the length of the text.
+Older networks that read one token after another had a span as long as the
+text, and a GPU running one had to finish token t before it could start on
+token t + 1.
 
 ## Warm-ups
 

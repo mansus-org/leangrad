@@ -325,4 +325,4 @@
   (and, if needed, of the gradients and weights), fetching the rest when needed.
 - **Zero-computation expert**: an expert that returns its input unchanged and
   costs nothing.
-- **Zero-copy**: CPU and GPU using the same memory, no transfers.
+- **Zero-copy**: CPU and GPU using the same memory, with no transfers.

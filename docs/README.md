@@ -5,28 +5,30 @@
 This book explains everything in this repository, and it assumes only that you
 can program: no calculus beyond "slope of a line", no GPU experience, no Lean.
 It starts from "what is a gradient, as a program" and goes a long way from
-there, to a fused GPU kernel that beats PyTorch, to distilling a 35B
+there: to a fused GPU kernel that beats PyTorch, to distilling a 35B
 mixture-of-experts model into a 0.8B one, to training a model with a program
-for a judge, and finally to turning a chat model into one that decides.
+for a judge, and finally to turning a chat model into one that writes nothing:
+it reads a text and a closed question and returns a probability for each
+allowed answer.
 
-**You write code all the way through.** In Part I you build an autodiff engine
-in small files of your own, then read the real one and add an operation to it.
-In Part II you give that operation a GPU kernel and teach the compiler to fuse
-it. In Part III you build a tokenizer, attention, a model that learns to copy,
-Adam, a cache and a reinforcement learner, each before you open the full-size
-version, and you also build small working copies of the parts inside
-DeepSeek-V4 and LongCat-2.0.
+You write code all the way through. In Part I you build an autodiff engine in
+small files of your own, then read the real one and add an operation to it. In
+Part II that operation gets a GPU kernel, and you teach the compiler to fuse
+it. Part III, like Part I, has you build each piece before you open the
+full-size version: a tokenizer, attention, a model that learns to copy, Adam, a
+cache and a reinforcement learner. You also build small working copies of the
+parts inside DeepSeek-V4 and LongCat-2.0.
 
-**How this book was checked.** In December 2026, its factual claims were checked
-twice. Claims about the code were checked in the code and then by
-running it; measured numbers, against the raw output of their runs (medians
-where runs vary). Facts about hardware, models and tools were checked against
-the vendor's or project's documentation and a second source, such as the GPU
-driver or a model's configuration file. Statements from the literature were
-checked against the original papers, each one resolved through arXiv or
-Crossref. Last of all, the programs you type were copied back out of the
-finished text and run again. The full record, including the claims that the
-checks changed, is in [How this book was checked](verification.md).
+The book's factual claims were checked twice, in December 2026. Claims about
+the code were read in the code and then confirmed by running it, and measured
+numbers were compared with the raw output of their runs (medians where runs
+vary). A fact about hardware, a model or a tool had to agree with the vendor's
+or project's documentation and with a second source, such as the GPU driver or
+a model's configuration file. Statements from the literature were checked
+against the original papers, each one resolved through arXiv or Crossref. Last
+of all, the programs you type were copied back out of the finished text and run
+again. [Checking this book](verification.md) has the full record,
+including the claims that the checks changed.
 
 ## Contents
 
@@ -43,9 +45,9 @@ checks changed, is in [How this book was checked](verification.md).
 
 ### Part II: Computers that do many things at once
 
-8. [Why GPUs](08-why-gpus.md)
+8. [GPUs and the roofline](08-why-gpus.md)
 9. [Thinking in parallel: work, span and limits](09-thinking-in-parallel.md)
-10. [How a GPU runs your code](10-how-a-gpu-runs-code.md)
+10. [Threads, subgroups and memory](10-how-a-gpu-runs-code.md)
 11. [Talking to a GPU: a Vulkan runtime](11-a-vulkan-runtime.md)
 12. [Writing kernels](12-writing-kernels.md)
 13. [From a tape to GPU work](13-from-tape-to-gpu-work.md)
@@ -74,8 +76,8 @@ checks changed, is in [How this book was checked](verification.md).
 
 31. [Lean, for this repository](31-lean.md)
 32. [Reproducible environments: Nix and uv](32-nix-and-uv.md)
-33. [How the repository fits together](33-how-the-repository-fits.md)
-34. [What's next, in order](34-whats-next.md)
+33. [A map of the repository](33-how-the-repository-fits.md)
+34. [Twelve projects, in order](34-whats-next.md)
 
 [Glossary](glossary.md)
 
@@ -91,16 +93,15 @@ the Python.
 
 The rest exists in one language only. The kernels are in GLSL and the Vulkan
 runtime in C, shared by both; text generation, reinforcement learning and the
-rest of chapters 21 to 30 are in Python. Chapters 26 to 30 use PyTorch on real
-models of 0.5B and 0.8B parameters (and llama.cpp for a 35B teacher): the same
-ideas, at a scale our little engine can't reach.
+rest of chapters 21 to 30 are in Python. Chapters 26 to 30 take the same ideas
+to real models of 0.5B and 0.8B parameters, a size our little engine can't
+reach, so they run on PyTorch (and on llama.cpp for a 35B teacher).
 
-## How to read a chapter
+## Reading a chapter
 
 Work through the book in order; the chapters lean on each other more than
 their titles let on. Chapters 3, 9 and 17 are theory, the mathematics the next
-chapters need, gathered in one place. Whatever their subject, the chapters
-share a few conventions.
+chapters need, gathered in one place.
 
 Many chapters open with a few lines in bold that say what to **Read** (some
 chapters call it **Code**), what to **Run**, and what you will **Write**.
@@ -112,8 +113,8 @@ A section called *Build it* holds a complete program, with the output I got.
 Save it under the name the text gives, in a folder `python/mine/` that you make
 yourself (git ignores it, so nothing you write there ever mixes with the
 repository's own files). Type the program rather than pasting it, run it, and
-then break it on purpose: an error you caused yourself teaches more than a
-success you copied.
+then break it on purpose, so that you meet its error messages while you still
+know what caused them.
 
 In a code block, a line that starts with `$` is a command, and the lines after
 it are what it printed for me. Run the command (without the `$`) in the folder
@@ -124,8 +125,8 @@ few lines in the Python interpreter (`uv run python`, from the `python/`
 folder). They have [answers](answers.md). After them come **exercises**, which
 are open-ended and have none. Do at least one. When an exercise changes the
 engine, `lake exe check`, `uv run --group test pytest` or a benchmark tells you
-whether it still works. Most chapters close with **Further reading**, for when
-you want the original source, or more of the same.
+whether it still works. Most chapters close with **Further reading**: the
+original sources, and other texts that cover the same ground.
 
 ## Setup
 
@@ -134,8 +135,9 @@ root, so the first thing to install is Nix. From the recipe in `shell.nix`
 (chapter 32 explains how), Nix builds a shell that provides glslc (the compiler
 for the GPU kernels), the Vulkan loader, Kompute, llama.cpp with Vulkan, and uv
 with the right Python. The one thing the shell doesn't provide is Lean. Install
-elan, Lean's toolchain installer, and it fetches the version named in the file
-`lean-toolchain` (v4.38.0-rc2) the first time you run `lake` in the repository. Its build tool, Lake (chapter 31), runs the `lake` commands.
+elan, Lean's toolchain installer. The `lake` commands belong to Lake, Lean's
+build tool (chapter 31), and the first time you run one in the repository,
+elan fetches the version named in the file `lean-toolchain` (v4.38.0-rc2).
 
 The `lake` commands run from the repository root, and the Python ones from the
 `python/` folder, where the first `uv run` creates the Python environment, in
@@ -149,19 +151,19 @@ The tests check, among other things, every operation's gradient, and they skip
 the GPU checks until there is a GPU runtime to load. What else you need depends
 on how far into the book you go:
 
-- **Part I** needs nothing more: no GPU, and no Lean if you read the Python.
-  Your own programs run on the CPU, and so does the first half of
+- Part I needs nothing more: no GPU, and no Lean if you read the Python. Your
+  own programs run on the CPU, and so does the first half of
   `examples/perceptron.py` (the tape and its checks); its training half runs on
   a GPU, and needs the setup of the next item.
-- **The GPU chapters** (Part II, and chapters 20, 22 and 25, which run models
-  on our engine) need a GPU with a Vulkan driver. Build the C runtime and the
+- The GPU chapters (Part II, and chapters 20, 22 and 25, which run models on
+  our engine) need a GPU with a Vulkan driver. Build the C runtime and the
   kernels once, from the root, with `lake build tape_vk spirv` (so from here on
   Python readers need Lean too). `--device` picks the GPU by its number in the
   list that `vulkaninfo --summary` prints (`vulkaninfo` isn't in the shell;
   `nix-shell -p vulkan-tools` provides it), and the tests read the same number
-  from `LEANGRAD_DEVICE`. No GPU at all? Pick *llvmpipe*, a Vulkan driver that
+  from `LEANGRAD_DEVICE`. Without a GPU, pick *llvmpipe*, a Vulkan driver that
   runs on the CPU.
-- **Chapters 26 to 30** run with the `llm` dependency group, and the
+- Chapters 26 to 30 run with the `llm` dependency group, and the
   comparisons with PyTorch in chapters 14 to 16 with the `bench` group. Both
   install PyTorch built for AMD's ROCm, from pytorch.org, with about 18 GB of
   ROCm libraries. Chapter 27 also downloads about 25 GB of models into

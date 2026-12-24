@@ -68,8 +68,8 @@ an even number of steps the sign is gone.
 **P1.** By rows: 10 + 2 = 12, 30 + 4 = 34, 50 + 6 = 56. By columns:
 10·(1, 3, 5) + 1·(2, 4, 6) = (12, 34, 56).
 
-**P2.** (A·B)·x takes 1,000³ + 1,000² = 1,001,000,000. A·(B·x) takes
-2 · 1,000² = 2,000,000, about 500 times fewer, for the same answer.
+**P2.** (A·B)·x takes 1,000³ + 1,000² = 1,001,000,000. A·(B·x) gets the same
+answer with 2 · 1,000² = 2,000,000, about 500 times fewer.
 
 **P3.** 10·3 + 2 = 32. Position 100 is 33·3 + 1: entry (33, 1).
 
@@ -122,7 +122,8 @@ has two contributions: 16 + 48 = 64. The gradient of b is 32. (Node 3 also recei
 two, both from the same product.)
 
 **P2.** x̄ must be `[3]`: Aᵀ·ȳ is `[3, 64] · [64]`. Ā must be `[64, 3]`: the outer
-product of ȳ and x. Shapes don't prove a rule, but they rule out most wrong ones.
+product of ȳ and x. A wrong rule can still pass a shape check, though most wrong
+rules fail it.
 
 **I1.**
 
@@ -157,8 +158,8 @@ stored exactly. 0.1, 0.2 and 0.3 aren't, and their rounding errors don't match.
 (True, False)
 ```
 
-**I2.** 0 and 1. Near 10⁸ neighbouring float32 values are 8 apart, so adding 1 changes
-nothing. The order of a sum matters.
+**I2.** 0 and 1. Near 10⁸ neighbouring float32 values are 8 apart, so adding 1 to 10⁸
+changes nothing, and the same three numbers sum to 0 or to 1 depending on their order.
 
 ```pycon
 >>> big = np.float32(1e8)
@@ -261,9 +262,8 @@ lines. One reader that waits for each answer would get 64 bytes every 300 ns:
 **P1.** 1,000,000 / 256 = 3,906.25, so 3,907 workgroups. They have 1,000,192 lanes, and
 192 of the last workgroup's do nothing.
 
-**P2.** 10 if all take the short side. 40 as soon as one lane takes the other: the
-subgroup runs both sides, and each lane keeps the result it needs. One awkward lane is
-enough to make everyone pay.
+**P2.** 10 if all take the short side. 40 as soon as a single lane takes the long one:
+the subgroup runs both sides, and each lane keeps the result it needs.
 
 **P3.** 512 / 40 = 12.8, so 12 fit. One is busy for 100 cycles out of 600, so 6 are
 enough. This kernel has registers to spare: it could keep more values instead of reading
@@ -298,7 +298,7 @@ barrier after every dispatch would make four.
 
 ## Chapter 12
 
-**P1.** Three: 1,000,000 → 3,907 → 16 → 1, rounding up each time.
+**P1.** Three: 1,000,000 numbers become 3,907, then 16, then 1, rounding up each time.
 
 **I1.** Once the running sum is large, 0.1 is only a few times larger than the gap
 between neighbouring float32 values, and every addition rounds the same way. The errors pile
@@ -517,8 +517,8 @@ lr · g / √(g²), which is lr times the sign of g. (ε makes it a tiny bit sma
 changed.
 
 **P3.** The gradient is 4 GB, and each GPU sends 2 · 7/8 of it: 7 GB, or 0.7 seconds.
-With 16 it is 2 · 15/16, so 7.5 GB and 0.75 seconds: hardly more, for twice the
-examples.
+With 16 it is 2 · 15/16, so 7.5 GB and 0.75 seconds. Twice the GPUs take twice the
+examples per step and add only 0.05 seconds of sending.
 
 **I1.** With a steady gradient every step is lr. When the sign flips, the running mean of
 the gradients is close to 0 while the mean of their squares isn't, and the steps
@@ -628,8 +628,8 @@ array([0.5, 0.3, 0.2])
 ## Chapter 25
 
 **P1.** The mean is 1. The squared differences are 4, 0, 1 and 1, so the standard
-deviation is √1.5 ≈ 1.22. The advantages are 1.63, 0, −0.82 and −0.82. An average answer
-teaches nothing.
+deviation is √1.5 ≈ 1.22. The advantages are 1.63, 0, −0.82 and −0.82. The answer that
+earned the mean reward gets 0 and teaches nothing.
 
 **P2.** e^(1/β) = 3, so the odds become 3 to 1: (¾, ¼). Its KL is
 ¾ ln 1.5 + ¼ ln 0.5 ≈ 0.131, and with β = 1/ln 3 ≈ 0.91 it scores
@@ -668,7 +668,8 @@ gone. That is only possible with two tokens, but it shows the direction.
 the chance of the same minimum.
 
 **P2.** A band of 2 agrees with probability 0.25, so they meet with 1 − 0.75⁸ ≈ 0.90. At 0.1
-it is 1 − 0.99⁸ ≈ 0.08. Short bands find much and let much through.
+it is 1 − 0.99⁸ ≈ 0.08. Bands this short miss few similar pairs, and let many dissimilar
+ones through to the exact comparison.
 
 **P3.** The text is 1,600 tokens. One batch costs 4 · 1,000 = 4,000, so 60% is padding. Two
 batches cost 2 · 200 + 2 · 1,000 = 2,400: 33%. Packed, the first three fit in one row and the
@@ -688,8 +689,9 @@ long one fills another: 2,000, or 20%.
 ## Chapter 27
 
 **P1.** Counting from 0, positions 4 and 5: `<assistant>` predicts `4`, and `4` predicts
-`<end>`. The mask is one place to the left of the words it is about, which is easy to get
-wrong.
+`<end>`. The mask sits one place to the left of the words it is about. Put it on the words
+themselves and nothing raises an error, but position 4 drops out and the model is never
+taught how to begin an answer.
 
 **P2.** 0.6 · ln(0.6/0.5) + 0.3 · ln(0.3/0.25) + 0.1 · ln(0.1/0.25) ≈ 0.072 nats.
 

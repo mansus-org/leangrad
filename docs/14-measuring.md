@@ -5,38 +5,44 @@
 minutes; the Lean rows each build a float64 CPU reference first).
 
 The rule for making programs fast is to **measure first**: find out what limits
-the program, and only then change it. Chapter 8 predicted what limits ours, and
-this chapter checks. It also shows how many ways there are to fool yourself on
-the way, one of which I very nearly fell for.
+the program, and only then change it. Chapter 8 predicted, from bytes and
+bandwidth alone, that one perceptron step at 131,072 × 1,024 is limited by
+memory: reading X twice at 200 GB/s takes 5.4 ms, and doing the arithmetic at
+peak speed takes 0.04 ms. This chapter checks that prediction, first with a
+small benchmark you write yourself and then with the full one against PyTorch,
+and it shows how many ways a timer can fool you.
 
 ## Benchmarking hygiene
 
-Here is what `bench/perceptron.py` does, and what would go wrong without each
-habit:
+These are the habits behind `bench/perceptron.py`, each with the wrong number
+it keeps out of the table:
 
-- **Correctness first.** Every engine's gradients are checked against PyTorch
-  eager before it is timed. A fast wrong answer isn't a result, however good it
-  looks in a table.
-- **The same work.** Every engine does forward, backward and an SGD update,
-  and finishes each step before the next: ours read the gradients back,
-  PyTorch synchronizes (`torch.cuda.synchronize()`, which waits for the GPU).
-  A GPU works through its queue while the CPU runs on ahead, so a timer that
-  doesn't wait for it only measures how fast work is handed out. And an engine
-  that skips part of the step wins a race it wasn't running.
-- **Warm-up.** Five untimed steps first. `torch.compile` compiles on the
-  first call, drivers compile pipelines on first use, caches fill. Timed,
-  those one-time costs would land on the first steps and make an engine look
-  slower than it runs.
-- **Report what sets the pace.** ms/step, and the bandwidth it implies for
-  the traffic that should dominate (passes over X × 512 MiB / time). If a
-  kernel's GB/s is far below the machine's, something other than memory is in
-  the way, which is how chapter 15 started.
-- **Repeat.** Run it more than once. These numbers move by a few percent, and
-  a whole run can land in a slow state, as the next section shows.
+- Check correctness first. Every engine's gradients are checked against
+  PyTorch eager before it is timed, because a fast wrong answer isn't a
+  result, however good it looks in a table.
+- Give every engine the same work. Each one does forward, backward and an SGD
+  update, and finishes each step before starting the next: ours read the
+  gradients back, and PyTorch synchronizes (`torch.cuda.synchronize()`, which
+  waits for the GPU). The waiting matters because a GPU works through its
+  queue while the CPU runs on ahead, so a timer that doesn't wait for it only
+  measures how fast work is handed out. An engine that skipped part of the
+  step would look faster for doing less.
+- Warm up. Five untimed steps come first: `torch.compile` compiles on the
+  first call, drivers compile pipelines on first use, and caches fill. If
+  those one-time costs were timed, they would land on the first steps and make
+  an engine look slower than it runs.
+- Report what sets the pace: ms/step, and the bandwidth it implies for the
+  traffic that should dominate (passes over X × 512 MiB / time). If a kernel's
+  GB/s is far below the machine's, something other than memory is in the way,
+  which is how chapter 15 started.
+- Repeat: run the whole benchmark more than once. These numbers move by a few
+  percent from run to run, and a whole run can land in a slow state, as the
+  next section shows.
 
 ## Build it: a small benchmark
 
-When is it worth using the GPU at all? Save this as `python/mine/speed.py`:
+Below some amount of data the GPU isn't worth using at all. To find that amount
+for the perceptron step, save this as `python/mine/speed.py`:
 
 ```python
 import sys, time
@@ -74,8 +80,10 @@ for B in (16, 256, 4096, 65536, 262144):
     print(f"{B:7} {mib:9.2f} {row[0]:11.3f} {row[1]:11.3f} {row[2]:9.3f} {mib * 2**20 / row[2] / 1e6:11.1f}")
 ```
 
-It times one perceptron step three ways, for growing amounts of data. My
-second run printed:
+It times one perceptron step with 256 features three ways: on the CPU with
+`cpu.run`, chapter 6's float64 reference, which runs on numpy; and on the GPU
+with the unfused and the fused plan. It does so at five sizes, from 16 rows to
+262,144. My second run printed:
 
 ```
 $ uv run mine/speed.py
@@ -87,33 +95,35 @@ $ uv run mine/speed.py
  262144    256.00      17.839       2.877     1.437       186.8
 ```
 
-Read it from the top. With 16 rows the GPU *loses* to numpy: the step costs
+Read it from the top. With 16 rows the GPU *loses* to numpy. A GPU step costs
 about 0.04 ms whatever it computes, because that is the price of submitting
-work and waiting for it, and numpy has finished before the GPU has its coat
-on. From 65,536 rows on, that fixed price is small next to the time spent
-moving data, bandwidth takes over, and the GPU wins by 9 to 12 times. At
-256 MiB the last column nears the 200 GB/s that chapter 8 used, and the fused
-plan (next chapter) is about twice as fast as the unfused one, as the bytes
-alone predicted.
+work and waiting for it, while numpy does the step at that size in 0.015 ms.
+From 65,536 rows on, that fixed price is small next to the time spent moving
+data, bandwidth takes over, and the GPU wins by 9 to 12 times. At 256 MiB the
+last column nears the 200 GB/s that chapter 8 used, and the fused plan (next
+chapter) takes 1.437 ms to the unfused plan's 2.877. That factor of about two
+is what the bytes alone predict, since the fused plan reads X once and the
+unfused one reads it twice.
 
-Now a confession. I said "my second run" because I ran it three times. Most
-cells agreed within 20%. But the 4,096-row unfused step took 0.169, 0.398 and
+That was the second of three runs, and the three didn't all agree. Most cells
+matched within 20%, but the 4,096-row unfused step took 0.169, 0.398 and
 0.158 ms, and the fused one 1.000, 0.072 and 0.071 ms, and these are already
-medians of 50 repeats. Had I run it once, I might have published that fusion
-makes that size six times slower, and explained it too (explanations are never
-in short supply). Between kernels this short the GPU can change its clock
-speed, and whole runs land in one state or another. So repeat the *program*,
-not only the loop, and be most suspicious of the number you were about to
-build a story on.
+medians of 50 repeats. Had I run the program once, I might have published that
+fusion makes that size six times slower, and written an explanation to go with
+it. Between kernels this short the GPU can change its clock speed, and whole
+runs land in one state or another. So repeat the *program*, not only the loop
+inside it, and be most suspicious of the number you were about to build a story
+on (here it would have been that 1.000 ms).
 
-## How to compare two versions
+## Comparing two versions
 
 Timing noise has a shape. Nothing makes a kernel finish early, but plenty of
-things can make it late: another program, a clock change, an interrupt. So the
-times pile up near the true cost, with a long tail on the slow side, and that
-shape decides which summary you should use. To see how much it matters, let's
-invent such a kernel, compare it with *itself*, and count the false
-discoveries. Save this as `python/mine/noisy.py`:
+things can make it late (another program, a clock change, an interrupt), and
+so the times pile up near the true cost with a long tail on the slow side. That
+shape decides which summary you should use. The program below invents such a
+kernel and compares it with *itself*: for 1, 5, 25 and 100 runs per version,
+2,000 times each, it counts how often two identical versions seem to differ by
+more than 5%. Save it as `python/mine/noisy.py`:
 
 ```python
 import numpy as np
@@ -148,37 +158,39 @@ runs     mean   median      min
 ```
 
 With one run each, you "find" a difference of more than 5% in 30% of the
-attempts, though there is none. More runs don't rescue the mean, at least not
-at first; they make it *worse*, because with 25 runs it is nearly certain that
-some of them were interrupted, and the mean faithfully averages the
-interruptions in. The median ignores the tail as long as fewer than half the
-runs are in it, and five runs are already decent.
+attempts, though there is none. With more runs the mean gets *worse*, at least
+at first: it shows a false difference 52.2% of the time with 5 runs and 60.5%
+with 25, because with 25 runs it is nearly certain that some of them were
+interrupted, and the mean averages those interruptions in with the rest. The
+median, which is what `speed.py` reports, ignores the tail as long as fewer
+than half the runs are in it, and five runs already bring its false
+discoveries down to 5.5%.
 
 The minimum looks best of all here, since the noise only ever adds. Use it to
 ask what the kernel *can* do. But it hides anything that happens in most runs
-and not in the best one, such as a clock that is usually lower, and neither
-the minimum nor the median helps when the whole program lands in a slow state,
-as mine did above. For that, repeat the program.
+and not in the best one, such as a clock that is usually lower. And neither the
+minimum nor the median can help when the whole program lands in a slow state,
+as mine did above, because then every repeat inside that run is slow too.
 
-So before you believe that B is faster than A:
+Before you believe that B is faster than A:
 
-1. Compare A with A first. The difference you find is your noise, and anything
-   smaller is nothing.
+1. Compare A with A first. The difference you find is your noise, and a
+   difference between A and B smaller than that tells you nothing.
 2. Alternate A, B, A, B instead of all A then all B, so that a slow drift hits
    both.
 3. Report the spread along with the middle, so that whoever reads your numbers
    can see whether a difference is bigger than the noise.
 
-And before you start optimizing at all, look at the shares. A kernel that takes
-5% of the step can't give you more than 5%, however clever the rewrite (Amdahl's
-law, chapter 9). So the first question to ask is "where does the time go?";
-"what can I make faster?" comes later, tempting as it is.
+All of this assumes you already know which kernel is worth a second version.
+Before you start optimizing at all, find out where the time goes: a kernel
+that takes 5% of the step can't give you more than 5%, however clever the
+rewrite (Amdahl's law, chapter 9).
 
 ## Against PyTorch
 
-Finally, the comparison you have probably been waiting for. One step at
-131,072 × 1,024 float32 (X = 512 MiB), Radeon 8060S, PyTorch 2.15 (ROCm 10.0
-wheels from pytorch.org):
+`bench/perceptron.py` times the full-size step: 131,072 × 1,024 float32
+(X = 512 MiB) on the Radeon 8060S, against PyTorch 2.15 (ROCm 10.0 wheels from
+pytorch.org):
 
 | engine | ms/step | X reads | GB/s of X |
 |---|---|---|---|
@@ -191,18 +203,23 @@ wheels from pytorch.org):
 Every engine's gradients matched PyTorch's to within 5e-9 to 3e-8 before
 timing.
 
-Unfused, my plan sits between eager and compiled PyTorch. Both of those read
-X twice too, so the difference is kernel quality: about 190 GB/s for ours,
-161 for eager, 208 for Inductor's generated kernels.
+Unfused, my plan sits between eager and compiled PyTorch. All three read X
+twice, so the difference is kernel quality: about 190 GB/s for ours, 161 for
+eager and 208 for the kernels Inductor generates for `torch.compile`. The
+unfused Lean step takes 5.60 ms, within 4% of the 5.4 ms that chapter 8
+predicted for two reads of X.
 
-Fusion beats everything, and it gets there by changing the algorithm rather
-than by polishing kernels: one pass over X at about 200 GB/s is twice as fast
-as two passes at a similar rate, and no amount of tuning the two-pass version
-gets there.
+The fused rows beat everything else in the table, and they get there by
+changing the algorithm: one pass over X at about 200 GB/s is twice as fast as
+two passes at a similar rate. The row I'd point to is `torch.compile`'s. It
+runs its two passes at 208 GB/s, a higher rate than any LeanGrad row reaches,
+and still takes 5.17 ms to the fused plan's 2.61; no amount of tuning the
+two-pass version gets there.
 
-At this size Lean matches Python, and Vulkan nearly matches Kompute. The GPU
-work dominates, and both languages drive the same C runtime and kernels. On
-the small problem the backends differ (chapter 11); here they don't.
+At this size Lean matches Python, and Vulkan nearly matches Kompute, because
+the GPU work dominates and both languages drive the same C runtime and
+kernels. On the small problem the backends differ (chapter 11); at 512 MiB
+they don't.
 
 ## Warm-ups
 
@@ -222,9 +239,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-14)
    still runs). Where does each engine's time go as rows get shorter?
 2. Shrink the batch until overhead dominates (`--batch 1024`). Plot ms/step
    against bytes of X for each engine on log-log axes. The flat part is
-   launch overhead, the sloped part is bandwidth.
+   launch overhead and the sloped part is bandwidth.
 3. Write the stream kernel from chapter 12's exercise and add its row to the
-   table: the fastest anything can be.
+   table, which then shows the fastest anything can be.
 4. In `speed.py`, remove the warm-up and use the mean instead of the median.
    Which cells change most?
 

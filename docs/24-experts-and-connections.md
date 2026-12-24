@@ -6,12 +6,12 @@ chapter and the last one you can read all of it.
 residual connection with four streams, and a decoder that guesses ahead.
 
 Attention is half of a transformer block, and chapter 23 was about that half.
-This chapter collects what changed everywhere else: in the other half of the
-block, the feed-forward layer; in the wires between blocks; in how the finished
-model writes; and, at the very end, an idea as old as chapter 17. In how they
-work, the four have nothing to do with each other. What they share is the
-question behind chapter 23 as well, which is how to get more out of each
-token's work. Experts and lookup tables give a model a great many parameters
+This chapter covers what changed everywhere else: the feed-forward layer, the
+wires between blocks, the way the finished model writes, and, at the end, a
+lookup table that goes back to chapter 17. The four mechanisms have nothing to
+do with each other, but each answers the same question as the changes to
+attention in chapter 23: what can the model avoid reading, storing or computing
+for this token? Experts and lookup tables give a model a great many parameters
 and touch only a few of them per token; the extra streams widen the residual
 connection while the blocks cost what they did; and drafts let one read of the
 weights produce several tokens.
@@ -26,44 +26,47 @@ which a router picks a few per token. Written out:
     out = h + shared(h) + Σ g_i · expert_i(h),     i in chosen
 
 The weights g come from the scores. (Real layers normalize h first, as in
-chapter 19.) Most parameters of a large model live in these experts, and most of
-them are asleep at any given moment: DeepSeek-V4-Pro has 1.6 trillion
-parameters and uses 49 billion per token, 3% of them.
+chapter 19.) Most of a large model's parameters are in these experts, and at
+any moment most of them sit unused: DeepSeek-V4-Pro has 1.6 trillion parameters
+and uses 49 billion per token, 3% of them.
 
 Older designs had a few big experts; DeepSeek's have hundreds of small ones,
-plus a **shared expert** that every token uses. Why small? Small experts allow
-more combinations (8 of 256 can be chosen in about 4 · 10¹⁴ ways), so each
-token gets a team put together for it. The shared one takes the common work, so
+plus a **shared expert** that every token uses. Small experts allow more
+combinations (8 of 256 can be chosen in about 4 · 10¹⁴ ways), so each token
+gets a team put together for it. The shared expert takes the common work, so
 that the others needn't all learn it.
 
 ### The rich get richer
 
-The router is trained along with the experts, and that sets a trap. An expert
-chosen often gets more gradient, becomes better, and is chosen more often
-still, while the rest stay untrained: a popularity contest that feeds itself.
-It hurts speed too, because experts live on different GPUs and every GPU waits
-for the busiest one.
+The router is trained along with the experts, which sets up a loop. An expert
+that is chosen often gets more gradient, becomes better, and is chosen more
+often still, while the rest stay untrained. The imbalance hurts speed as well:
+the experts are spread over different GPUs, and every GPU waits for the busiest
+one.
 
 The older cure is an extra loss that punishes imbalance. It works, but its
-gradient pulls the model away from its real job, predicting text. DeepSeek-V3
-uses something simpler, which works like a thermostat. Each expert has a bias b
+gradient pulls the model away from the job it is trained for, which is
+predicting text. DeepSeek-V3 uses something simpler. Each expert has a bias b
 that counts only when choosing:
 
     chosen = the K largest of s_i + b_i
     g_i    = from s_i alone
 
 After every step, lower b a little for the experts that had too many tokens, and
-raise it for those that had too few. No gradient passes through b.
+raise it for those that had too few. This works like a thermostat, which
+compares a room's temperature with its setting and turns the heating up or
+down: the temperature is the expert's load, the setting is an even share, and
+the heating is b. No gradient passes through b.
 
 ### Experts that do nothing
 
-LongCat adds one more idea. Some tokens are predictable (the end of a long name
-you have already seen, let's say) and need little work, so why give them a full
-share? Put **zero-computation experts** in the list: they return their input
-unchanged and cost nothing. A token that picks 12 experts and gets 4 of those
-computes only 8. LongCat-Flash activates between 18.6 and 31.3 billion
-parameters depending on the token, 27 on average, and the same thermostat sets
-that average.
+Some tokens are predictable (the end of a long name you have already seen, for
+instance) and need little work, and LongCat's answer is to let them take less.
+It puts **zero-computation experts** in the router's list: they return their
+input unchanged and cost nothing. A token that picks 12 experts and gets 4 of
+those computes only 8. LongCat-Flash activates between 18.6 and 31.3 billion
+parameters depending on the token, 27 on average, and the same balancing bias
+sets that average.
 
 ## Build it: a router that balances itself
 
@@ -117,29 +120,30 @@ step  500: busiest expert 0.45, idlest 0.11 (even: 0.125);  real experts per tok
 step 5000: busiest expert 0.14, idlest 0.11 (even: 0.125);  real experts per token 2.05, from 0 to 3
 ```
 
-The tokens have something in common (`drift`), as real text does, so at first
-one expert gets 81% of them and another gets none. The biases even that out. The
-real experts per token come down to the 2 we asked for, while any single token
-still gets anywhere from 0 to 3.
+At step 0 one expert gets 81% of the tokens and another gets none, because the
+tokens have something in common (`drift`), as real text does. By step 5000 the
+biases have brought every real expert to between 11% and 14%, around the even
+12.5%. The real experts per token come down to the 2 that `want` asks for, while
+any single token still gets anywhere from 0 to 3.
 
 <!-- figure: expert-load | The share of tokens each of the 16 real experts receives, before and after balancing (blue), and the free ones (grey). The free ones have no bias, so nothing evens them out. -->
 
-The step size matters. With 0.01 instead of 0.002 the load never settles,
-because each correction overshoots: chapter 2's learning-rate problem again, in
-a place where there isn't even a gradient.
+With a step of 0.01 instead of 0.002 the load never settles, because each
+correction overshoots. Chapter 2 met the same problem with too large a learning
+rate; here it turns up without any gradient at all.
 
 ## Four streams instead of one
 
-Experts changed what is inside a block. The next idea is about the wires
-between blocks. Since 2015, a block has added its output to its input:
+Now the wires between blocks. Since 2015, a block has added its output to its
+input:
 
     x ← x + F(x)
 
 The plus sign keeps gradients alive through many layers, because the derivative
-of x with respect to x is 1. But it also gives all the layers a single channel
-to share, a bit like sixty authors writing in one notebook.
+of x with respect to x is 1. It also means that every layer reads from and
+writes into the same single vector, the one residual stream.
 
-**Hyper-connections** widen it. Keep n copies of the stream (usually 4) as the
+**Hyper-connections** widen that stream. Keep n copies of it (usually 4) as the
 rows of a matrix X, and let every layer mix three times:
 
     X ← B X + C F(A X)
@@ -160,17 +164,17 @@ product on its way down. If each B amplifies a little, 60 of them amplify
 enormously: in DeepSeek's 27-billion-parameter test, the **gain** (how far the
 product can stretch a signal) reached about 3,000.
 
-Their fix is **mHC**, manifold-constrained hyper-connections: allow only
+DeepSeek's fix is **mHC**, manifold-constrained hyper-connections: allow only
 matrices B whose entries are positive and whose rows and columns each sum to 1.
 Such a matrix is called **doubly stochastic**. Each output is an average, so
 nothing grows; each input is fully handed on, so the total is kept. And the
 product of two such matrices is doubly stochastic again, so the guarantee holds
 at any depth.
 
-How do you force a learned matrix to behave like that? With **Sinkhorn's
-algorithm**, which is almost too simple: make the matrix positive with exp,
-divide each column by its sum, then each row by its sum, and repeat. Every step
-is differentiable, so the gradient flows straight through.
+A learned matrix is forced into that shape with **Sinkhorn's algorithm**: make
+the matrix positive with exp, divide each column by its sum, then each row by
+its sum, and repeat. In the program below it takes five lines. Every step is
+differentiable, so the gradient flows straight through.
 
 ## Build it: Sinkhorn, and sixty layers
 
@@ -226,44 +230,44 @@ layers   largest gain, free   largest gain, doubly stochastic
 
 <!-- figure: gain | The largest gain after each layer, for these random matrices. Note the logarithmic scale. -->
 
-These matrices are random rather than trained, so only the shape of the result
-carries over to a real model: free products drift, and constrained ones can't.
+By layer 60 the free product can stretch a vector 59.71 times, while the doubly
+stochastic one still stretches nothing beyond 1.00. These matrices are random
+rather than trained, so only the shape of the result carries over to a real
+model: free products drift, and constrained ones can't.
 
-The last lines show the price. After 60 layers all entries are near 0.25: every
-stream has become the average of the four, and whatever told them apart at the
-bottom has been stirred away, like four colours of paint in one tin. The
-streams stay useful because each layer writes something new into them through
-C, and a model can also learn a B close to the identity, which mixes slowly.
+The price is in the last four lines of output. After 60 layers all entries are
+near 0.25, which means every stream has become the average of the four and
+whatever told them apart at the bottom is gone. The streams stay useful because
+each layer writes something new into them through C, and a model can also learn
+a B close to the identity, which mixes slowly.
 
 In V4 the numbers in A, B and C aren't fixed: a small layer computes them for
 each token from X. DeepSeek measured 6.7% more training time for n = 4.
 
 ## Predicting more than one token
 
-So far every change has been inside the model. The next one changes what the
-model learns to predict, and, as a bonus, how fast it writes. A model learns to
-predict the next token; **multi-token prediction** (MTP) adds a small extra
-block that predicts the one after it. In DeepSeek-V3 that block receives two
-things, the main model's last hidden vector h_t and the embedding of the next
+A model learns to predict the next token. **Multi-token prediction** (MTP) adds
+a small extra block that predicts the one after it, which changes what the
+model learns and, as a bonus, how fast it can write. In DeepSeek-V3 that block
+reads the main model's last hidden vector h_t and the embedding of the next
 token:
 
     h' = M [norm(h_t) ; norm(embed(token t+1))]
     logits for token t+2 = head(block(h'))
 
 Here [a ; b] puts two vectors end to end, and M is a learned matrix. The extra
-block shares the embedding and the output layer with the main model. During
+block shares the embedding and the output layer with the main model. In
 training it adds a signal, since h_t must now also be useful for what comes
-after the next token. During generation it is a free source of guesses, and
-guesses turn out to be worth a lot.
+after the next token. When the model generates text, the block is a free source
+of guesses at the token after next.
 
 ## Build it: guess, then check
 
-Why are guesses worth so much? In chapter 22, reading the weights was the cost
-of a token, and running the model on 5 tokens at once reads them only once. So
-if someone hands you 5 likely tokens, the big model can check all of them for
-about the price of one. That is **speculative decoding**: a cheap model drafts,
-and the big one verifies, like an editor who reads far faster than anyone can
-type.
+A guess is worth a lot because of chapter 22's arithmetic: reading the weights
+was the cost of a token, and running the model on 5 tokens at once reads them
+only once. So if someone hands the big model 5 likely tokens, it can check all
+of them for about the price of one. That is **speculative decoding**: a small
+model drafts cheaply, and the big one checks the drafts.
 
 The one rule is that a wrong guess must not change what the model writes. Let p
 be the big model's probabilities and q the small one's. For each drafted token
@@ -272,7 +276,8 @@ x:
     accept x with probability  min(1, p(x) / q(x))
     if rejected, draw from     max(p − q, 0), normalized, and stop
 
-Why is that exact? Token x comes out in two ways. Drafted and accepted:
+To see that this rule is exact, count the two ways token x can come out.
+Drafted and accepted:
 
     q(x) · min(1, p(x) / q(x)) = min(p(x), q(x))
 
@@ -344,7 +349,10 @@ small model               [0.073 0.065 0.325 0.208 0.02  0.309]
 
 With five guesses, the big model runs once per 4.3 tokens. And the text has the
 big model's probabilities, up to sampling noise, even though the small model's
-are visibly different. A bad draft costs speed, never quality.
+are visibly different: after token 0 the big model gives token 3 a probability
+of 0.147, the generated text has it 0.15 of the time, and the small model would
+have said 0.208. A bad draft costs speed and leaves the text's distribution
+alone.
 
 How many tokens does a run give? If each guess is accepted with probability α,
 the first guess survives with probability α, the first two with α², and so on.
@@ -355,17 +363,19 @@ rejection, or the free one when all guesses pass), so G guesses give
     (1 − α^(G+1)) / (1 − α)     tokens per run
 
 More guesses help less and less, because one rejection throws away every guess
-after it. DeepSeek-V3's MTP block is right 85% to 90% of the time, and DeepSeek
-reports 1.8 times the speed. LongCat-2.0 drafts 3 tokens. DeepSeek-V4.1-Flash
-replaced MTP with a separate drafter of 5, which also estimates how sure it is,
-so that weak guesses aren't checked.
+after it: in the program, going from 1 guess to 3 added 1.40 tokens per run, and
+going from 3 to 5 added only 1.05. DeepSeek-V3's MTP block drafts one token and
+is right 85% to 90% of the time, for which the formula gives 1.85 to 1.9 tokens
+per run; DeepSeek reports 1.8 times the speed. LongCat-2.0 drafts 3 tokens.
+DeepSeek-V4.1-Flash replaced MTP with a separate drafter of 5, which also
+estimates how sure it is, so that weak guesses aren't checked.
 
 ## Looking things up
 
-The last idea goes back inside the model, and back to the oldest idea in the
-book. Chapter 17's first language model was a table that counted what follows
-what. A large network spends whole layers recognizing that three tokens form a
-name; a table does it in one read.
+Chapter 17's first language model was a table that counted what follows what,
+and the last idea in this chapter puts such a table back inside a large model.
+A network spends whole layers recognizing that three tokens form a name; a table
+does it in one read.
 
 **Engram**, in DeepSeek-V4.1-Flash, hashes the last 2, 3 and 4 tokens (the
 **n-grams** that end at the current token) and uses each hash as a row number in
@@ -375,10 +385,11 @@ LongCat-2.0 has 135 billion parameters of the same kind. Different n-grams can
 fall in the same row, but with several hashes per n-gram a full collision is
 unlikely.
 
-It is a third way of having many parameters and using few. Experts choose by
-content, attention chooses by similarity, and a table chooses by exact match.
+That makes three ways of having many parameters and using few of them per
+token: experts choose by content, attention chooses by similarity, and a table
+chooses by exact match.
 
-## Who uses what
+## Seven models compared
 
 From the config files and reports, as of December 2026 (a table like this ages
 faster than anything else in the book):
@@ -393,10 +404,9 @@ faster than anything else in the book):
 | LongCat-2.0 | MLA + LSA | 12 of 768 + 128 free | 1 | 3 |
 | DeepSeek-V4-Pro | blocks of 4 and 128 | 6 of 384, + 1 shared | 4 | 1 |
 
-The rest of the block has hardly moved: RMSNorm, SwiGLU, RoPE and a residual
-stream, as in chapter 19. Everything else in these two chapters answers one
-question, asked again and again at every scale: what can we avoid reading,
-storing or computing for this token?
+The rest of the block has hardly moved since chapter 19: RMSNorm, SwiGLU, RoPE
+and a residual stream, which DeepSeek-V4-Pro, alone among these seven, has
+widened to four.
 
 ## Warm-ups
 

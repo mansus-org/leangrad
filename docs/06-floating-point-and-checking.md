@@ -7,11 +7,11 @@ Read it in either language; the two match node for node.
 - **Lean:** [`LeanGrad/Cpu.lean`](../LeanGrad/Cpu.lean) (`run`); [`LeanGrad/GradCheck.lean`](../LeanGrad/GradCheck.lean) (`numericGrad`, `maxRelErr`); [`Examples/Check.lean`](../Examples/Check.lean)
 - **Python:** [`python/src/leangrad/cpu.py`](../python/src/leangrad/cpu.py) (`run`); [`python/src/leangrad/gradcheck.py`](../python/src/leangrad/gradcheck.py) (`numeric_grad`, `max_rel_err`); [`python/tests/test_engine.py`](../python/tests/test_engine.py)
 
-Every number in this book so far has been a float. Before we trust any of them,
-and before we trust `grad`, it is worth knowing what a float is and what it
-does to arithmetic.
+Every number in this book so far has been a float, including every gradient
+entry that `grad` has produced. Before you trust those numbers, or `grad`
+itself, you need to know what a float is and what it does to arithmetic.
 
-## How a float is stored
+## Storing a float
 
 Computers store real numbers as **floating point**: a sign, a few digits (the
 *mantissa*) and an exponent, like 6.02 × 10²³ but in binary. A `float32` has 32
@@ -26,22 +26,26 @@ point are binary too), so it is stored with the sign +, e = 2 and the mantissa
 1000…0. The point always goes after the first 1, so that 1 needn't be stored
 (0 and the very tiniest numbers are special cases), and the 23 stored bits give
 24 **significant bits**. `float64` has 1 + 11 + 52 bits, and so 53 significant
-bits. How many decimal digits is that? Since 2²⁴ ≈ 1.7·10⁷ and
-2⁵³ ≈ 9·10¹⁵, `float32` keeps about 7 decimal digits and `float64` about 16.
+bits. Since 2²⁴ ≈ 1.7·10⁷ and 2⁵³ ≈ 9·10¹⁵, that makes about 7 decimal
+digits for `float32` and about 16 for `float64`.
 
 The same picture tells you how far apart neighbouring floats are. Between 1
 and 2, where e = 0, the 23 mantissa bits allow 2²³ evenly spaced values, so
 neighbouring float32 values are 2⁻²³ ≈ 1.2·10⁻⁷ apart. Between 2 and 4 the same
 2²³ mantissas have twice the distance to cover, so the gap doubles, and it
-doubles again at every power of two after that. Think of a ruler whose marks
-spread out as you move away from zero, with as many marks between 1,024 and
-2,048 as between 1 and 2. The gap grows with the numbers but stays the same
-size *relative* to them, and that is why the error that matters is the
-**relative error**: the error divided by the size of the value. Rounding to the
-nearest float is off by at most half a gap, which is at most 2⁻²⁴ ≈ 6·10⁻⁸ of
-the value in float32. In float64 the gap just above 1 is 2⁻⁵² ≈ 2.2·10⁻¹⁶, and
-rounding is off by at most 2⁻⁵³ ≈ 1.1·10⁻¹⁶ of the value. Keep those two
-bounds in mind; both come back later in this chapter.
+doubles again at every power of two after that. Marked on a number line, the
+float32 values look like a ruler whose marks spread out as you move away from
+zero, with as many marks between 1,024 and 2,048 as between 1 and 2. The gap
+grows with the numbers but stays the same size *relative* to them, and that is
+why the error that matters is the **relative error**: the error divided by the
+size of the value.
+
+Rounding to the nearest float is off by at most half a gap, which is at most
+2⁻²⁴ ≈ 6·10⁻⁸ of the value in float32. In float64 the gap just above 1 is
+2⁻⁵² ≈ 2.2·10⁻¹⁶, and rounding is off by at most 2⁻⁵³ ≈ 1.1·10⁻¹⁶ of the
+value. Both bounds come back later in this chapter: the float64 one gives the
+best step size for a gradient check, and the float32 one the error to expect
+from the GPU.
 
 Every operation rounds its result to a float, and that has some odd
 consequences:
@@ -49,7 +53,7 @@ consequences:
 - (a + b) + c and a + (b + c) can differ in the last digits. Addition isn't
   associative, so any change in the order of a sum (more threads, a different
   kernel) changes results slightly. "Correct" means "within a tolerance", never
-  "bit-identical", unless you fix the order (our GPU sums do).
+  "bit-identical", unless you fix the order (the engine's GPU sums do).
 - Subtracting nearly equal numbers loses digits ("cancellation").
 - exp(90) overflows float32: at about 1.2·10³⁹, it is beyond the largest
   float32, about 3.4·10³⁸, and becomes infinity. Softmax and cross-entropy
@@ -66,21 +70,22 @@ and 2²⁷, where neighbouring float32 values are 2²⁶⁻²³ = 8 apart, and
 100,000,001 is far closer to 100,000,000 than to the next float up,
 100,000,008, so it rounds straight back down.
 
-If even addition can't be trusted to the last bit, how do we know that `grad`
-is right? There are two ways, and the engine uses both.
+If even addition can't be trusted to the last bit, how do you know that `grad`
+is right? The engine has two checks, and both are kept deliberately simple.
 
 ## A slow executor you can check by eye
 
 `cpu.run` (`Cpu.run` in Lean) evaluates a tape in float64, one node at a time,
-with code simple enough to verify by eye. It makes no attempt to be fast, and
-that is the point: every optimization later in the book (GPU kernels,
+with code simple enough to verify by eye. It makes no attempt to be fast. Its
+job is to be the reference: every optimization later in the book (GPU kernels,
 scheduling, fusion, the transformer's decoder) is checked against it. When a
 fast path disagrees with the reference, the fast path is wrong until proven
-otherwise, a rule with the great merit of ending arguments quickly.
+otherwise, since the reference is the code you can read line by line. (The
+rule's other merit is that it ends arguments quickly.)
 
 ## Central differences
 
-The second way needs no cleverness at all. Nudge one entry of a parameter in
+The second check needs no cleverness at all. Nudge one entry of a parameter in
 both directions and see how the loss moves:
 
     ∂L/∂x_k ≈ (L(x + h·e_k) − L(x − h·e_k)) / 2h
@@ -93,25 +98,29 @@ plus a little curvature (chapter 2), and the curvature bends L(x + h·e_k) and
 L(x − h·e_k) by the same amount in the same direction, so in their difference
 it cancels. A one-sided estimate, (L(x + h·e_k) − L(x)) / h, keeps it, and is
 off by an amount proportional to h; the two-sided one is off by an amount
-proportional to h², written O(h²). This is the **truncation error**, the price
-of a nudge of finite size. Floating point adds a rounding error on top: each
-loss is off by about ε·|L|, where ε ≈ 1.1e-16 in float64 (the rounding bound
-above), and dividing their difference by 2h turns that into about ε·|L|/h. The
-total, O(h²) + O(ε/h), is smallest roughly where the two terms are equal,
-h² ≈ ε/h, which puts h near ε^(1/3) ≈ 5e-6. `numericGrad` uses h = 1e-5. The
-perceptron's analytic gradients agree to about 1e-12, which is as close as
+proportional to h², written O(h²). This is the **truncation error**: the error
+that comes from nudging by a finite h instead of an infinitely small one.
+
+Floating point adds a rounding error on top. Each loss is off by about ε·|L|,
+where ε ≈ 1.1e-16 in float64 (the rounding bound above), and dividing their
+difference by 2h turns that into about ε·|L|/h. The total, O(h²) + O(ε/h), is
+smallest roughly where the two terms are equal, h² ≈ ε/h, which puts h near
+ε^(1/3) ≈ 5e-6. `numericGrad` uses h = 1e-5, and at that h the perceptron's
+analytic and numeric gradients agree to about 1e-12, which is as close as
 float64 gets.
 
-It costs two forward passes per parameter entry, so it is for small problems
-only. And it runs only the forward part of the tape, which is exactly what we
-want from it: it checks `grad` against the definition of the derivative, and
-not against itself.
+The check costs two forward passes per parameter entry, so it is for small
+problems only. It also runs only the forward part of the tape, so the backward
+code it is testing plays no part in the estimate: `grad` is compared with the
+definition of the derivative alone.
 
 ## Build it: watch the error
 
-How should you choose h? Smaller is better for the approximation and worse for
-the rounding, and rather than argue about it, let's measure. Save as
-`python/mine/mycheck.py`:
+Smaller h is better for the approximation and worse for the rounding, and the
+theory above puts the balance near 5e-6 in float64. The program below tests
+that prediction. It sweeps h from 10⁻¹ down to 10⁻¹¹, first in float64 and
+then in float32, and prints the largest error in the gradient of `w`. Save it
+as `python/mine/mycheck.py`:
 
 ```python
 import numpy as np
@@ -160,13 +169,14 @@ float32
   h = 1e-11   error 6.9e-02
 ```
 
-Both halves of the theory turn up, and on schedule. In float64, going from
-h = 0.1 to 0.001 divides the error by 10,000, which is the h² term at work.
-Past 10⁻⁵ the error grows by about 100 each time h shrinks by 100, which is
-rounding, ε/h. In between sits the best value, near ε^(1/3).
+The float64 half of the output shows both terms of the theory. Going from
+h = 0.1 to 0.001 divides the error by 10,000 (3.6e-05 down to 3.6e-09), which
+is the h² term at work. Past 10⁻⁵ the error grows by about 100 each time h
+shrinks by 100: that is rounding, ε/h. The best h lies in between, near
+ε^(1/3).
 
-Float32 is a sadder story. The best this sweep reaches is about 10⁻⁶, and from
-h = 10⁻⁷ on the error is 0.069, which is the largest entry of the gradient
+In float32 the best this sweep reaches is about 10⁻⁶, at h = 10⁻³. From
+h = 10⁻⁷ on, the error is 0.069, which is the largest entry of the gradient
 itself: the nudge is too small to change the loss at all (it falls into the gap
 between two neighbouring floats), and the estimate is 0. That is why gradient
 checks run in float64, even when training won't.
@@ -181,19 +191,20 @@ purposes, zero.)
 
 The sizes to expect:
 
-- **CPU gradient vs central differences:** about 1e-12 (both float64).
-- **GPU float32 vs CPU float64:** about 1e-8 to 1e-6. A float32 sum of n terms
+- CPU gradient vs central differences: about 1e-12 (both float64).
+- GPU float32 vs CPU float64: about 1e-8 to 1e-6. A float32 sum of n terms
   rounds about n times, so its relative error can reach about n·6e-8 (the
   float32 bound from the start of the chapter, n times over), though it is
   usually nearer √n·6e-8, because the errors partly cancel. The checks allow
   1e-5 (tests) or 1e-4 (the large benchmark).
-- **GPU fused vs unfused:** they also differ at the 1e-8 level, because fusion
-  adds numbers in a different order: the first of the odd consequences above.
+- GPU fused vs unfused: these also differ at the 1e-8 level, because fusion
+  adds numbers in a different order and float addition isn't associative.
 
-Our GPU reductions use no atomics and add in a fixed order, so each plan gives
-the same bits on every run. Reductions built on atomics (chapter 12), where
-threads add into one shared total in whatever order they happen to arrive,
-don't, which is one reason PyTorch has a "deterministic algorithms" switch.
+The engine's GPU reductions use no atomics and add in a fixed order, so each
+plan gives the same bits on every run. Reductions built on atomics
+(chapter 12), where threads add into one shared total in whatever order they
+happen to arrive, have no such guarantee, which is one reason PyTorch has a
+"deterministic algorithms" switch.
 
 ## In LeanGrad
 
@@ -229,8 +240,8 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-6).
 2. Put a bug in `mygrad.py` (drop the minus sign in `sub`, say) and run the
    check. Which mistakes would it *not* catch?
 3. Write a property test: random tapes (random ops on random shapes, a scalar
-   loss at the end) must pass the gradient check. It finds bugs in VJPs that
-   hand-written cases miss.
+   loss at the end) must pass the gradient check. A test like this finds bugs
+   in VJPs that hand-written cases miss.
 
 ## Further reading
 

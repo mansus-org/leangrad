@@ -16,12 +16,12 @@ than most of us have lying around.
 Two independent ideas make this smaller. **LoRA** trains few numbers, a small
 correction beside frozen weights; **quantization** makes each number small, 4
 bits instead of 16. Both rest on the same observation, that a trained network
-holds far more precision than it needs. We'll measure how far that holds, and
-where it breaks.
+holds far more precision than it needs. I push both ideas on chapter 29's model
+until its four tasks show where that stops being true.
 
 ## LoRA: a smaller change
 
-### What a fine-tune changes
+### A change of low rank
 
 Fine-tuning turns a weight matrix W into W + D. D has as many entries as W, but it
 may carry much less information. Chapter 3 explained **rank**: a matrix of rank r
@@ -37,45 +37,46 @@ For one of our 896 × 896 matrices and r = 16, that is 896 · 16 · 2 = 28,672
 trained numbers beside 802,816 frozen ones. In the whole model: 8.8 million, 1.8%
 of 494 million.
 
-It is less of a gamble than it sounds. Aghajanyan et al. fine-tuned language
-models while letting them move only inside a small random subspace of the
-weights, and on one task (deciding whether two sentences mean the same), 200
-trained numbers gave a RoBERTa model 90% of the performance of full fine-tuning.
-Two hundred. The pretrained model already has the features; a new task mostly
-has to reweight them.
+The bet looks reckless until you see how little a fine-tune can get away with.
+Aghajanyan et al. fine-tuned language models while letting them move only inside
+a small random subspace of the weights. On one task (deciding whether two
+sentences mean the same), 200 trained numbers gave a RoBERTa model 90% of the
+performance of full fine-tuning, and 200 is fewer than the 896 numbers in a
+single row of one of our matrices. The pretrained model already has the
+features; a new task mostly has to reweight them.
 
 ### The details that make it work
 
-**Brackets.** (x·Aᵀ)·Bᵀ costs r·(in + out) multiplications. x·(B·A)ᵀ would build
-the big matrix first and cost in·out more. It is chapter 3's point about grouping,
-and here it is what makes the method cheap.
+The brackets in that formula matter. (x·Aᵀ)·Bᵀ costs r·(in + out)
+multiplications, while x·(B·A)ᵀ would build the big matrix first and cost in·out
+more. This is chapter 3's point about grouping, and here it is what makes the
+method cheap.
 
-**B starts at zero.** Then B·A = 0 and training starts from exactly the original
-model. A starts random. They can't both start at zero: the gradient of B
-contains A and the gradient of A contains B, so with both at zero neither would
+B starts at zero, so B·A = 0 and training starts from exactly the original
+model; A starts random. They can't both start at zero, because the gradient of B
+contains A and the gradient of A contains B, and with both at zero neither would
 ever move. Write G = ∂L/∂W, the gradient that W would have received. Then
 
     ∂L/∂B = (α/r) · G·Aᵀ          ∂L/∂A = (α/r) · Bᵀ·G
 
-In the first step only B moves; A follows once B isn't zero. This is chapter 5 at
-work: two matmuls and their VJPs.
+In the first step only B moves; A follows once B isn't zero. Both formulas are
+chapter 5's VJPs for a matmul, applied twice.
 
-**The scale α/r** lets you change r without tuning the learning rate again. I use
+The scale α/r lets you change r without tuning the learning rate again. I use
 α = 2r, so the scale is 2.
 
-**Merging.** After training, compute W + (α/r)·B·A once and store it as W. The
-model has its old shape and speed, and nobody can tell that LoRA was ever
-involved. Or don't merge, and keep one base model with many small corrections,
-one for each customer or task, like lenses that clip onto the same camera. Ours
-takes 35 MB in 32 bits, against 988 MB for the model in 16.
+Once training is done, you can merge: compute W + (α/r)·B·A once and store it as
+W. The model has its old shape and speed, and nobody can tell that LoRA was ever
+involved. Or you can leave the correction separate, and keep one base model with
+many small corrections, one for each customer or task. Ours takes 35 MB in 32
+bits, against 988 MB for the model in 16.
 
 ### Build it: a correction of rank r
 
-Let's watch it work on one layer. W is "pretrained", and the new task wants
-W + D, where D has four strong directions and a little noise in all the others.
-We train A and B by gradient descent, with the gradients above written by hand.
-Save as
-`python/mine/lowrank.py`:
+Here is LoRA on a single layer. W is "pretrained", and the new task wants W + D,
+where D has four strong directions and a little noise in all the others. We
+train A and B by gradient descent, with the gradients above written by hand.
+Save as `python/mine/lowrank.py`:
 
 ```python
 import numpy as np
@@ -124,9 +125,11 @@ merged layer gives the same output: True
 ```
 
 Four directions hold 75% of the change, and rank 4 removes 76% of the loss (0.0942
-to 0.0229) with an eighth of the numbers. Rank 8 adds little, because what
-remains is spread thinly over 60 directions, a little in each. The rank of the
-*task* decides which r is enough, and the task doesn't tell you in advance.
+to 0.0229) with an eighth of the numbers. Rank 8 adds little (0.0229 to 0.0176),
+because what remains is spread thinly over the other 60 directions. The rank of
+the *task* decides which r is enough, and since the task doesn't tell you in
+advance, you find out by trying several (exercise 1 does it for chapter 29's
+model).
 
 ### In the code
 
@@ -143,13 +146,14 @@ they are. The training loop doesn't change, except that it gives the optimizer
 only the parameters that still ask for a gradient. `merge` puts everything back.
 
 The learning rate is 2·10⁻⁴, twenty times that of the full fine-tune. The
-correction starts at zero and has a long way to go, and it can't wreck W.
+correction starts at zero and has a long way to go, and since W is frozen, a
+large step can't wreck it.
 
 ### Results: the same on the trained tasks, better on the new one
 
 I repeated chapter 29's training with LoRA at rank 16: same data, same 750 steps.
-And I ran both methods with a second seed, which changes the training data, their
-order and the test questions. Each seed has three rows: the model before
+I also ran both methods with a second seed, which changes the training data, the
+order it comes in, and the test questions. Each seed has three rows: the model before
 training, then after each method.
 
 | | yes/no | choice | score | **unseen** |
@@ -167,29 +171,30 @@ the 264 of the score). On the unseen task LoRA is 14 and 24 points better, and
 better calibrated there too: an ECE of 0.046 and 0.051 against 0.100 and 0.125.
 
 I expected LoRA to be a cheap imitation of the real thing, and here it is the
-better method. There is a plausible reason, and it is in the title of a paper:
-Biderman et al. compared the two on code and maths and called their paper "LoRA
-learns less and forgets less". The full fine-tune is free to change anything,
-including what the model needed for bank questions; a correction of rank 16 has
-less room to do damage. The paper also found that full fine-tuning learned
-*more* of the new material, by a clear margin, and our tasks are easy, so we see
-only LoRA's good side. Two seeds and one unseen task are thin evidence for a
-general rule. They are enough to say that chapter 29's 65.4% wasn't the ceiling,
-and that its gain on unseen questions depends on the seed: 19 points with one,
-8 with the other.
+better method. Biderman et al. compared the two on code and maths, and the title
+of their paper, "LoRA learns less and forgets less", is a plausible explanation
+of this table. The full fine-tune is free to change anything, including what the
+model needed for bank questions; a correction of rank 16 has less room to do
+damage.
 
-**Memory** fell less than you might hope. The peak went from 19.4 GB to 15.0 GB
-and a step from 1.62 s to about 1.33 s. The optimizer and gradients shrink from
+The same paper found that full fine-tuning learned *more* of the new material,
+by a clear margin. Our tasks are easy, so we see only LoRA's good side. Two
+seeds and one unseen task are thin evidence for a general rule, but they are
+enough to say that chapter 29's 65.4% wasn't the ceiling, and that its gain on
+unseen questions depends on the seed: 19 points with one, 8 with the other.
+
+Memory fell by less than a quarter: the peak went from 19.4 GB to 15.0 GB, and a
+step from 1.62 s to about 1.33 s. The optimizer and gradients shrink from
 5.9 GB to 0.1 GB, but the activations, which backward needs in both cases, are
 most of the total with our batches. LoRA pays most when the model is big and the
 batch small.
 
-### Is the change really of low rank?
+### Measuring the rank of D
 
-LoRA bet that it would be. We can check, since we have the model both before and
-after. For each of the 168 matrices inside the model's 24 blocks (seven in
-each), take D, compute its singular values (chapter 3), and see how much of D's squared
-size the first r directions hold:
+With the model saved before and after each fine-tune, we can check LoRA's bet
+against the D that each method found. For each of the 168 matrices inside the
+model's 24 blocks (seven in each), take D, compute its singular values
+(chapter 3), and see how much of D's squared size the first r directions hold:
 
 | | size of D, relative to W | r = 1 | 4 | 16 | 64 | 256 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -199,16 +204,18 @@ size the first r directions hold:
 
 (LoRA's missing 1% is most likely rounding: I saved the merged model in 16 bits.)
 
-**The full change isn't of low rank.** Sixteen directions hold only 55% of it,
-and it takes about 160 to reach 90%. Biderman et al. report the same for their
-models: full fine-tuning learns changes of a rank 10 to 100 times higher than
-LoRA usually gets. So LoRA doesn't work by *finding the same change* in a
+The full change isn't of low rank: sixteen directions hold only 55% of it, and
+it takes about 160 to reach 90%. Biderman et al. report the same for their
+models, where full fine-tuning learns changes of a rank 10 to 100 times higher
+than LoRA usually gets. So LoRA doesn't work by *finding the same change* in a
 compact form. It finds another change, almost three times larger and squeezed
-into 16 directions, that does the trained tasks as well. That is less strange
-than it sounds. The loss pins down only what the outputs should be on the
-training examples, and many different D's give those. Part of the full D may
-even be accidental, since Adam moves every weight by about the learning rate
-whether its gradient matters or not (I haven't tested that).
+into 16 directions, that does the trained tasks as well.
+
+Two different changes doing the same job is less odd than it may seem: the loss
+pins down only what the outputs should be on the training examples, and many
+different D's give those. Part of the full D may even be accidental, since Adam
+moves every weight by about the learning rate whether its gradient matters or
+not (I haven't tested that).
 
 ## Quantization: smaller numbers
 
@@ -224,20 +231,20 @@ With 4 bits, q goes from −8 to 7. To find s, take the entry farthest from zero
 map it to −8. (The integers reach one step further on the negative side; if that
 entry is positive, s is negative.) Every other entry is divided by s and rounded.
 
-**How large is the error?** Rounding moves a number by at most half a step, s/2.
-If all positions between two steps are equally likely, the typical (root mean
-square) error is s/√12. And s is the largest entry divided by 2^(b−1). So
+Rounding moves a number by at most half a step, s/2. If all positions between
+two steps are equally likely, the typical (root mean square) error is s/√12, and
+s is the largest entry divided by 2^(b−1), so
 
     typical error ≈ (largest entry) / (2^(b−1) · √12)
 
-The 2^(b−1) in the denominator says that **each bit you remove doubles the
-error**. And since the error depends on the *largest* entry, one large weight
-makes the step coarse for every other weight that shares its scale.
+The 2^(b−1) in the denominator says that each bit you remove doubles the error.
+Because the error depends on the *largest* entry, one large weight makes the
+step coarse for every other weight that shares its scale.
 
-**Blocks.** That is why formats like GGUF's use a scale for every 32 weights and
-not one for the matrix. The scale costs 16 bits per 32 weights, half a bit each,
-so "4 bits" really means 4.5. A large weight then spoils 31 neighbours instead
-of millions.
+That is why formats such as GGUF's cut a matrix into **blocks** of 32 weights,
+each with its own scale, instead of using one scale for the whole matrix. The
+scale costs 16 bits per 32 weights, half a bit each, so "4 bits" really means
+4.5. A large weight then spoils 31 neighbours instead of millions.
 
 ### Build it: rounding to blocks
 
@@ -289,24 +296,24 @@ with outliers, one scale   10.1%   40.3%   87.4%   88.1%   89.9%
 ```
 
 Check the 8.6% against the formula. In a block of 32 normal numbers, the largest
-is typically 2.4 times the standard deviation: 2.4 / (8 · 3.46) = 8.7%. And
-reading from right to left the error halves with each bit: 36, 17.5, 8.6, then
-2.1 and 0.5, a quarter each time, because those columns are two bits apart.
+is typically 2.4 times the standard deviation: 2.4 / (8 · 3.46) = 8.7%. Reading
+the first row from right to left, the error halves with each bit (36, 17.5,
+8.6) and then falls to a quarter twice (2.1 and 0.5), because those last columns
+are two bits apart.
 
-The last row is the lesson about outliers, and it is a harsh one. One weight in
-a thousand is 20 times larger, and with one scale for all, 4 bits leave an error
-of 87%: every ordinary weight was rounded to zero. Blocks bring it down to 11%.
+In the last row, one weight in a thousand is 20 times larger than the rest, and
+with one scale for all of them, 4 bits leave an error of 87%: every ordinary
+weight was rounded to zero. Blocks bring it down to 11%.
 
 ### Results: fine until it isn't
 
 `quantize.py` rounds all 169 matrices of chapter 29's fully fine-tuned model (the
-168 inside its blocks, plus the embedding table) and
-runs the test again. The rounded numbers are written back as floats, so this
-measures damage and size, not speed. The size counts every block's 16-bit
-scale, and the error of the weights is a relative error, as in *Build it*. The
-16-bit row is the model as saved, in 16 bits. Chapter 29 scored it before
-saving, with 32-bit weights, which is most likely why its yes/no figure differs
-by 0.2 points.
+168 inside its blocks, plus the embedding table) and runs the test again. The
+rounded numbers are written back as floats, so this measures damage and size,
+not speed. The size counts every block's 16-bit scale, and the error of the
+weights is a relative error, as in *Build it*. The 16-bit row is the model as
+saved, in 16 bits. Chapter 29 scored it before saving, with 32-bit weights,
+which is most likely why its yes/no figure differs by 0.2 points.
 
 | bits | size | error of the weights | yes/no | choice | score | **unseen** |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -320,75 +327,76 @@ by 0.2 points.
 
 <!-- figure: bits | Accuracy against bits per weight. The trained tasks survive 4 bits, and the unseen one starts to fall at 5. -->
 
-The error doubles with every bit, as it should. The trained tasks don't notice
-until 3 bits; at 4 bits the weights are off by 9% on average and accuracy
-doesn't budge, because errors in different weights are nearly independent, and
-in a sum of 896 products they mostly cancel.
+At 4 bits the weights are off by 9% on average, and the trained tasks don't
+budge: 79.9%, 98.8% and 65.9%, against 79.3%, 98.9% and 65.9% at 16 bits. The
+error doubles with every bit removed, as the formula says, yet these tasks don't
+notice until 3 bits: errors in different weights are nearly independent, and in
+a sum of 896 products they mostly cancel.
 
-The unseen task tells another story. It has lost 9 points at 4 bits and nearly
-half its accuracy at 3, and if I had tested only what I trained on, I would have
-called 4 bits free. **Test a compressed model on what you care about, not on
-what it finds easy.** At 2 bits, "unseen" and "choice" are down to the level of
-guessing (12.5% and 15.0% in chapter 29's table).
-
-(And the 68.1% at 6 bits? Not an improvement to rely on. It is 27 questions of
-1,000, and nothing about rounding should help.)
+The unseen task falls sooner. It has lost 9 points at 4 bits and nearly half its
+accuracy at 3, and if I had tested only what I trained on, I would have called 4
+bits free. At 2 bits, "unseen" and "choice" are down to the level of guessing
+(12.5% and 15.0% in chapter 29's table). The 68.1% at 6 bits is no improvement
+to rely on: the gain is 27 questions of 1,000, and nothing about rounding should
+help.
 
 ### Doing better than rounding
 
 My rounding looks at each weight and nothing else, which is about the least a
 quantizer can do. The methods used in practice look at the data:
 
-- **GPTQ** (Frantar et al., 2022) rounds the weights of a layer one group after another and
-  adjusts those that are still left, so that the layer's *output* on sample
-  inputs changes as little as possible. The error of the output is what matters.
-- **AWQ** (Lin et al., 2023) finds the few input channels with large activations,
+- GPTQ (Frantar et al., 2022) rounds the weights of a layer one group after
+  another and adjusts those that are still left, so that the layer's *output* on
+  sample inputs changes as little as possible. The error of the output is what
+  matters.
+- AWQ (Lin et al., 2023) finds the few input channels with large activations,
   and scales their weights up before rounding, so that they lose less.
-- **LLM.int8()** (Dettmers et al., 2022) found that large models have a few outlier
+- LLM.int8() (Dettmers et al., 2022) found that large models have a few outlier
   features, and computes those in 16 bits and all others in 8.
-- **Training with rounding in the loop.** The function round() is a staircase: its
-  derivative is 0 almost everywhere, and chapter 5 would send back nothing. The usual trick, the
-  *straight-through estimator*, rounds in the forward pass and pretends in the backward
-  pass that it didn't. BitNet b1.58 trains models this way, with weights that are
-  only −1, 0 or 1.
 
-**Is it faster?** Generating a token reads every weight once (chapter 22), so its
-time is at least the model's size divided by the bandwidth. A 7B model takes 14 GB
-in 16 bits and 3.9 GB in 4.5 bits. At 60 GB/s that is at most 4 or 15 tokens per
-second. The integers are turned back into floats inside the kernel, on numbers
-that have already arrived, so the extra arithmetic hides behind the memory. For
-the matrix products of training, which are limited by arithmetic (chapter 16), the
-same trick gains much less.
+The other route is to train with rounding in the loop. The function round() is
+a staircase: its derivative is 0 almost everywhere, so chapter 5's backward pass
+would send nothing back through it. The usual trick, the **straight-through
+estimator**, rounds in the forward pass and pretends in the backward pass that
+it didn't. BitNet b1.58 trains models this way, with weights that are only −1, 0
+or 1.
+
+### Speed
+
+Generating a token reads every weight once (chapter 22), so its time is at least
+the model's size divided by the bandwidth. A 7B model takes 14 GB in 16 bits and
+3.9 GB in 4.5 bits; at 60 GB/s that is at most 4 or 15 tokens per second. The
+integers are turned back into floats inside the kernel, on numbers that have
+already arrived, so the extra arithmetic hides behind the memory. For the matrix
+products of training, which are limited by arithmetic (chapter 16), the same
+trick gains much less.
 
 ## Both together: QLoRA
 
-The two halves of this chapter fit together almost suspiciously well.
-Quantization makes frozen weights small, and LoRA makes training work with
-weights that stay frozen. QLoRA (Dettmers et al., 2023) combines them: keep W in
-4 bits, and train A and B as floats beside it. Gradients only have to pass
+Quantization makes frozen weights small, and LoRA trains a model whose weights
+stay frozen. QLoRA (Dettmers et al., 2023) puts the two together: it keeps W in
+4 bits and trains A and B as floats beside it. Gradients only have to pass
 *through* W, never into it, so its integers never need updating. The authors
 fine-tuned a 65B model on a single GPU with 48 GB; in 32-bit floats with Adam,
 the full fine-tune would take 65 · 16 = 1,040 GB.
 
-For our small model the activations would dominate again. QLoRA's arithmetic is
-for models that don't fit any other way.
+For our small model the activations would dominate again, as they did in the
+LoRA run. QLoRA's arithmetic is for models that don't fit any other way.
 
-## Which one, when
+## Choosing a method
 
-LoRA changes what a fine-tune costs to *train*. Quantization changes what the
-result costs to *run*. QLoRA uses the second to help the first.
+LoRA lowers what a fine-tune costs to *train*, and quantization what the result
+costs to *run*; QLoRA uses the second to help the first.
 
-For training, my advice is to decide in this order. A full fine-tune with Adam
-needs 16 bytes per weight before the activations. If that fits and the task needs much new
-knowledge, use it: it learns more of the new material than LoRA. If the task is
-narrow, or the full fine-tune doesn't fit, use LoRA. It saves the gradients and
-Adam's averages but not the activations, so it helps most with a big model and
-small batches. If even the frozen weights in 16 bits don't fit, use QLoRA.
+For training, my advice is a full fine-tune when it fits and the task needs much
+new knowledge. With Adam it needs 16 bytes per weight before the activations,
+but it learns more of the new material than LoRA. LoRA is for a narrow task, or
+for a model whose full fine-tune doesn't fit, and when even the frozen weights
+in 16 bits don't fit, QLoRA is what is left.
 
-For running, choose the fewest bits that the task you care about survives, and
-find out by scoring that task: here 4 bits left the trained tasks untouched and
-cost the unseen one 9 points. The table sums up each choice and the evidence
-for it.
+For running, use the fewest bits that the task you care about survives, and find
+that number by scoring that task itself, since the tasks a model was trained on
+are the ones it finds easy.
 
 | you want to | use | the evidence in this chapter |
 |---|---|---|
@@ -416,21 +424,21 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-30)
 
 ## Exercises
 
-1. **Ranks.** Run `system_one.py` with `--lora` 1, 4 and 64. Where do the trained
+1. Run `system_one.py` with `--lora` 1, 4 and 64. Where do the trained
    tasks start to suffer? Does the unseen task prefer a small rank?
-2. **Cut the full change.** Take D of the full fine-tune, keep its first 16 directions, and
+2. Take D of the full fine-tune, keep its first 16 directions, and
    add them to the original model. Is the result as good as LoRA's, which had 16
    directions from the start?
-3. **Does LoRA survive rounding better?** Quantize the merged LoRA model (`--model
+3. Quantize the merged LoRA model (`--model
    system_one_lora`). Does its unseen task also fall at 5 bits?
-4. **Block size.** Change `BLOCK` to 8, 128 and 896 and compare at the same
+4. Change `BLOCK` to 8, 128 and 896 and compare at the same
    *total* number of bits per weight, scales included.
-5. **Which matrices are fragile?** Quantize to 3 bits only attention, only the feed-forward
+5. Quantize to 3 bits only attention, only the feed-forward
    layers, or only the embedding table. Which one costs the unseen task most?
-6. **A better scale.** Try 20 scales a bit smaller than ours for each block,
+6. Try 20 scales a bit smaller than ours for each block,
    clip what doesn't fit, and keep the one with the least squared error. How much
    does it gain at 3 bits?
-7. **LoRA on our engine.** Add A and B to chapter 20's transformer. The tape has
+7. Add A and B to chapter 20's transformer. The tape has
    every op you need. Check the gradients of A and B as in chapter 6.
 
 ## Further reading

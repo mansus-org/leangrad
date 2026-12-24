@@ -1,8 +1,9 @@
-# 33. How the repository fits together
+# 33. A map of the repository
 
-The chapters so far took the repository apart, one piece at a time. This one
-puts it back together. Follow one training step of the perceptron through
-every layer of the code:
+The chapters so far opened the repository one part at a time: the tape in
+chapter 4, the GPU planner in chapter 13, fusion in chapter 15, and so on.
+This one follows a single training step of the perceptron through every layer
+of the code:
 
 1. `Examples/Perceptron.lean` builds a tape with the builders in
    `LeanGrad/Tape.lean`, then appends the backward pass with `grad`
@@ -44,13 +45,13 @@ in the other; often it is plainer there:
 | [`Examples/Perceptron.lean`](../Examples/Perceptron.lean) | [`python/examples/perceptron.py`](../python/examples/perceptron.py) | 1 to 15 |
 | [`Examples/Check.lean`](../Examples/Check.lean) | [`python/tests/test_engine.py`](../python/tests/test_engine.py) | 6 |
 
-Names differ only in style: `matTvec` is `mattvec`, `lowerGroup` is
-`lower_group`, `numericGrad` is `numeric_grad`. The real differences are few.
+Most names differ only in style: `matTvec` is `mattvec`, `lowerGroup` is
+`lower_group`, `numericGrad` is `numeric_grad`. `group?` and `Plan.ofTape`
+change more than their spelling and become plain `group` and `plan` (Python
+doesn't allow a `?` in a name). Past the names, the real differences are few:
 Lean's builders run in a monad that carries the tape (chapter 31), where
-Python's are methods of a `Tape` object; Lean's `Op` is a type with one case
-per operation, where Python's is a string with arguments; and `group?` and
-`Plan.ofTape` become plain `group` and `plan` (Python doesn't allow a `?` in a
-name).
+Python's are methods of a `Tape` object, and Lean's `Op` is a type with one
+case per operation, where Python's is a string with arguments.
 
 On top of the engine, `leangrad/transformer.py` builds a language
 model and `leangrad/infer.py` generates with it, while `python/llm/` does the
@@ -58,11 +59,11 @@ same with real models and real tools.
 
 ## The whole tree
 
-The training step above never leaves `Examples/`, `LeanGrad/` and `gpu/`. The
-rest of the tree is bigger, and here it all is, with what each top-level
-directory holds and the chapters that use it. Each directory, or the folder
-above it, has a README that says what is inside and where to start, and the
-readme at the root has the same map, in case you lose this page.
+The training step above never leaves `Examples/`, `LeanGrad/` and `gpu/`, and
+the rest of the tree is bigger. The table gives each top-level directory, what
+it holds and the chapters that use it. Each directory, or the directory above
+it, has a README that says what is inside and where to start, and `readme.md`
+at the root has the same map, in case you lose this page.
 
 | directory | what it holds | chapters |
 |---|---|---|
@@ -86,9 +87,9 @@ your experiments can be as untidy as they need to be.
 
 ## Three levels of checks
 
-I run the checks at three levels. Each works at a larger scale than the one
-before, and none of them catches everything (if one did, I would only need
-that one):
+I run the checks at three levels, each at a larger scale than the one before.
+None of them catches everything, and the last column says what each one
+misses:
 
 | level | what runs | what it catches | what it can't catch |
 |---|---|---|---|
@@ -98,9 +99,9 @@ that one):
 
 ## Build it: follow one operation
 
-You added `tanh` along this path. Now follow one that was there already,
-without a guide. SiLU's gradient is called `siluBack` in Lean and `silu_back`
-in Python and in the kernels:
+In chapters 7 and 12 you added `tanh` to the Python side of this path. Now
+follow an operation that was there already, without a guide. SiLU's gradient
+is called `siluBack` in Lean and `silu_back` in Python and in the kernels:
 
 ```
 $ git grep -lE "siluBack|silu_back|SILU_BACK" -- ':!docs' ':!site'
@@ -117,8 +118,8 @@ python/src/leangrad/tape.py
 ```
 
 Open them in the order of the steps above and say in one sentence what each
-file does with it. If you can do that for all ten, you know this codebase.
-If one of them surprises you, that's the file to read next.
+file does with SiLU's gradient. If you can do that for all ten, you know this
+codebase, and any file that surprises you is the next one to read.
 
 ## Exercises
 

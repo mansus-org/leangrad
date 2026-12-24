@@ -1,4 +1,4 @@
-# 10. How a GPU runs your code
+# 10. Threads, subgroups and memory
 
 You write one function, the **kernel**, and launch it over a grid of
 **threads** (also called *invocations*). Each thread runs the same code and
@@ -9,8 +9,8 @@ iterations all run at once:
     uint i = gl_GlobalInvocationID.x;
     if (i < n) o[i] = a[i] + b[i];
 
-This is **GLSL**, the C-like language our kernels are written in. The threads
-don't run as one big crowd; they are grouped, twice over:
+This is **GLSL**, the C-like language our kernels are written in. The GPU runs
+threads in groups, and the groups are nested:
 
 - A **workgroup** is a block of threads (64 or 256 here) that runs on one
   **compute unit** (CU). Its threads can share fast on-chip memory (`shared`
@@ -18,10 +18,11 @@ don't run as one big crowd; they are grouped, twice over:
   Different workgroups can't synchronize within one launch.
 - Inside a workgroup, the hardware runs threads in **subgroups** that execute
   in lockstep: AMD calls them *waves* (64 lanes on this GPU), NVIDIA *warps*
-  (32). Lanes of a subgroup can exchange values directly (`subgroupAdd` sums a
-  value across all 64 lanes in a few instructions, no memory involved). If
-  lanes of a subgroup take different branches of an `if`, both branches run
-  with some lanes masked off: **divergence**, which costs time.
+  (32). Lanes of a subgroup can exchange values directly: `subgroupAdd` sums a
+  value across all 64 lanes in a few instructions, without going through
+  memory. If lanes of a subgroup take different branches of an `if`, the
+  subgroup runs both branches, each with the lanes that didn't take it masked
+  off. This is **divergence**, and the masked lanes' time is lost.
 
 Memory comes in levels, from fastest and smallest to slowest and biggest:
 
@@ -34,28 +35,29 @@ Memory comes in levels, from fastest and smallest to slowest and biggest:
 
 <!-- figure: gpu | Left: how threads are grouped, from 64-lane subgroups to workgroups on one of the 40 compute units. Right: the memory levels, fastest and smallest at the top. -->
 
-Almost everything about writing fast kernels comes out of this picture, and it
-boils down to three rules (later chapters refer to them by number):
+Almost everything about writing fast kernels follows from this picture, and I
+state it as three rules, which later chapters cite by number:
 
-1. **Coalescing.** When neighbouring threads read neighbouring addresses, the
-   hardware merges their reads into a few wide transactions: a few whole cache
-   lines (chapter 8) instead of a small piece of many. Every kernel here
-   arranges its loops so that consecutive threads touch consecutive floats.
-2. **Latency hiding.** A read that misses the caches takes hundreds of clock
-   cycles. A CU keeps many subgroups resident and switches to another one while
-   a subgroup waits. The number of resident subgroups is the **occupancy**, and
-   it is limited by how many registers and how much shared memory each one
-   needs. Chapter 15 shows a kernel that slowed down by about 20% when launched
-   with more subgroups than fit at once.
-3. **Reuse.** Data loaded into registers or shared memory should be used as
-   many times as possible before being thrown away. This is the whole idea of
-   the tiled matrix product (chapter 16).
+1. When neighbouring threads read neighbouring addresses, the hardware merges
+   their reads into a few wide transactions: a few whole cache lines (chapter 8)
+   instead of a small piece of many. This is **coalescing**, and every kernel
+   here arranges its loops so that consecutive threads touch consecutive floats.
+2. A read that misses the caches takes hundreds of clock cycles. While one
+   subgroup waits, the CU switches to another of the many it keeps resident;
+   this is **latency hiding**. The number of resident subgroups is the
+   **occupancy**, and it is limited by how many registers and how much shared
+   memory each one needs. Chapter 15 shows a kernel that slowed down by about
+   20% when launched with more subgroups than fit at once.
+3. Data loaded into registers or shared memory should be used as many times as
+   possible before it is thrown away. This **reuse** is the whole idea of the
+   tiled matrix product (chapter 16), where each number loaded from memory is
+   used 64 times.
 
 ## Read one: `elementwise.comp`
 
-Here is the core of a real kernel, `gpu/kernels/elementwise.comp`. One file
-holds all the element-wise operations. It is compiled once per operation, with
-a name like `K_ADD` defined, and the `#if` lines pick the formula:
+Here is the core of a real kernel, `gpu/kernels/elementwise.comp`, the one file
+that holds all the element-wise operations. It is compiled once per operation
+with a name such as `K_ADD` defined, and the `#if` lines pick the formula:
 
 ```glsl
 layout(local_size_x = 64) in;                 // threads per workgroup
@@ -71,21 +73,22 @@ void main() {
 }
 ```
 
-There is no loop over the array. The loop is the launch: for n entries we ask
-for ⌈n / 64⌉ workgroups (⌈ ⌉ rounds up), and 1,000 entries take 16 of them,
-1,024 threads. The last 24 threads have no entry, hence the `return`. The
-arrays `o`, `a` and `b` are buffers in GPU memory, and `pc.n` is a small
-argument sent with the launch (chapter 11 sets up both). Threads i and i + 1
-touch neighbouring addresses, so rule 1 holds without any effort on our part.
-Other kernels will have to work for it.
+The kernel has no loop over the array, because the launch replaces it: for n
+entries we ask for ⌈n / 64⌉ workgroups (⌈ ⌉ rounds up), so 1,000 entries take
+16 workgroups, which is 1,024 threads. The last 24 threads have no entry, hence
+the `return`. The arrays `o`, `a` and `b` are buffers in GPU memory, and `pc.n`
+is a small argument sent with the launch (chapter 11 sets up both). Threads i
+and i + 1 touch neighbouring addresses, so rule 1 holds here without any effort
+on our part; the matrix product of chapter 16 has to pick a thread layout for
+each of its loads to get the same.
 
-## What divergence costs
+## The cost of divergence
 
-An `if` that splits a subgroup costs the sum of its two sides. A loop is worse.
-If each lane needs a different number of rounds, the subgroup keeps going until
-its *last* lane is done, and the others wait with their results, like a convoy
-that moves at the speed of its slowest truck. How bad is that? You don't need a
-GPU to find out, only the rule. Save this as `python/mine/lockstep.py`:
+An `if` that splits a subgroup costs the sum of its two sides, and a loop is
+worse: if each lane needs a different number of rounds, the subgroup keeps
+going until its *last* lane is done, and the lanes that finished early wait
+with their results. Measuring the waste needs no GPU, because the rule is all a
+simulation has to know. Save this as `python/mine/lockstep.py`:
 
 ```python
 import numpy as np
@@ -114,36 +117,39 @@ subgroup   rounds run   lanes doing useful work
 64, sorted       20.1             99%
 ```
 
-Each lane needs 20 rounds on average, and alone, that is what it runs. In a
-group of 64 it is nearly certain that some lane is unlucky, so the whole group
-runs 93, and four fifths of the arithmetic units produce nothing. Wider
-subgroups make it worse.
+Each lane needs 20 rounds on average, and a lane on its own runs exactly that.
+In a subgroup of 64 it is nearly certain that some lane is unlucky, so the
+whole subgroup runs 93 rounds and four fifths of the arithmetic units produce
+nothing. The wider the subgroup, the bigger the waste: lanes do useful work 37%
+of the time in subgroups of 8, 25% in subgroups of 32 (the width of an NVIDIA
+warp) and 21% in subgroups of 64 (a wave on this GPU).
 
 The last line does exactly the same work, only with similar lanes sorted next
-to each other first, and almost all of the waste is gone. Of everything in this
-chapter, this is the lesson I'd keep: you rarely fix a GPU program by making
-each thread cleverer, and often by *arranging the data* so that neighbours want
-to do the same thing. (It is also why language models and GPUs get along so
-well. A matrix product has no `if` in it at all.)
+to each other first, and the useful share climbs from 21% to 99%. Of everything
+in this chapter, this is the result I'd keep. A GPU program is rarely fixed by
+making each thread cleverer, and often by *arranging the data* so that
+neighbours want to do the same thing. (It is also why language models and GPUs
+get along so well: a matrix product has no `if` in it at all.)
 
-## How many subgroups fit
+## Subgroups per compute unit
 
-Rule 2 said that a compute unit hides waiting by keeping many subgroups
-resident. How many does it want, and how many can it have? Two small
-calculations answer both, with round numbers chosen to show the arithmetic.
+Rule 2 says that a compute unit hides waiting by keeping many subgroups
+resident. How many it needs depends on the kernel's timing, how many fit
+depends (in this example) on its registers, and the two can disagree in either
+direction. The numbers below are round ones, chosen to show the arithmetic.
 
-**How many it wants.** Suppose a read takes 500 cycles to come back, and a
-subgroup has 50 cycles of arithmetic to do between two reads. One subgroup alone
-is busy 50 cycles out of 550. To fill the 500 cycles of waiting, 10 others must
-have work, so 11 are needed. This is chapter 9's law about things in flight,
-inside one compute unit.
+Suppose a read takes 500 cycles to come back, and a subgroup has 50 cycles of
+arithmetic to do between two reads. One subgroup alone is busy 50 cycles out of
+550. To fill the 500 cycles of waiting, 10 others must have work, so 11 are
+needed. This is Little's law from chapter 9, the law about how much must be in
+flight, applied inside one compute unit.
 
-**How many it can have.** Registers are allotted when a subgroup starts and stay
-taken until it ends. Registers belong to one thread each, so one register
-across a whole subgroup, a *vector register*, holds 4 bytes for each of 64
-lanes: 256 bytes. If the unit that runs them has 128 KB for registers, that
-makes 512 of them, and a kernel that needs r registers fits 512 / r subgroups,
-rounded down:
+A subgroup is given its registers when it starts, and it keeps them until it
+ends. Each register belongs to one thread, so one register across a whole
+subgroup (a *vector register*) holds 4 bytes for each of 64 lanes: 256 bytes.
+If the unit that runs the subgroups has 128 KB for registers, that
+makes 512 vector registers, and a kernel that needs r registers fits 512 / r
+subgroups, rounded down:
 
 | registers the kernel needs | subgroups resident | enough to hide the wait? |
 |---:|---:|---|
@@ -151,10 +157,12 @@ rounded down:
 | 60 | 8 | not quite |
 | 130 | 3 | no: idle more than two thirds of the time |
 
-So a variable you keep alive across a memory read isn't free, even though
-registers are the fastest memory there is: you pay for it in subgroups that
-don't fit. Tuning a kernel means haggling between the two, holding more in
-registers and reading less, or holding less and waiting better.
+A variable you keep alive across a memory read therefore has a price, even
+though registers are the fastest memory there is, and the price is paid in
+subgroups. Going from 32 registers to 60 halves the resident subgroups, from 16
+to 8, which is fewer than the 11 the example needs. Tuning a kernel means
+trading one for the other: hold more in registers and read memory less often,
+or hold less and fit more subgroups to hide the wait.
 
 ## Warm-ups
 
@@ -165,9 +173,9 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-10)
 - **P2.** One side of an `if` costs 10 instructions, the other 30. How many does a
   subgroup spend if all its lanes take the short side? If one lane takes the long
   one?
-- **P3.** Take the numbers of "How many subgroups fit": 512 registers, reads of 500
-  cycles. A kernel needs 40 registers and computes for 100 cycles between reads.
-  How many subgroups fit, and how many are needed to stay busy?
+- **P3.** Take the numbers from *Subgroups per compute unit*: 512 registers,
+  reads of 500 cycles. A kernel needs 40 registers and computes for 100 cycles
+  between reads. How many subgroups fit, and how many are needed to stay busy?
 - **I1.** Compare `n // 256 + 1` with `(n + 255) // 256` for n = 511, 512 and 513.
   Which one is wrong, and when?
 

@@ -10,12 +10,15 @@ Read it in either language; the two match node for node.
 - **Python:** [`python/src/leangrad/gpu/plan.py`](../python/src/leangrad/gpu/plan.py) (`lower_node`, `prune`, `by_level`, `plan`); [`python/src/leangrad/gpu/backend.py`](../python/src/leangrad/gpu/backend.py) (`Compiled`)
 
 `Plan.ofTape` (`plan` in Python) turns a tape into a **plan**: a list of
-buffers and a list of kernel launches. It is a tiny compiler, and like most
-compilers worth reading, it works in small steps, each its own function.
+buffers and a list of dispatches (kernel launches). It is a tiny compiler, and
+I wrote it the way I find compilers easiest to read: a few small steps, with
+one function for each.
 
 ## Lowering
 
-The first step, `lowerNode`, turns each node into GPU work:
+Fusion, when it is on, runs first and takes some nodes over; it gets chapter
+15 to itself. Every other node goes through `lowerNode`, which turns it into
+GPU work:
 
 - `input`/`param` → nothing. The host writes their buffers.
 - element-wise ops, `expand`, `fill` → one dispatch, one thread per element.
@@ -23,15 +26,17 @@ The first step, `lowerNode`, turns each node into GPU work:
 - `matvec` → one dispatch, one subgroup per row.
 - `matTvec` → two dispatches (partials, then `segsum`) plus a scratch buffer.
 
-Every node gets its own float32 buffer. That's wasteful (exercise 1), but it
-makes the tape **SSA on the GPU too** (static single assignment, chapter 4):
-every buffer is written by exactly one dispatch, once per run, and that one
-decision keeps the rest of this chapter simple.
+Every node gets its own float32 buffer. That's wasteful (*Orders and
+lifetimes* measures the waste on the tiny transformer of chapter 20, and
+exercise 1 removes it), but it makes the tape **SSA on the GPU too** (static
+single assignment, chapter 4): every buffer is written by exactly one
+dispatch, once per run. I put up with the waste because that one property
+keeps the rest of this chapter simple.
 
-Here is why. Two dispatches that touch the same buffer form a **hazard**, a
-pair whose order matters, and there are three kinds: read-after-write (the
-second reads what the first wrote), write-after-read (the second overwrites
-what the first still has to read) and write-after-write. With one writer per
+Two dispatches that touch the same buffer form a **hazard**, a pair whose
+order matters, and there are three kinds: read-after-write (the second reads
+what the first wrote), write-after-read (the second overwrites what the first
+still has to read) and write-after-write. With one writer per
 buffer and one write per run, the last two can't happen inside a run, so
 read-after-write is the only hazard left. And "who writes buffer b?" has
 exactly one answer (`writers`), so finding a dispatch's dependencies is a
@@ -41,8 +46,9 @@ lookup.
 
 Start from the requested outputs, walk back through the writers, and keep
 only the dispatches you reach. For the perceptron this changes nothing,
-because everything is needed. It earns its place with fusion, which leaves
-broadcasts and intermediate rows unused, and it lets you ask for fewer outputs.
+because everything is needed. Pruning pays off after fusion, which leaves
+broadcasts and intermediate rows unused, and it is what lets you ask for fewer
+outputs (exercise 3).
 
 ## Dependency levels (`byLevel`)
 
@@ -67,8 +73,8 @@ consumers.
 
 ## Build it: read a plan
 
-Let's see what the planner makes of your XOR network. In `python/`, start
-`uv run python` and type:
+To see what the planner makes of your XOR network from chapter 7, start
+`uv run python` in `python/` and type:
 
 ```python
 import sys; sys.path.insert(0, "mine")
@@ -82,7 +88,7 @@ for d in plan(t, outputs, fuse=True, subgroup_size=64).dispatches:
     print(d.kernel, d.buffers, d.push, d.groups)
 ```
 
-It prints 23 launches. These are the first and the last few:
+It prints 23 dispatches, of which these are the first four and the last five:
 
 ```
 matmul (4, 0, 3) (4, 4, 3, 0) 1
@@ -106,8 +112,9 @@ Read a line as: kernel, buffers (the output first), arguments, workgroups.
 - Your `tanh_back` reads buffer 5, the *output* of `tanh`, as you designed it.
 - `mattvec_partial` writes buffer 27, a scratch buffer that is no node of the
   tape, and `segsum` adds it up into node 24.
-- The last line is Xᵀ·G, the gradient of W, one step behind `tanh_back`: the
-  chain rule, visible in the order of the work.
+- The last line is Xᵀ·G, the gradient of W. Its G is buffer 25, which
+  `tanh_back` writes on the line before, because the chain rule can only reach
+  W by going back through `tanh` first.
 
 ## Orders and lifetimes
 
@@ -117,19 +124,21 @@ and socks and trousers in whichever order you like.) Any order that puts each
 step after everything it reads is a **topological order**, and one exists
 exactly when there is no cycle. A tape has none by construction, because a
 node can only name earlier nodes. For a graph that comes from elsewhere there
-is Kahn's method: run whatever has nothing left to wait for, cross it off for
-its readers, repeat. If steps are left over at the end, they form a cycle.
+is Kahn's method: run whatever has nothing left to wait for, cross it off the
+list of every step that reads it, and repeat. If steps are left over at the
+end, they form a cycle.
 
 There are usually many valid orders. They give the same numbers and need the
 same work, but they differ in how many barriers they need and in how long each
-result has to be *kept*. That second difference is about memory. A buffer is
-alive from the level that writes it to the last level that reads it, and two
-buffers that are never alive at the same time could share the same memory.
+result has to be *kept*, and the second difference is about memory. A buffer
+is alive from the level that writes it to the last level that reads it, and
+two buffers that are never alive at the same time could share the same memory.
 
-How much would that save? Save this as `python/mine/reuse.py`. It plans the
-tiny transformer of chapter 20, then walks through the levels handing out
-memory like a cloakroom attendant who gives out a peg again as soon as its
-coat has left:
+How much memory would sharing save? To measure it, put this in
+`python/mine/reuse.py`. It plans the tiny transformer of chapter 20, then
+walks through the levels handing out memory greedily: each new buffer gets the
+smallest free piece that fits, and a piece is free again from the level after
+its buffer's last read.
 
 ```python
 from leangrad import Tape, grad
@@ -181,20 +190,21 @@ after reuse: 76 pieces, 2.3 MiB
 top.)
 
 One buffer per node uses three and a half times as much memory as the greedy
-rule (give each new buffer the smallest free piece that fits), and the greedy
-rule gets within about 15% of the least possible with this order. Now look at
-*where* the peak is: level 52 of 97. The loss is on level 42, so the peak comes
-just after the turn, when the forward pass has produced everything it will and
-the backward pass has used little of it yet. That is the memory problem of
-training in one number, and chapter 21's *activation checkpointing* attacks
-exactly this peak. Generating text has no backward pass, and so, happily, no
-such problem.
+rule. With this order, no sharing scheme can go below the 2.0 MiB that are
+alive at the same time, and the greedy rule's 2.3 MiB is within about 15% of
+that. Now look at *where* the peak is: level 52 of 97. The loss is on level
+42, so the peak comes just after the turn, when the forward pass has produced
+everything it will and the backward pass has used little of it yet. This is
+the memory problem of training, and the 2.0 MiB puts a number on it; chapter
+21's *activation checkpointing* attacks exactly this peak. Generating text has
+no backward pass, so it doesn't have this problem.
 
-## How this compares
+## ML compilers
 
-All of this is a tiny version of what every ML compiler does: XLA's buffer
-assignment and scheduling, Inductor's scheduler, TVM's Relay → TIR lowering.
-The real ones add, among other things, everything in the exercises below.
+The planner in this chapter does, in miniature, what every ML compiler does:
+XLA's buffer assignment and scheduling, Inductor's scheduler, TVM's lowering
+of Relay to TIR. The real ones add, among other things, everything in the
+exercises below.
 
 ## Warm-ups
 
@@ -210,7 +220,7 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-13)
 
 ## Exercises
 
-1. **Memory planning.** `reuse.py` only counts. Make the backend do it: give
+1. `reuse.py` only counts. Make the backend do it: give
    buffers with disjoint lifetimes the same memory. The SSA property breaks,
    and now you need barriers for write-after-read hazards too. Extend the
    runtime's hazard tracking to reads, and check with

@@ -364,7 +364,7 @@ def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> s
                '<li><a href="#code">The code</a>: every source file, with links to where the text explains it</li>'
                '<li><a href="#answers">Answers to the warm-ups</a></li>'
                '<li><a href="#glossary">Glossary</a></li>'
-               '<li><a href="#checked">How this book was checked</a></li></ul>')
+               '<li><a href="#checked">Checking this book</a></li></ul>')
     out.append('<h3>Read it offline</h3>\n<ul class="toc">'
                '<li><a href="leangrad.pdf">The book as a PDF</a></li>'
                '<li><a href="leangrad.epub">The book as an EPUB</a>, for e-readers</li></ul>')
@@ -527,7 +527,7 @@ def main() -> int:
     for id_, title, body in (
             ("answers", "Answers to the warm-ups", answers_html((DOCS / "answers.md").read_text(), site)),
             ("glossary", "Glossary", glossary_html((DOCS / "glossary.md").read_text())),
-            ("checked", "How this book was checked", render(checked, site, None))):
+            ("checked", "Checking this book", render(checked, site, None))):
         book.append(ebook.Section(id_, title, body))
         views.append(simple_view(id_, title, body))
     views.append(code_index_html(site))

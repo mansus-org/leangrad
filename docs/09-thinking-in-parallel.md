@@ -3,9 +3,11 @@
 **Code:** you will use [`python/src/leangrad/gpu/plan.py`](../python/src/leangrad/gpu/plan.py) as a library
 (in Lean: [`LeanGrad/Gpu/Plan.lean`](../LeanGrad/Gpu/Plan.lean)).
 
-A GPU has thousands of lanes. How much faster can it make a given computation?
-Not always thousands of times, and sometimes not at all, and it would be nice
-to know which before writing any code. A handful of old ideas will tell you.
+A GPU has thousands of lanes (the Radeon 8060S of chapter 8 has 2,560), but a
+computation moved onto one does not always run thousands of times faster, and
+sometimes it runs no faster at all. You can tell which case you are in before
+writing any code, with a handful of ideas, most of them from papers published
+between 1967 and 1988 (see Further reading).
 
 ## Work and span
 
@@ -26,34 +28,39 @@ finishes within
 
 The lower bound holds for any schedule: P processors do at most P steps per
 unit of time, and nothing beats the span. The upper bound is Brent's theorem,
-and the argument is short. In each unit of time, either all P processors are
-busy, which can happen at most W/P times before the work runs out, or some
-processor is idle. One is idle only when every ready step is already running,
-so the longest chain still to do gets one step shorter, and that can happen at
-most S times.
+and its proof sorts the units of time into two kinds. In some, all P processors
+are busy, and there can be at most W/P of those before the work runs out. In
+the others, some processor is idle, which happens only when every ready step is
+already running, so the longest chain still to do gets one step shorter; there
+can be at most S of those. Add the two counts and you have W/P + S.
 
-When W/P is much larger than S, more processors help almost perfectly. When S
-dominates, the extra processors stand around (the span doesn't care how many
-you hired), and the only cure is a different *algorithm*.
+When W/P is much larger than S, more processors help almost perfectly. Once S
+dominates, the extra processors sit idle while the longest chain finishes one
+step at a time, and the only cure is a different *algorithm*.
 
 ## Adding up numbers
 
 Add 8 numbers the obvious way, `s = s + x[i]`, and each step waits for the
-previous one: W = 7, S = 7, no parallelism at all. Add them in pairs instead,
-then the pairs in pairs, and so on, like the rounds of a knockout tournament,
-and you get a tree: W is still 7, but S is 3.
+previous one: W = 7, S = 7, no parallelism at all. Adding them in pairs
+instead, then the pairs in pairs and so on, gives a tree with the same 7
+additions and a span of 3. A knockout tournament has the same shape: 8 players
+need 7 matches to leave one winner, since each match knocks out one player, but
+those matches fit into 3 rounds.
 
 <!-- figure: reduce | A tree reduction of 8 numbers, as sum.comp does it in shared memory. In each round, thread t adds the value half a row away into its own, then all threads wait at a barrier. log₂ 8 = 3 rounds. -->
 
 Each round halves the field, so for n numbers the span falls from n − 1 to
-log₂ n, the number of halvings that take n down to 1: from a million steps to
-20. The work didn't shrink at all. The same additions were only regrouped,
-which is allowed because addition is associative, (a + b) + c = a + (b + c).
-In floating point it nearly is, and chapter 6 told you what "nearly" costs: the
-parallel sum differs from the sequential one in its last digits.
+log₂ n, the number of halvings that take n down to 1 (for a million numbers,
+from a million steps to 20). The work didn't shrink at all. The same additions
+were only regrouped, which is allowed because addition is associative,
+(a + b) + c = a + (b + c). In floating point it nearly is, and chapter 6 told
+you what "nearly" costs: the parallel sum differs from the sequential one in its
+last digits.
 
-Keep an eye out for this. A loop whose steps depend on each other is often
-sequential only in the way somebody happened to write it.
+The chain of 7 in the obvious loop came from the code, which updates one
+variable, `s`, in place. A loop whose steps depend on each other is often
+sequential only in the way somebody happened to write it, so before you accept
+a long span, find out where the dependence comes from.
 
 Here are the building blocks of a neural network, counting multiply-adds:
 
@@ -68,10 +75,10 @@ In both products, all the multiplications can happen in one step, and then
 each entry of the result is a sum of n numbers: a tree of log₂ n more steps.
 
 The parallelism is enormous in every row, which is why this field runs on
-GPUs. And it isn't parallel by luck. Architectures that don't parallelize well
-lose to those that do: the transformer replaced
-networks that read text one word after another, whose span grows with the
-length of the text (chapter 19).
+GPUs, and it got that large by selection: architectures that don't parallelize
+well lose to those that do, and the transformer replaced networks that read
+text one word after another, whose span grows with the length of the text
+(chapter 19).
 
 ## The part that doesn't speed up
 
@@ -83,8 +90,9 @@ the new:
     1 / (f + (1 − f)/P)
 
 which never exceeds 1/f, however large P is. This is **Amdahl's law**, and it
-is harsh. If 5% is sequential, 40 compute units give you 13.6 times, and
-infinitely many (good luck with the power bill) give 20. For a GPU, the
+is harsh. If 5% is sequential, the 40 compute units of the 8060S give you 13.6
+times. Infinitely many give 20, which is less than 1.5 times what those 40
+already manage. For a GPU, the
 sequential part is usually the CPU's share: preparing launches, waiting,
 copying. That's why chapter 11 works so hard to get it out of the training
 loop.
@@ -95,7 +103,7 @@ stays the same size while the parallel part grows. Chapter 14 shows both laws
 at once: on 16 rows of data the GPU loses to numpy, on 262,144 rows it wins by
 12 times, and the overhead is the same in both.
 
-## Latency, throughput and what's in flight
+## Latency, throughput and Little's law
 
 Latency (chapter 8) is how long one thing takes; **throughput** is how many
 finish per second. A CPU is built to keep the first small, a GPU to keep the
@@ -103,24 +111,26 @@ second large, and **Little's law** connects them:
 
     amount in flight = throughput × latency
 
-Why? Each thing stays in flight for one latency, so the things in flight at any
+Each thing stays in flight for one latency, so the things in flight at any
 moment are the ones that started during the last latency, and at a steady rate
-that is throughput × latency of them. It holds for any queue, from a
-supermarket checkout to a memory controller.
+that is throughput × latency of them. The argument never says what the things
+are, so the law holds for any queue, the requests waiting in a memory
+controller included.
 
-Now put numbers in. If a read takes 500 nanoseconds to come back and you want
-200 GB/s, then 200 GB/s × 500 ns = 100 KB must be on its way *at every moment*.
-One thread that asks for 4 bytes and waits would get 8 MB/s. The only way to
-use a GPU's memory is to have tens of thousands of reads outstanding at once
-(100 KB is 25,000 floats), and that is the real reason a GPU wants so many
-threads: to wait in parallel. The computing is almost incidental. (500 ns is a
-round number to show the arithmetic, not something I measured.)
+Suppose a read takes 500 nanoseconds to come back and you want 200 GB/s, about
+what the 8060S manages in practice. (The 500 ns is a round number to show the
+arithmetic, not something I measured.) Then 200 GB/s × 500 ns = 100 KB must be
+on its way *at every moment*. One thread that asks for 4 bytes and waits would
+get 8 MB/s. The only way to use a GPU's memory is to have tens of thousands of
+reads outstanding at once (100 KB is 25,000 floats), and that is the real
+reason a GPU wants so many threads. They are there to wait in parallel, and the
+computing they do is almost incidental.
 
 ## Build it: the span of a training step
 
-These ideas work at every scale. At the largest, the steps are whole kernels
-and the graph is our tape, so let's ask how parallel the perceptron's training
-step is. Save this as `python/mine/span.py`:
+Work and span apply at every scale. At the largest, each step is a whole kernel
+and the graph is our tape, and the two numbers say how parallel the
+perceptron's training step is. Save this as `python/mine/span.py`:
 
 ```python
 import sys
@@ -147,9 +157,9 @@ for n in range(1, max(level.values()) + 1):
 print(f"work {len(ds)}, span {max(level.values())}, parallelism {len(ds) / max(level.values()):.1f}")
 ```
 
-`plan` turns the tape into kernel launches, and chapter 13 explains how. Here we
-only need its list: each launch names the buffer it writes and the ones it
-reads, and `levels` finds the longest chain.
+`plan` turns the tape into kernel launches (the code's `dispatches`), and
+chapter 13 explains how. Here we only need its list: each launch names the
+buffer it writes and the ones it reads, and `levels` finds the longest chain.
 
 ```
 $ uv run mine/span.py
@@ -166,14 +176,14 @@ work 18, span 9, parallelism 2.0
 ```
 
 Eighteen launches in a chain nine long: between launches there is very little
-parallelism, two launches at a time on average. Almost all of it lives
-*inside* each launch, spread over the rows of X. If you carry one rule from
-this into the coming chapters, make it this one: launch few, large kernels, and
-make the waits between them cheap.
+parallelism, two launches at a time on average. Almost all of the parallelism
+is *inside* each launch, spread over the 256 rows of X. The coming chapters
+take their rule from this: launch few, large kernels, and make the waits
+between them cheap.
 
-You also just wrote a scheduler, possibly without noticing. Everything on one
-line can run at the same time, and the GPU has to wait only between lines,
-8 times; chapter 13's planner finds exactly these levels.
+You also just wrote a scheduler. Everything on one line of its output can run
+at the same time, and the GPU has to wait only between lines, 8 times in all;
+chapter 13's planner finds exactly these levels.
 
 ## Warm-ups
 
@@ -198,7 +208,8 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-9).
 3. The running sums of a list (1, 3, 6, 10 from 1, 2, 3, 4) look hopelessly
    sequential. Find a way to compute them with span about log₂ n. (Look up
    "prefix sum" or "scan" when you give up.)
-4. At what fraction f does Amdahl's law cap 2,560 lanes at a speedup of 100?
+4. At what fraction f does Amdahl's law cap the 8060S's 2,560 lanes at a
+   speedup of 100?
 
 ## Further reading
 

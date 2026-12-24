@@ -6,31 +6,30 @@
 
 The perceptron only ever had to answer yes or no. A language model has to say
 which of thousands of tokens comes next, and there is rarely one right answer
-(after "the", almost anything can follow), so it hedges: it gives a probability
-to every token. How do you grade an answer like that? This chapter works it out,
-and the grade it arrives at is the loss that every model in Part III is trained
-on. It is the most mathematical chapter in this part of the book, but it
-assumes nothing beyond logarithms and the derivatives of chapter 2.
+(after "the", almost anything can follow), so it hedges and gives a probability
+to every token. This chapter works out how to grade an answer like that, and the
+grade it arrives at is the loss that every model in Part III is trained on. It
+is the most mathematical chapter in this part of the book, but it assumes
+nothing beyond logarithms and the derivatives of chapter 2.
 
 ## Surprise
 
-Say you predict probabilities, and then one thing happens. How wrong were you?
-The only number that matters is the probability p you gave to what actually
-happened, and your **surprise** is
+Say you predict probabilities, and then one thing happens. How wrong you were
+depends only on the probability p you gave to what actually happened, and your
+**surprise** is
 
     −log p
 
 In this book, log without a base is always the natural logarithm, ln (base e).
 A probability is at most 1, and the logarithm of a number between 0 and 1 is
 negative, so the minus sign is there to make the surprise come out positive. It
-is 0 if you were certain (p = 1) and grows without limit as p heads for 0:
-being sure of the wrong thing is infinitely embarrassing. But why a logarithm,
-and not something plainer like 1 − p? Because independent events multiply their
-probabilities, and we want their surprises to *add*, which is the one trick
-logarithms are famous for: log(a·b) = log a + log b.
+is 0 if you were certain (p = 1) and grows without limit as p heads for 0, which
+makes being sure of the wrong thing infinitely embarrassing. The reason for a
+logarithm, rather than something plainer like 1 − p, is that independent
+events multiply their probabilities while their surprises should *add*, and a
+logarithm turns the one into the other: log(a·b) = log a + log b.
 
-A text shows why that matters. Its probability is a product with one factor per
-token:
+The probability of a text is a product too, with one factor per token:
 
     p(text) = p(token 1) · p(token 2 | token 1) · p(token 3 | tokens 1, 2) · …
 
@@ -43,9 +42,9 @@ the surprise of the whole text comes apart into a sum, one term per token:
 
     −log p(text) = −log p(token 1) − log p(token 2 | token 1) − …
 
-(The sum has a second, more practical virtue: it survives in floating point. A
-product of a thousand small probabilities underflows to 0, while a sum of a
-thousand logarithms is an ordinary number.)
+(The sum is also the form that survives in floating point: a product of a
+thousand small probabilities underflows to 0, while a sum of a thousand
+logarithms is an ordinary number.)
 
 Surprise has units, and they depend on the logarithm. With the natural
 logarithm the unit is the **nat**; with log₂ it is the **bit**, and one bit is
@@ -60,14 +59,14 @@ none negative, adding up to 1. Suppose the truth is a distribution q, so that
 token i really comes up with probability q_i, and your model is another
 distribution, p, which gives token i the probability p_i.
 
-An average over a distribution weights each outcome by its probability. If
+An average over a distribution weights each outcome by its probability: if
 outcome i comes up with probability q_i and costs x_i, the average cost is
-Σ q_i x_i, where Σ means "add up over every i". Such a probability-weighted
-average is called an **expectation**, written E[x], and the three quantities
-in this section are all expectations built from surprise.
+Σ q_i x_i, where Σ means "add up over every i". Such an average is called an
+**expectation**, written E[x].
 
-The simplest is **entropy**, your average surprise if you predict q itself.
-Outcome i costs −log q_i, and it comes up a fraction q_i of the time:
+The simplest expectation built from surprise is **entropy**, your average
+surprise if you predict q itself. Outcome i costs −log q_i, and it comes up a
+fraction q_i of the time:
 
     H(q) = −Σ q_i log q_i
 
@@ -90,12 +89,10 @@ term, with log a − log b = log(a / b), gives it a formula of its own:
 
 The double bar in KL(q ‖ p) is only punctuation: it separates the two
 distributions, and the first, q, is the one whose probabilities weight the sum.
-(Which one comes first matters a great deal, as the next section shows.)
 
-Why can't it be negative? The proof needs one fact about logarithms. The curve
-of log x lies below the straight line x − 1, which touches it at x = 1 (both
-have slope 1 there), so log x ≤ x − 1. Apply this to x = p_i / q_i in every
-term:
+Why can't KL be negative? The curve of log x lies below the straight line
+x − 1, which touches it at x = 1 (both have slope 1 there), so log x ≤ x − 1.
+Apply this to x = p_i / q_i in every term:
 
     −KL(q ‖ p)  =  Σ q_i log(p_i / q_i)
                 ≤  Σ q_i (p_i / q_i − 1)  =  Σ p_i − Σ q_i  ≤  1 − 1  =  0
@@ -104,18 +101,17 @@ term:
 and their p_i to at most 1.) Equality needs every p_i / q_i to be 1.
 
 So KL is 0 only when p = q, and otherwise it is the price you pay for having
-the wrong model. It has two habits worth knowing before they bite. It isn't
-symmetric, so KL(q ‖ p) and KL(p ‖ q) are different numbers (a distance would
-have to be symmetric, so don't think of it as one). And it is unforgiving in
-one direction only: it becomes infinite when p says "impossible" about
-something that does happen (p_i = 0 where q_i > 0), while something that never
-happens (q_i = 0) adds nothing, whatever p said about it.
-You will meet KL three more times: as the loss that trains the indexer of
-chapter 23, as a leash in chapter 25, and as the loss in chapter 27.
+the wrong model. It isn't symmetric: KL(q ‖ p) and KL(p ‖ q) are different
+numbers, and a distance would have to be symmetric, so KL isn't one. It also
+treats the two kinds of zero differently. It becomes infinite when p says
+"impossible" about something that does happen (p_i = 0 where q_i > 0), while
+something that never happens (q_i = 0) adds nothing, whatever p said about it.
+KL comes back in chapter 23 as the loss that trains the indexer, in chapter 25
+as a leash, and in chapter 27 as the loss.
 
-Here are the three numbers for a small case. The truth is q = (1/2, 1/4, 1/4),
-and the model, knowing nothing, guesses uniformly: p = (1/3, 1/3, 1/3).
-(Remember that −log ½ is log 2, and −log ¼ is log 4.)
+Take the truth q = (1/2, 1/4, 1/4) and a model that, knowing nothing, guesses
+uniformly: p = (1/3, 1/3, 1/3). (Remember that −log ½ is log 2, and −log ¼ is
+log 4.)
 
 | | value |
 |---|---|
@@ -123,12 +119,15 @@ and the model, knowing nothing, guesses uniformly: p = (1/3, 1/3, 1/3).
 | H(q, p) = log 3 | 1.099 nats |
 | KL(q ‖ p) | 0.059 nats |
 
+The uniform guess pays 0.059 nats per outcome on top of the 1.040 nats of
+entropy.
+
 ## The two directions of KL
 
-When the model is perfect, KL(q ‖ p) and KL(p ‖ q) are both 0, and worrying
-about the order looks like pedantry. It stops looking like pedantry the moment
-the model can't be perfect. Suppose the truth has two peaks, and our model is a
-single bump that can only choose its centre and its width. Which bump is best?
+When the model is perfect, KL(q ‖ p) and KL(p ‖ q) are both 0, and the order
+of the arguments looks like pedantry. It matters as soon as the model can't be
+perfect. Suppose the truth has two peaks, and the model is a single bump that
+can only choose its centre and its width. Which bump is best?
 Save as `python/mine/twokl.py`:
 
 ```python
@@ -161,20 +160,19 @@ smallest KL(p || q): center 10, width 2.0, chance of a value from 17 to 23: 0.00
 under the truth: 0.001
 ```
 
-Two "best" answers, with nothing in common.
+The two "best" bumps have nothing in common. The first direction, KL(q ‖ p),
+averages over what *really* happens: its weights are the q_i. Missing something
+that happens is punished without limit, so the bump stretches until it covers
+both peaks, and pays for that by putting 23% of its probability in the valley,
+where under the truth almost nothing ever happens (0.001). The second,
+KL(p ‖ q), averages over what *the model* does: its weights are the p_i. Now
+the punishment falls on doing something that never happens, while leaving
+something out costs nothing, so the bump chooses one peak, sits on it with the
+truth's own width of 2, and forgets the other.
 
-The first direction, KL(q ‖ p), averages over what *really* happens: its
-weights are the q_i. Missing something that happens is punished without limit,
-so the bump stretches until it covers both peaks, and pays for that by putting
-23% of its probability in the valley, where almost nothing ever happens. It
-**covers**. The second, KL(p ‖ q), averages over what *the model* does: its
-weights are the p_i. Now the punishment falls on doing something that never
-happens, while leaving something out costs nothing, so the bump settles on one
-peak and forgets the other. It **chooses**.
-
-Neither direction is wrong; they answer different questions, and the book needs
-both. Training on text uses the first, since the text is a sample of q and we
-score the model on it. So does the distillation of chapter 27, where a small
+The book needs both directions, because they answer different questions.
+Training on text uses the first, since the text is a sample of q and the model
+is scored on it. So does the distillation of chapter 27, where a small
 student that can't be as precise as its teacher spreads itself out rather than
 leaving things out. The leash of chapter 25 is the second: there the samples
 come from the model, and each one is charged for being something the pretrained
@@ -188,78 +186,77 @@ a text. The probability that a model gives to the data we actually saw is
 called its **likelihood**, and the natural choice, with nothing else to go on,
 is the model that makes it largest: **maximum likelihood**. For a text, the
 likelihood is the product of next-token probabilities from the start of this
-chapter, and it takes three harmless steps to turn it into a loss. Take its
-logarithm, which doesn't move the maximum (a larger number always has a larger
-logarithm); flip the sign, so that the maximum becomes a minimum, as a loss
-needs; and divide by the number n of predictions, which doesn't move it either:
+chapter. None of the steps that turn it into a loss changes which model comes
+out best. Take its logarithm, which doesn't move the maximum (a larger number
+always has a larger logarithm); flip the sign, so that the maximum becomes a
+minimum, as a loss needs; and divide by the number n of predictions, which
+doesn't move it either:
 
     loss = −(1/n) Σ_t log p(token t+1 | tokens up to t)
 
-This is the average surprise over the text, which makes it the cross-entropy
-between the data and the model. Why the cross-entropy? Think of the text as
-samples drawn from q. In a long text, token i turns up about a fraction q_i of
-the time, so the average of −log p over the text comes close to
-−Σ q_i log p_i = H(q, p). (With context, the same holds at each position, for
-the distributions of the next token given what came before.)
+This is the average surprise over the text, and it is the cross-entropy between
+the data and the model. To see why, treat the text as samples drawn from q. In
+a long text, token i turns up about a fraction q_i of the time, so the average
+of −log p over the text comes close to −Σ q_i log p_i = H(q, p). (With context,
+the same holds at each position, for the distributions of the next token given
+what came before.)
 
-So one number wears three hats. Making the data likely, being surprised as
-little as possible and getting close to the truth in KL are the same
-instruction, given three times in different words. (The entropy of the truth
+Making the data likely, being surprised as little as possible and getting close
+to the truth in KL are therefore one instruction: the entropy of the truth
 doesn't depend on the model, so minimizing the cross-entropy minimizes the KL
-as well.) And since the minimum is at p = q, a model gains nothing by sounding
+as well. And since the minimum is at p = q, a model gains nothing by sounding
 more certain, or less, than the truth warrants; chapter 29 relies on that.
 
 The same reasoning explains a loss you may have met in other books, which score
 yes-or-no answers with −log p if the answer is yes and −log(1 − p) if it is no,
 where this book used the squared error. A model that says yes with probability
 p says no with probability 1 − p, so this is the surprise at the answer that
-came. (Chapter 1's squared error falls out of the same reasoning, once you
-assume that the targets are the truth plus bell-shaped noise. Maximum
-likelihood is a machine that turns assumptions about data into losses.)
+came. (Chapter 1's squared error comes out of the same recipe, from a different
+assumption about the data: that the targets are the truth plus bell-shaped
+noise.)
 
 ## From scores to probabilities
 
-A network doesn't produce probabilities. It produces arbitrary numbers z, of
-any size and either sign, called the **logits**, and **softmax** turns them
-into probabilities:
+A model produces arbitrary scores z, of any size and either sign, called the
+**logits**, and **softmax** turns them into probabilities:
 
     p_i = e^(z_i) / Σ_j e^(z_j)
 
 The exponential does half the job: e^z is positive for every z, and grows with
 z, so a larger logit always gets a larger probability. Dividing by the sum does
-the other half and makes the probabilities add up to 1. One property is worth
-keeping in your pocket. Adding the same number c to every logit multiplies the
-top and the bottom of the fraction by e^c, which cancels, so only the
-differences between logits matter (chapter 18 uses this to keep the
-exponentials from overflowing). Softmax comes back in chapter 19, where it
-turns attention scores into weights, and in chapter 22, where sampling divides
-the logits by a temperature first.
+the other half and makes the probabilities add up to 1. Adding the same number
+c to every logit multiplies the top and the bottom of the fraction by e^c,
+which cancels, so only the differences between logits matter (chapter 18 uses
+this to keep the exponentials from overflowing). Softmax comes back in
+chapter 19, where it turns attention scores into weights, and in chapter 22,
+where sampling divides the logits by a temperature first.
 
 With softmax in place, the loss for the right token y is
 −log p_y = −z_y + log Σ_j e^(z_j), because the logarithm of a fraction is the
 difference of the logarithms and log e^(z_y) = z_y. Take the derivative with
-respect to each z_i. The first term gives −1 if i = y and 0 otherwise. For the second, the derivative of log u is
-1/u times the derivative of u, and in the sum only e^(z_i) depends on z_i, with
-derivative e^(z_i). So it gives e^(z_i) / Σ_j e^(z_j), which is p_i again:
+respect to each z_i. The first term gives −1 if i = y and 0 otherwise. For the
+second, the derivative of log u is 1/u times the derivative of u, and in the
+sum only e^(z_i) depends on z_i, with derivative e^(z_i). So the second term
+gives e^(z_i) / Σ_j e^(z_j), which is p_i again:
 
     ∂loss/∂z = p − onehot(y)
 
-Here onehot(y) is the vector with a 1 at position y and 0 everywhere else. Read
-the result aloud and it sounds almost too plain to be true: *what you
-predicted, minus what happened*. If the model said 0.7 for the right token, its
-logit is pushed up by 0.3, and every other logit is pushed down by whatever
-probability it had been given. And nothing saturates the way it did in
-chapter 2. A confidently wrong answer gets a gradient near 1, where a sigmoid
-behind a squared error would have given it one near 0, and that is why language
-models use the cross-entropy and not the squared error.
+Here onehot(y) is the vector with a 1 at position y and 0 everywhere else. In
+words, the gradient is *what you predicted, minus what happened*. If the model
+said 0.7 for the right token, its logit is pushed up by 0.3, and every other
+logit is pushed down by whatever probability it had been given. Nothing
+saturates the way it did in chapter 2: a confidently wrong answer gets a
+gradient near 1, where a sigmoid behind a squared error would have given it one
+near 0. That is why language models use the cross-entropy and not the squared
+error.
 
 ## The gradient of an average you can only sample
 
-One more tool. Chapter 25 needs it, but it is easier to meet here, in calm
-water, than in the middle of reinforcement learning. Suppose tokens are drawn
-from the model's own p, each earns a reward r_i, and we want to raise the
-average reward Σ p_i r_i, the expectation E[r]. The rewards don't depend on the
-model's parameters, so its gradient is Σ r_i ∇p_i, where ∇ is the gradient with
+Chapter 25 needs one more tool, and it is easier to meet here than in the
+middle of reinforcement learning. Suppose tokens are drawn from the model's own
+p, each earns a reward r_i, and we want to raise the average reward Σ p_i r_i,
+the expectation E[r]. The rewards don't depend on the model's parameters, so
+the gradient of that average is Σ r_i ∇p_i, where ∇ is the gradient with
 respect to the parameters (chapter 2). With a huge vocabulary we can't compute
 the sum, only draw samples. (In chapter 25 an outcome is a whole generated
 text, and the possible texts are far too many to list.) But the derivative of a
@@ -274,23 +271,21 @@ trick** turns a wish ("make good outcomes likely") into something a tape can
 compute, because −log p is the cross-entropy of the drawn token, and the tape
 already computes that gradient.
 
-There is a free lunch hiding in it, too, which is rare enough in this field to
-deserve a proof. You may subtract any constant b from every reward without
-changing the average. What b adds is
+You may also subtract any constant b from every reward without changing what
+the samples average to, because what b adds is
 
     −b · Σ p_i ∇log p_i  =  −b · Σ ∇p_i  =  −b · ∇(Σ p_i)  =  −b · ∇1  =  0
 
 since the probabilities always add up to 1, whatever the parameters; in the
 notation of expectations, E[∇log p] = 0. Such a constant is called a
-**baseline**. It can't change what the samples average to, but a well-chosen
-one makes that average much less noisy, and chapter 25 measures by how much
-when it builds the policy gradient on this.
+**baseline**. A well-chosen one makes the sample average much less noisy, and
+chapter 25 measures by how much when it builds the policy gradient on this.
 
 ## Build it: the smallest language model
 
-Time to build one. A **bigram** model predicts each character from the one
-before it, and there are two ways to make one: count, or learn. We'll do both,
-on the same text, and compare. Save as `python/mine/counts.py`:
+A **bigram** model predicts each character from the one before it. You can make
+one by counting or by learning, and the program below does both on the same
+text so that we can compare them. Save as `python/mine/counts.py`:
 
 ```python
 import numpy as np
@@ -350,31 +345,36 @@ step 1000   0.9464 nats
 step 3000   0.9449 nats
 ```
 
-Read the first lines as a price list. Knowing nothing costs ln 13 = 2.56 nats
-per character; knowing how common each letter is saves a little; knowing the
-previous character saves a lot.
+A uniform guess, which knows nothing, costs ln 13 = 2.56 nats per character.
+Knowing how often each letter occurs saves a little (2.29 nats), and knowing
+the previous character saves a lot (0.94).
 
 The counted table is the maximum-likelihood answer: no table of bigram
-probabilities does better on this text. Why? Group the loss by the previous
-character. Each group is a cross-entropy, between the counted frequencies of
-what came next and that character's row of the table, and since KL ≥ 0 it is
-smallest when the row equals the frequencies. Gradient descent was told nothing
-about counting, and it walks to the same number anyway. It approaches it without
-ever arriving, because a pair that never occurs should get probability 0, and
-softmax would need a logit of −∞ for that. And at step 0, the gradient on the
-tape is exactly "what you predicted, minus what happened" (a difference of
-0.0e+00, which is as exact as floating point gets).
+probabilities does better on this text. To see why, group the loss by the
+previous character. Each row of the table appears only in its own group, so the
+rows can be chosen one at a time. A group, averaged over its own pairs, is a
+cross-entropy between the counted frequencies of what came next and that
+character's row, and since KL ≥ 0 it is smallest when the row equals the
+frequencies. Gradient descent was told nothing about counting, and it walks to
+the same number anyway: 0.9449 nats at step 3000, against 0.9441 for the
+counts. It approaches it without ever arriving, because a pair that never
+occurs should get probability 0, and softmax would need a logit of −∞ for that.
 
-Don't let its size fool you: the second half of the program *is* a language
-model, trained the way the big ones are. Everything that follows replaces its
-one table, `embed(W, x)`, with a function that can look further back than one
-character. (Tables have a way of coming back, though; chapter 24 puts one
-inside a large model.)
+At step 0 every logit is 0, so the model predicts 1/13 for every character,
+which is why its loss of 2.5649 nats equals the uniform guess. The program
+builds "what you predicted, minus what happened" by hand from that same uniform
+prediction, and the tape's gradient matches it: the largest difference between
+the two is 0.0e+00, which is as exact as floating point gets.
 
-Nor should you be too impressed by 0.94 nats. I measured it on the very text I
-counted, which is a little like grading an exam with the answer sheet in hand;
-on new text, a single pair the table never saw would cost infinite surprise.
-Chapter 21 comes back to this.
+Small as it is, the second half of the program *is* a language model, trained
+the way the big ones are. Everything that follows replaces its one table,
+`embed(W, x)`, with a function that can look further back than one character.
+(Tables have a way of coming back; chapter 24 puts one inside a large model.)
+
+Don't be too impressed by the 0.94 nats, though. I measured it on the very text
+the table was counted from, and on new text a single pair the table never saw
+would cost infinite surprise. Exercise 3 tries one fix, and chapter 21 comes
+back to the problem.
 
 ## Warm-ups
 
