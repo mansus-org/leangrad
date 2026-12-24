@@ -1,5 +1,5 @@
 #version 450
-// rope: rotary position embedding. Lesson 10 (docs/10-transformer.md).
+// rope: rotary position embedding. Chapter 20 (docs/20-building-a-transformer.md).
 //
 // Attention compares tokens with dot products, which by themselves don't
 // know where tokens are. RoPE (Su et al., 2021, used by Llama and Qwen) makes

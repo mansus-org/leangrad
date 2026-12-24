@@ -2,14 +2,14 @@ module
 
 public import LeanGrad.Gpu.Backend
 
--- Lesson 4 (docs/04-vulkan.md): the Kompute backend, for comparison with the
+-- Chapter 11 (docs/11-a-vulkan-runtime.md): the Kompute backend, for comparison with the
 -- direct one (Vulkan.lean).
 --
 -- Kompute (github.com/KomputeProject/kompute) is a C++ library that wraps
 -- Vulkan compute. In its terms every buffer is a kp::Tensor (device memory
 -- plus a host "staging" copy that must be synced explicitly), a recording is
 -- a kp::Sequence, and each dispatch is followed by a barrier. It is easier to
--- start with than raw Vulkan, and slower on small problems (docs/04-vulkan.md
+-- start with than raw Vulkan, and slower on small problems (docs/11-a-vulkan-runtime.md
 -- has the numbers).
 --
 -- The FFI works as explained in Vulkan.lean; the C++ side is

@@ -1,0 +1,319 @@
+# 15. Fusion: touch memory once
+
+**Read:** the fusion pass, then the kernel `gpu/kernels/rowfused.comp`.
+**Run:** `lake exe perceptron` prints the fused group and its row program.
+`--fuse=off` gives the unfused plan for comparison. In Python:
+`uv run examples/perceptron.py`, with `--no-fuse` for the unfused plan.
+
+Read it in either language; the two match node for node.
+
+- **Lean:** [`LeanGrad/Gpu/Fusion.lean`](../LeanGrad/Gpu/Fusion.lean) (`grow`, `Region.selfContained`, `compileRegion`, `group?`); [`LeanGrad/Gpu/Plan.lean`](../LeanGrad/Gpu/Plan.lean) (`lowerGroup`)
+- **Python:** [`python/src/leangrad/gpu/fusion.py`](../python/src/leangrad/gpu/fusion.py) (`grow`, `Region.self_contained`, `compile_region`, `group`); [`python/src/leangrad/gpu/plan.py`](../python/src/leangrad/gpu/plan.py) (`lower_group`)
+
+## Why
+
+One training step reads the 512 MiB matrix X twice, forward in `X·w` and
+backward in `Xᵀg`, and that's the whole cost. Everything between the two is
+per-row arithmetic on vectors of length B, under 1% of the bytes. The only way
+to go faster is to read X **once**.
+
+Row r of the forward needs only row r of X. Row r's contribution to the
+backward, g_r·X[r], needs only row r of X and the scalar g_r. And g_r depends
+only on row r's z_r = X[r]·w through **row-local** operations
+(`σ(z_r + b) − y_r`, …). So one kernel can load row r, compute z_r, run the
+row-local nodes on scalars to get g_r, and add g_r·X[r] into Xᵀg while the row
+is still in registers.
+
+<!-- figure: fusion | Why fusion halves the time of this step. Unfused, X is read by the forward matvec and again by the backward mattvec. Fused, each row is read once and everything between the two reads happens in registers. -->
+
+## Fusion in general
+
+Ours is one case of a transformation that every array compiler does. It comes in
+two kinds:
+
+- **Vertical**: a kernel and the one that reads its result become one. The
+  result in between never goes to memory. `d = z − y` followed by `d · d` is the
+  simplest example: apart, 3 reads and 2 writes per entry (with d read once);
+  together, 2 reads and 1 write.
+- **Horizontal**: two kernels that read the *same* input become one, and share
+  the reading.
+
+Our group is both at once: a vertical chain from `X·w` to g, and a horizontal
+join of the two passes over X.
+
+When is it allowed? The question is always the same: **when the fused loop
+reaches entry r, is everything entry r needs already known?**
+
+| first | then | in one pass? |
+|---|---|---|
+| element-wise | element-wise | yes: entry r needs only entry r |
+| element-wise | sum | yes: add as you go |
+| sum | anything that uses the total | no: the total is known only after the last row |
+| `X·w` | row-local work, then `Xᵀg` | yes: g_r needs only row r |
+| `Xᵀg` | anything that uses the result | no: every entry depends on all rows |
+
+The second and last rows are the walls. A sum over all rows can *end* a fused
+group, never sit in its middle. Softmax is such a wall inside attention, and it
+takes a new algorithm to get past it (chapter 34, item 3).
+
+When is it *worth* it? Fusion saves memory traffic, and pays with registers. A
+larger body keeps more values alive, so fewer subgroups fit (chapter 10), and at
+some point the values spill to memory, which is what you wanted to avoid. A
+compiler therefore needs a limit. Ours is simple: one matrix, up to 1,024
+columns, and only operations it knows.
+
+## Finding regions on the tape (`Fusion.group?`)
+
+`group?` works in three steps, each a function: `grow` finds candidate nodes,
+`Region.selfContained` rejects regions whose rows are needed elsewhere, and
+`compileRegion` writes the row program. Starting from a `matvec A x` (the
+anchor), `grow` walks forward over the tape:
+
+- A node joins the group (becomes a **member**) if it reads the matvec's
+  result, is element-wise on shape [rows], and reads nothing else that depends
+  on the matvec. The last condition is what makes one pass enough: a member
+  can't wait for a sum over all rows.
+- `sum` of a member becomes a **sum the pass produces** (partials per
+  subgroup).
+- `matTvec A g` with g a member becomes **the accumulator**. This is the
+  backward node, found on the same tape, because `grad` appended it there
+  (chapter 5).
+- Everything else a member reads is a **load**: a [rows] vector (y) or a
+  scalar broadcast with `expand` (b, and the loss seed's scale). Broadcasts
+  read only by members are inlined, so they never get a buffer.
+- **Reject** the group if any member is needed outside it. The kernel stores
+  no rows; asking for `z` as an output turns fusion off for that region
+  (`test_fusion_keeps_rows_that_are_outputs`).
+
+For the perceptron, 11 nodes (forward and backward) collapse into one pass
+that produces `sum(d²)`, `db` and `dw`. The group compiles into a **row
+program**, the tape in miniature, run once per row:
+
+```
+r0 = %0[row] · %2          the dot product, done by the kernel
+r1 = load0[0]              b
+r2 = r0 + r1               z
+r3 = sigmoid r2            s
+r4 = load1[row]            y
+r5 = r3 - r4               d
+r6 = r5 * r5
+sum0 += r6                 → loss (after a scale)
+r7 = load2[0]              the loss seed, 1/B
+r8 = r7 * r5               the two halves of mul's VJP (d read twice)
+r9 = r7 * r5
+r10 = r8 + r9
+r11 = r10 * r3 * (1 - r3)  sigmoid's VJP
+sum1 += r11                → db
+g = r11                    → dw += g · X[row]
+```
+
+Dispatches drop from 18 to 7 and barriers from 8 to 4. And X is read once.
+
+## Making it fast: three measured steps
+
+The first version interpreted the program from a GPU buffer. It was correct and
+**disappointing: 3.80 ms, 141 GB/s**, against 5.59 ms unfused in the same run.
+That's faster, but not the 2× the analysis promised.
+
+**Step 1: read the machine code.** `RADV_DEBUG=shaders` dumps every kernel's
+ISA. `rowfused` was 3,607 instructions, 654 of them `s_cmp_lt_i32`. Every
+`reg[x]` with `x` read from memory became a binary search over 32 registers,
+and scalar registers spilled. A GPU has no cheap indirect register access.
+"Interpreter overhead" here means a branch tree on every operand.
+
+**Step 2: specialization constants.** The program moved into the pipeline's
+**specialization constants**: values the driver treats as compile-time
+constants when it builds the pipeline. `[[unroll]]` plus constant opcodes and
+indices lets the driver's compiler (NIR/ACO) fold every `switch` and turn
+`reg[]` into plain registers. That's 777 instructions with no spills, 3.48 ms
+and 154 GB/s. It is partial evaluation: an interpreter specialized to its
+program is a compiler (Futamura's first projection). Each new program
+compiles one new pipeline; the runtime caches pipelines by (kernel,
+constants).
+
+**Step 3: launch size.** Each subgroup loops over its share of the rows
+(grid-stride) and writes one slot of partial results, which `segsum` adds up.
+So the number of subgroups (`fusedSubgroups`) is a knob. A sweep at
+131072 × 1024 (`uv run bench/fusion_slots.py`):
+
+| subgroups | 128 | 256 | 384 | 448 | **512** | 576 | 640 | 768 | 1024 | 2048 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ms/step | 5.32 | 3.31 | 2.74 | 2.69 | **2.69** | 2.75 | 2.81 | 2.80 | 3.27 | 3.08 |
+
+Too few subgroups and memory sits idle. Too many and the time climbs again.
+Each subgroup holds about 60 vector registers, so only so many fit on the GPU
+at once. The extras wait for a second round (the **tail effect**), and every
+extra slot is more work for `segsum`. 512 sits at the bottom of the valley:
+**2.6 to 2.7 ms, about 200 GB/s of X**, about 2.1× the unfused plan. Chapter 14
+has the full table.
+
+**A cautionary tale from this step.** My first sweep had a cliff right past
+512 (576 subgroups: 2.91 ms). I then gave `segsum` 8 threads per column
+instead of 1, re-ran the sweep, and saw no change, so I concluded the second
+pass didn't matter. In fact the build had never recompiled the C runtime:
+Lake didn't know the runtime embeds the kernels (`fileTraces` in
+`lakefile.lean` fixes that). With the new `segsum` really running, the cliff
+flattened (576: 2.91 → 2.75 ms). Two lessons. Make sure the code you measure
+is the code you changed. And a result that seems to show "no effect"
+deserves as much suspicion as a surprising one.
+
+## Build it: fuse `tanh`
+
+Take a neuron with your `tanh` in place of the sigmoid. Save as
+`python/mine/tanh_neuron.py`:
+
+```python
+import numpy as np
+from leangrad import Tape, cpu, grad
+from leangrad.gpu import vulkan
+from leangrad.gpu.backend import Compiled
+from leangrad.gradcheck import max_rel_err
+
+B, n = 256, 16
+t = Tape()
+X, y = t.input("X", (B, n)), t.input("y", (B,))
+w, b = t.param("w", (n,)), t.param("b", ())
+d = t.sub(t.tanh(t.add(t.matvec(X, w), t.expand(b, (B,)))), y)
+loss = t.scale(1 / B, t.sum(t.mul(d, d)))
+outputs = [loss, *grad(t, loss, [w, b])]
+
+rng = np.random.default_rng(0)
+env = {"X": rng.uniform(-1, 1, (B, n)), "y": rng.uniform(-1, 1, B),
+       "w": rng.uniform(-1, 1, n), "b": np.array(0.3)}
+compiled = Compiled(vulkan.Backend(0), t, outputs)
+print("dispatches, barriers:", compiled.program.stats())
+for g in compiled.plan.groups:
+    print(g.pretty())
+compiled.write(env)
+vals = cpu.run(t, env)
+print("worst error against the CPU:",
+      f"{max(max_rel_err(got, vals[v]) for v, got in zip(outputs, compiled.run())):.1e}")
+```
+
+```
+$ uv run mine/tanh_neuron.py
+dispatches, barriers: (18, 8)
+worst error against the CPU: 4.6e-08
+```
+
+Correct, and not fused: 18 launches, and X is read twice. The planner only
+fuses operations it knows to be row-local, and it has never been told about
+yours. Teach it, in `python/src/leangrad/gpu/fusion.py`:
+
+1. Two new opcodes, at the end so that the old ones keep their numbers. An
+   opcode has 4 bits, so there is room for 16:
+
+   ```python
+   CONST, ROW, SCALAR, ADD, SUB, MUL, SCALE, SIGMOID, SIGMOID_BACK, SUM, WEIGHT, TANH, TANH_BACK = range(13)
+   ```
+
+2. `"tanh"` and `"tanh_back"` in the set `ROW_LOCAL`.
+3. How to print them, in `Instr.__str__`:
+
+   ```python
+   TANH: f"r{d} = tanh r{x}",
+   TANH_BACK: f"r{d} = r{y} * (1 - r{x} * r{x})",
+   ```
+
+4. How to compile them, in `compile_region`:
+
+   ```python
+   case "tanh":
+       program.append(Instr(TANH, dst, r[0]))
+   case "tanh_back":
+       program.append(Instr(TANH_BACK, dst, r[0], r[1]))
+   ```
+
+And the kernel, `gpu/kernels/rowfused.comp`, must agree on the numbers and know
+what they mean:
+
+```glsl
+#define OP_TANH 11         // reg[dst] = tanh(reg[x])
+#define OP_TANH_BACK 12    // reg[dst] = reg[y] * (1 - reg[x] * reg[x])
+```
+
+```glsl
+case OP_TANH: reg[dst] = tanh(reg[x]); break;
+case OP_TANH_BACK: reg[dst] = reg[y] * (1.0 - reg[x] * reg[x]); break;
+```
+
+Run `lake build tape_vk` again, then:
+
+```
+$ uv run mine/tanh_neuron.py
+dispatches, barriers: (7, 4)
+one pass over %0 (256 x 16) computes %10, %19, %20; 11 nodes stay in registers (%4, %5, %6, %7, %8, %9, %14, %15, %16, %17, %18)
+  load0 = %3, load1 = %1, load2 = %13
+  r0 = %0[row] · %2
+  r1 = load0[0]
+  r2 = r0 + r1
+  r3 = tanh r2
+  r4 = load1[row]
+  r5 = r3 - r4
+  r6 = r5 * r5
+  sum0 += r6
+  r7 = load2[0]
+  r8 = r7 * r5
+  r9 = r7 * r5
+  r10 = r8 + r9
+  r11 = r10 * (1 - r3 * r3)
+  sum1 += r11
+  g = r11
+worst error against the CPU: 2.9e-08
+```
+
+One pass. The compiler you extended wrote a new kernel for a model nobody had
+fused before, forward and backward, and the reference interpreter confirms the
+numbers. All 45 tests still pass.
+
+Does it also fuse the XOR network? No: that plan stays at 23 launches. Its
+output neuron has the right shape, a `matvec` and row-local work, but the
+gradient that comes back is needed twice, once for v and once, through an
+`outer`, for the hidden layer. So one of the group's rows is read outside the
+group, and `selfContained` rejects it. The rule is right for this kernel, which
+stores no rows. Item 2 at the end of this chapter is how you would relax it.
+
+## Compared with PyTorch
+
+`torch.compile` (Inductor) fuses element-wise chains into their neighbours, but
+its 5.17 ms is exactly two passes over X at 208 GB/s: the forward and backward
+matrix-vector products stay separate kernels. Fusing across the
+forward/backward boundary needs the backward on the same graph as the forward
+plus a pass that pairs `X·w` with `Xᵀg`. Our tape has both by construction. The
+same idea at LLM scale is **FlashAttention** (attention scores never reach
+memory) and Liger's **fused linear cross-entropy** (the [tokens × vocab] logits
+never reach memory; chapter 27 does a version of it in PyTorch).
+
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-15).
+
+- **P1.** X is 512 MiB and memory moves 200 GB/s. How long do two passes over X
+  take at least, and how long does one?
+- **P2.** X has the rows (1, 2) and (3, 4), w = (1, 1), and y = 0. Compute
+  Xᵀ·(X·w) in one pass: read a row, compute its z, add z · row to the result, and
+  forget the row.
+- **I1.** Write P2's pass as a loop for a random `[1000, 8]` matrix, and compare it
+  with `X.T @ (X @ w)`.
+
+## Limits, and the exercises they suggest
+
+1. **Columns ≤ 16 × subgroup size** (1,024 on the Radeon, 128 on llvmpipe),
+   because the row lives in registers. Lift it: stage the row through
+   `shared` memory, or loop over column tiles and re-read the row from cache
+   for the accumulation. Measure both.
+2. **No stores.** Add an `OP_STORE` so a member can also be an output. The
+   fused kernel then writes that one [rows] vector, which is cheap compared
+   with re-reading X.
+3. **One matvec per group.** A 2-class softmax regression has two matvecs on
+   the same X. Fuse both into one pass, with two dot products per row and
+   two accumulators.
+4. **Formal correctness.** Fusion must not change results beyond float
+   rounding. State it in Lean, over ℝ with Mathlib: evaluating a group's row
+   program on each row and summing gives the tape's sums and `matTvec`.
+   That's the proof objective in the readme, on a real compiler pass.
+
+## Further reading
+
+- Futamura, "Partial evaluation of computation process: an approach to a compiler-compiler", *Higher-Order and Symbolic Computation* 12, 1999 (a reprint of the 1971 paper). Specializing an interpreter to its program yields a compiler: step 2 above. <https://doi.org/10.1023/A:1010095604496>
+- Dao et al., "FlashAttention: fast and memory-efficient exact attention with IO-awareness", 2022. Fusion at LLM scale. <https://arxiv.org/abs/2205.14135>

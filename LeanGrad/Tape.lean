@@ -1,6 +1,6 @@
 module
 
--- Lesson 1 (docs/01-tape.md): a computation is data.
+-- Chapter 4 (docs/04-the-tape.md): a computation is data.
 --
 -- WHAT THIS FILE IS FOR
 --
@@ -102,12 +102,12 @@ inductive Op where
   -- Reductions and broadcasts.
   | sum (a : Var)                -- any shape     → []        (add up every entry)
   | expand (a : Var)             -- []            → the node's shape (copy a scalar everywhere)
-  -- Matrix products (lesson 9). Each one's backward pass needs the other two,
+  -- Matrix products (chapter 16). Each one's backward pass needs the other two,
   -- so all three are ops (no separate transpose needed).
   | matmul (A B : Var)           -- [m, k] · [k, n]  → [m, n]   (C_ij = Σ_r A_ir B_rj)
   | matmulNT (A B : Var)         -- [m, k] · [n, k]ᵀ → [m, n]   (A·Bᵀ: C_ij = Σ_r A_ir B_jr)
   | matmulTN (A B : Var)         -- [k, m]ᵀ · [k, n] → [m, n]   (Aᵀ·B: C_ij = Σ_r A_ri B_rj)
-  -- Transformer ops (lesson 10). They work on [rows, cols] matrices row by
+  -- Transformer ops (chapter 20). They work on [rows, cols] matrices row by
   -- row; in a transformer, row t is token t of the sequence.
   | silu (a : Var)               -- x · σ(x), the activation of SwiGLU feed-forward layers
   | siluBack (a g : Var)         -- g ⊙ silu'(a): the VJP of silu
@@ -274,7 +274,7 @@ def expand (a : Var) (shape : Shape) : Trace Var := do
   if sa != [] then throw s!"expand: expected a scalar, got {sa}"
   emit (.expand a) shape
 
-/-! ## Matrix products (lesson 9) -/
+/-! ## Matrix products (chapter 16) -/
 
 /-- A · B for A : [m, k] and B : [k, n]: the [m, n] matrix of row-column dot products. -/
 def matmul (A B : Var) : Trace Var := do
@@ -295,7 +295,7 @@ def matmulTN (A B : Var) : Trace Var := do
   | [k, m], [k', n] => if k == k' then emit (.matmulTN A B) [m, n] else mismatch "matmulTN" [k, m] [k', n]
   | sA, sB => mismatch "matmulTN" sA sB
 
-/-! ## Transformer ops (lesson 10) -/
+/-! ## Transformer ops (chapter 20) -/
 
 /-- ε in rmsnorm: keeps a row of zeros from dividing by zero. Every executor
 (CPU, GPU kernel, Python) uses this same value. -/

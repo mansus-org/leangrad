@@ -2,7 +2,7 @@ module
 
 public import LeanGrad.Tape
 
--- Lesson 2 (docs/02-reverse-mode.md): reverse mode is a tape transformation.
+-- Chapter 5 (docs/05-reverse-mode.md): reverse mode is a tape transformation.
 --
 -- WHAT A GRADIENT IS, FROM SCRATCH
 --
@@ -56,7 +56,7 @@ namespace LeanGrad
 nodes. Arguments for which `want` is false get no contribution.
 
 The result is a list of pairs (argument, node holding its contribution).
-Each case is one row of the table in docs/02-reverse-mode.md:
+Each case is one row of the table in docs/05-reverse-mode.md:
 
 * `add a b`: y = a + b, so a small change in a changes y by the same amount:
   both arguments receive g unchanged.
@@ -87,14 +87,14 @@ def vjp (want : Var → Bool) (i : Var) (op : Op) (g : Var) : Trace (List (Var �
   | .outer u v => return (← give u (matvec g v)) ++ (← give v (matTvec g u))
   | .sum a => give a (do expand g (← shapeOf a))
   | .expand a => give a (sum g)
-  -- Matrix products: each one's VJPs are the other two (lesson 9).
+  -- Matrix products: each one's VJPs are the other two (chapter 16).
   -- C = A·B: Ā = G·Bᵀ, B̄ = Aᵀ·G.
   | .matmul A B => return (← give A (matmulNT g B)) ++ (← give B (matmulTN A g))
   -- C = A·Bᵀ: Ā = G·B, B̄ = Gᵀ·A.
   | .matmulNT A B => return (← give A (matmul g B)) ++ (← give B (matmulTN g A))
   -- C = Aᵀ·B: Ā = B·Gᵀ, B̄ = A·G.
   | .matmulTN A B => return (← give A (matmulNT B g)) ++ (← give B (matmul A g))
-  -- Transformer ops (lesson 10). Their derivatives are hand-written ops,
+  -- Transformer ops (chapter 20). Their derivatives are hand-written ops,
   -- like sigmoidBack: one kernel each instead of a chain of small ones.
   | .silu a => give a (siluBack a g)
   | .rmsnorm a => give a (rmsnormBack a g)
@@ -105,7 +105,7 @@ def vjp (want : Var → Bool) (i : Var) (op : Op) (g : Var) : Trace (List (Var �
   | .embed E ids => give E (do embedBack ids g ((← shapeOf E).headD 0))
   | .crossEntropy logits ids => give logits (crossEntropyBack logits ids g)
   -- Differentiating a VJP op itself would be needed to take a gradient of a
-  -- gradient (second derivatives). Exercise 4 in docs/02-reverse-mode.md.
+  -- gradient (second derivatives). Exercise 6 in docs/05-reverse-mode.md.
   | .sigmoidBack .. | .siluBack .. | .rmsnormBack .. | .softmaxBack .. | .embedBack ..
   | .crossEntropyBack .. => throw s!"{op.label}: second derivatives are not supported"
 

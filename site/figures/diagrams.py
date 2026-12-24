@@ -384,6 +384,216 @@ def distill() -> str:
     return f.svg()
 
 
+def decide() -> str:
+    f = Fig("decide", 700, 210, "A decision: one forward pass, then a softmax over the option letters only")
+    f.box(10, 22, 190, 150, cls="soft")
+    for i, s in enumerate(("I got a new phone and", "my card won't work.", "", "Question: ...?", "A. card not working",
+                           "B. lost phone", "C. exchange rate")):
+        f.text(22, 46 + i * 19, s, "small", "start")
+    f.arrow(202, 97, 238, 97)
+    f.box(240, 62, 120, 70, "the model,\nonce")
+    f.arrow(362, 97, 398, 97)
+    f.text(465, 14, "scores of the next token", "small")
+    for i, (s, z) in enumerate((("A", "21.3"), ("B", "19.9"), ("C", "15.2"), ("the other 151,933", "not computed"))):
+        f.box(400, 22 + i * 38, 130, 34, f"{s}  {z}" if i < 3 else "", cls="box" if i < 3 else "soft", label_cls="mono")
+    f.text(465, 150, "the other 151,933:", "small")
+    f.text(465, 166, "not computed", "small")
+    f.arrow(532, 77, 578, 77)
+    f.text(555, 66, "softmax", "small")
+    for i, s in enumerate(("0.80", "0.20", "0.00")):
+        f.box(580, 22 + i * 38, 100, 34, s, label_cls="mono")
+    f.text(350, 202, "nothing is written: the probabilities are the answer", "small")
+    return f.svg()
+
+
+def latent() -> str:
+    f = Fig("latent", 700, 300, "Multi-head latent attention: one small latent per token is cached, and every head's keys and values come from it")
+    f.text(10, 16, "one token's cache, drawn to scale (DeepSeek-V3, one layer)", "small", "start")
+    f.box(10, 26, 680, 22, cls="outline")
+    f.text(350, 42, "128 heads with a key and a value each: 32,768 numbers", "small")
+    f.box(10, 56, 12, 22, cls="solid-link")
+    f.text(30, 72, "latent + rotary key: 576 numbers", "small link", "start")
+    f.line(10, 98, 690, 98, "rule")
+    f.box(10, 180, 90, 40, "token h")
+    f.arrow(102, 192, 158, 160)
+    f.text(124, 166, "W↓", "small")
+    f.arrow(102, 208, 158, 250)
+    f.box(160, 136, 100, 44, "latent c\n512", cls="soft", label_cls="link")
+    f.box(160, 232, 100, 44, "rotary key\n64", cls="soft", label_cls="link")
+    f.text(210, 206, "cached", "small link")
+    f.arrow(262, 150, 338, 130)
+    f.text(290, 124, "W↑ key", "small")
+    f.arrow(262, 166, 338, 190)
+    f.text(292, 204, "W↑ value", "small")
+    f.box(340, 112, 110, 36, "128 keys")
+    f.box(340, 174, 110, 36, "128 values")
+    f.arrow(452, 130, 508, 142)
+    f.arrow(452, 192, 508, 178)
+    f.arrow(262, 254, 536, 198)
+    f.box(510, 128, 100, 66, "attention\nper head")
+    f.arrow(612, 161, 642, 161)
+    f.text(670, 166, "W out")
+    f.text(395, 166, "never stored", "small")
+    return f.svg()
+
+
+def attention_patterns() -> str:
+    """Who may look at whom, for 24 tokens. The chosen columns are the best of a fixed random score."""
+    import random
+    rng = random.Random(3)
+    n, cell, top = 24, 6.6, 34
+    f = Fig("attention-patterns", 700, 246, "Four attention patterns over 24 tokens: all earlier tokens, a window with the first tokens, a chosen few, and compressed blocks")
+    worth = [rng.random() for _ in range(n)]
+
+    def cells(x0, t, columns, cls="solid-link", width=1, extra=""):
+        for c in columns:
+            f.add(f'<rect x="{x0 + c * cell:.1f}" y="{top + t * cell:.1f}" width="{width * cell - 1:.1f}" '
+                  f'height="{cell - 1:.1f}" class="{cls}"{extra}/>\n')
+
+    titles = [("full", "300 entries read"), ("window + first tokens", ""), ("+ a chosen few", ""), ("+ compressed blocks", "")]
+    for k, (title, _) in enumerate(titles):
+        x0, total = 10 + k * 175, 0
+        f.text(x0 + n * cell / 2, 20, title, "small")
+        for t in range(n):
+            recent = set(range(max(0, t - 3), t + 1))
+            if k == 0:
+                seen, blocks = set(range(t + 1)), []
+            elif k == 1:
+                seen, blocks = recent | set(range(min(2, t + 1))), []
+            elif k == 2:
+                base = recent | set(range(min(2, t + 1)))
+                rest = sorted((c for c in range(t + 1) if c not in base), key=lambda c: -worth[c] - 0.5 * math.sin(c * t))
+                seen, blocks = base, rest[:3]
+                cells(x0, t, blocks, "solid")
+            else:
+                seen, blocks = recent, [4 * b for b in range((t + 1) // 4)]
+                cells(x0, t, blocks, "solid", 4)
+            cells(x0, t, seen, extra=' fill-opacity="0.75"' if k == 3 else "")
+            total += len(seen) + len(blocks)
+        f.text(x0 + n * cell / 2, top + n * cell + 18, f"{total} entries read", "small")
+    f.text(10, 236, "Row: a token's query. Column: a token it can read. Black: chosen, or 4 tokens stored as one.",
+           "small", "start")
+    return f.svg()
+
+
+def compress() -> str:
+    f = Fig("compress", 700, 236, "Compressed attention: blocks of four tokens become one entry each, and the newest tokens stay whole")
+    x = lambda i: 10 + i * 48
+    f.text(10, 16, "14 tokens so far", "small", "start")
+    for i in range(14):
+        f.box(x(i), 26, 40, 30, f"{i}", cls="box", label_cls="mono")
+    for b in range(3):
+        left, right = x(4 * b), x(4 * b + 3) + 40
+        mid = (left + right) / 2
+        f.line(left, 66, right, 66, "ink")
+        f.arrow(mid, 66, mid, 116)
+        if b:
+            f.arrow(x(4 * b - 2) - 4, 68, mid - 14, 116, "thin")
+        f.box(mid - 44, 118, 88, 34, f"entry {b}", cls="soft", label_cls="link")
+    f.text(x(12) + 44, 84, "unfinished:", "small")
+    f.text(x(12) + 44, 101, "no entry yet", "small")
+    f.line(x(10), 176, x(13) + 40, 176, "ink")
+    f.text(x(12) - 4, 196, "window: read whole", "small")
+    f.text(10, 180, "thin: each entry also mixes in the block before", "small", "start")
+    f.text(10, 226, "token 13's query reads entries 0, 1 and 2, and tokens 10 to 13", "small", "start")
+    return f.svg()
+
+
+def streams() -> str:
+    f = Fig("streams", 700, 250, "Hyper-connections: four residual streams, mixed by B, read through A and written through C")
+    ys = [40, 80, 120, 160]
+    for y in ys:
+        f.arrow(40, y, 248, y)
+        f.arrow(322, y, 588, y)
+        f.arrow(614, y, 680, y)
+        f.add(f'<circle cx="600" cy="{y}" r="11" class="box"/>\n')
+        f.text(600, y + 5, "+")
+    f.text(22, 105, "X")
+    f.box(250, 24, 70, 152, "B\n4 × 4\nmixes", cls="soft", label_cls="link")
+    for i, y in enumerate(ys):
+        f.arrow(70 + i * 14, y, 70 + i * 14, 206, "thin")
+    f.box(60, 208, 66, 32, "A: read")
+    f.arrow(128, 224, 288, 224)
+    f.box(290, 208, 130, 32, "attention or FFN")
+    f.arrow(422, 224, 498, 224)
+    f.box(500, 208, 76, 32, "C: write")
+    for i, y in enumerate(ys):
+        f.curve(f"M{524 + i * 12},208 L{524 + i * 12},{y + 18} L590,{y + 6}", "thin")
+    f.text(180, 16, "four copies of the residual stream", "small")
+    return f.svg()
+
+
+def speculate() -> str:
+    """The acceptance rule on two made-up distributions; the numbers under it are computed from them."""
+    p, q = [0.40, 0.25, 0.20, 0.10, 0.05], [0.25, 0.45, 0.10, 0.15, 0.05]
+    f = Fig("speculate", 700, 280, "Speculative sampling: the overlap of the two models' distributions is the chance a guess is accepted")
+    base, scale = 214, 380
+    f.line(10, base, 420, base, "rule")
+    for i, (a, b) in enumerate(zip(p, q)):
+        x = 24 + i * 80
+        f.add(f'<rect x="{x}" y="{base - min(a, b) * scale:.1f}" width="56" height="{min(a, b) * scale:.1f}" class="solid-link" fill-opacity="0.35"/>\n')
+        f.line(x, base - a * scale, x + 56, base - a * scale, "ink")
+        f.add(f'<line x1="{x}" y1="{base - b * scale:.1f}" x2="{x + 56}" y2="{base - b * scale:.1f}" class="ink" stroke-dasharray="5 4"/>\n')
+        f.text(x + 28, base + 18, f"token {i}", "small")
+    f.text(440, 60, "big model p", "small", "start")
+    f.line(540, 56, 580, 56, "ink")
+    f.text(440, 84, "small model q", "small", "start")
+    f.add('<line x1="540" y1="80" x2="580" y2="80" class="ink" stroke-dasharray="5 4"/>\n')
+    f.text(440, 120, "shaded: min(p, q), the guesses kept", "small link", "start")
+    f.text(440, 148, f"it adds up to {sum(map(min, p, q)):.2f}: that is", "small", "start")
+    f.text(440, 166, "the chance to accept", "small", "start")
+    f.text(440, 194, "above the shade, p &gt; q: what a", "small", "start")
+    f.text(440, 212, "rejected guess is redrawn from", "small", "start")
+    f.text(10, 262, "Token 1 is guessed too often, so it is kept with probability 0.25 / 0.45 = 0.56.", "small", "start")
+    return f.svg()
+
+
+def packing() -> str:
+    f = Fig("packing", 680, 268, "Four rows of chats, padded and packed")
+    scale, h, gap = 0.62, 26, 8  # pixels per token, height of a row, space between rows
+    chats = [(1, 900), (2, 180), (3, 420), (4, 310)]
+
+    def row(y, items, window):
+        f.add(f'<rect x="10" y="{y}" width="{window * scale:g}" height="{h}" class="thin" fill="none"/>\n')
+        x = 10
+        for name, n in items:
+            f.add(f'<rect x="{x:g}" y="{y}" width="{n * scale:g}" height="{h}" class="box"/>\n')
+            f.text(x + n * scale / 2, y + 18, f"{name}", "small")
+            x += n * scale
+
+    f.text(10, 16, "Padded to the longest: 3,600 tokens processed for 1,810 real ones", "small", "start")
+    for i, chat in enumerate(chats):
+        row(26 + i * (h + gap), [chat], 900)
+    f.text(480, 26 + (h + gap) + 18, "padding", "small")
+    f.text(10, 182, "Packed: 2,048 tokens processed for the same 1,810", "small", "start")
+    row(192, [chats[0]], 1024)
+    row(192 + h + gap, chats[1:], 1024)
+    return f.svg()
+
+
+def lora() -> str:
+    f = Fig("lora", 680, 262, "A frozen weight matrix with two thin trained matrices beside it")
+    f.text(24, 128, "x", "mono")
+    f.arrow(36, 116, 96, 72)
+    f.arrow(36, 132, 96, 196)
+    f.box(100, 14, 200, 116, "W, frozen\n896 × 896", "box")
+    f.box(100, 184, 200, 24, "A: 16 × 896", "outline")
+    f.arrow(300, 196, 346, 196)
+    f.text(324, 186, "16", "small")
+    f.box(350, 138, 24, 116, "", "outline")
+    f.text(386, 236, "B: 896 × 16, starts at 0", "small", "start")
+    f.arrow(300, 72, 470, 108)
+    f.arrow(374, 180, 470, 128)
+    f.text(436, 168, "× α/r", "small", "start")
+    f.add('<circle cx="484" cy="118" r="13" class="box"/>\n')
+    f.text(484, 123, "+")
+    f.arrow(497, 118, 540, 118)
+    f.text(554, 123, "y", "mono")
+    f.text(386, 40, "802,816 numbers, not trained", "small", "start")
+    f.text(100, 230, "A and B: 28,672 trained", "small", "start")
+    return f.svg()
+
+
 def repo_map() -> str:
     steps = [("Examples/Perceptron.lean", "builds the tape; grad appends the backward pass"),
              ("LeanGrad/Tape.lean", "the builders: one function per op"),
@@ -406,4 +616,6 @@ def repo_map() -> str:
 
 DIAGRAMS = {"neuron": neuron, "tape": tape, "floats": floats, "gpu": gpu, "vulkan": vulkan,
             "reduce": reduce_tree, "fusion": fusion, "tiling": tiling, "lm": lm, "block": block,
-            "kvcache": kvcache, "grpo": grpo, "distill": distill, "map": repo_map}
+            "kvcache": kvcache, "latent": latent, "attention-patterns": attention_patterns, "compress": compress,
+            "streams": streams, "speculate": speculate, "grpo": grpo, "distill": distill, "decide": decide,
+            "packing": packing, "lora": lora, "map": repo_map}

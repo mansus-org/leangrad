@@ -1,4 +1,4 @@
-"""Lesson 9 (docs/09-gemm.md): how fast are our matrix products?
+"""Chapter 16 (docs/16-matrix-products.md): how fast are our matrix products?
 
 C = A·B for n × n matrices, on the same GPU:
   naive       gpu/kernels/gemm_naive.comp: one thread per entry of C (float32)
@@ -8,7 +8,7 @@ C = A·B for n × n matrices, on the same GPU:
               (WMMA instructions): what training actually uses
 
 A product does 2n³ floating-point operations (n³ multiplies, n³ adds) on 3n²
-numbers, so unlike lesson 7's matrix-vector work it is compute-bound: the
+numbers, so unlike chapter 14's matrix-vector work it is compute-bound: the
 number to watch is GFLOP/s, against the GPU's peak. Every result is checked
 against numpy first.
 

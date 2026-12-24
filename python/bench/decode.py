@@ -1,4 +1,4 @@
-"""Lesson 11 (docs/11-inference.md): where a generated token's time goes.
+"""Chapter 22 (docs/22-generating-text.md): where a generated token's time goes.
 
 The decoder (leangrad/infer.py) makes one token per run of a recorded
 program: embed, one fused decode_block per layer, a final rmsnorm, and the

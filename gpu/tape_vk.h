@@ -1,5 +1,5 @@
 // tape_vk: run a tape's kernels on Vulkan directly, no framework.
-// Lesson 4 (docs/04-vulkan.md).
+// Chapter 11 (docs/11-a-vulkan-runtime.md).
 //
 // THE BIG PICTURE. A GPU is a separate processor with thousands of simple
 // threads. The CPU doesn't call GPU functions directly: it *records* work

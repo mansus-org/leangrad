@@ -1,6 +1,6 @@
 #version 450
 // mattvec_partial: pass 1 of o = Aᵀ·y, for an m × n matrix A and a vector y
-// of m. Lesson 5 (docs/05-kernels.md).
+// of m. Chapter 12 (docs/12-writing-kernels.md).
 //
 // (Aᵀ·y)[j] = Σ over ALL m rows of A[i, j]·y[i]: a sum down column j. With
 // 131,072 rows that sum is too long for one thread, and n = 1,024 columns

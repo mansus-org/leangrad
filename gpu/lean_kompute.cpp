@@ -1,4 +1,4 @@
-// Lean <-> Kompute bridge. Lesson 4 (docs/04-vulkan.md): the same job as
+// Lean <-> Kompute bridge. Chapter 11 (docs/11-a-vulkan-runtime.md): the same job as
 // gpu/lean_vk.c, through the Kompute library instead of our own runtime, for
 // comparison. Read lean_vk.c first: it explains Lean's C API.
 //

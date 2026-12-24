@@ -1,4 +1,4 @@
-"""Lessons 4 and 6 (docs/): handing a plan to a GPU API, and running it.
+"""Chapters 11 and 13 (docs/): handing a plan to a GPU API, and running it.
 Twin of LeanGrad/Gpu/Backend.lean.
 
 plan.py decides WHAT to run. A *backend* is one GPU through one API, and

@@ -1,4 +1,4 @@
-"""Lesson 4 (docs/04-vulkan.md): the direct Vulkan backend, the Lean engine's C
+"""Chapter 11 (docs/11-a-vulkan-runtime.md): the direct Vulkan backend, the Lean engine's C
 runtime (gpu/tape_vk.c, built by `lake build tape_vk` as libleangrad_vk.so)
 through ctypes. Twin of LeanGrad/Gpu/Vulkan.lean.
 

@@ -1,6 +1,6 @@
 #version 450
 // rowfused: a forward and a backward pass in ONE read of a matrix.
-// Lesson 8 (docs/08-fusion.md) tells the whole story; this is the kernel.
+// Chapter 15 (docs/15-fusion.md) tells the whole story; this is the kernel.
 //
 // WHAT IT COMPUTES
 //

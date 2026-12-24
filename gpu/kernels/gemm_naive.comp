@@ -1,5 +1,5 @@
 #version 450
-// matmul_naive: C = A·B, the obvious way. Lesson 9 (docs/09-gemm.md).
+// matmul_naive: C = A·B, the obvious way. Chapter 16 (docs/16-matrix-products.md).
 //
 // One thread per entry of C: thread (i, j) walks row i of A and column j of B,
 // k multiply-adds. Correct, simple, and slow: every thread reads 2k numbers

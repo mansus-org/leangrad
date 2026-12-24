@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE))
 
 from diagrams import DIAGRAMS  # noqa: E402
 
-# Measured on the Radeon 8060S (the course says how to rerun each).
+# Measured on the Radeon 8060S (the book says how to rerun each).
 PERCEPTRON_MS = {"fused": 2.61, "unfused": 5.60}  # python/bench/perceptron.py, one step
 PERCEPTRON_FLOP = 4 * 131072 * 1024  # forward X·w and backward Xᵀg: 2 FLOP each per entry of X
 X_BYTES = 131072 * 1024 * 4  # X in float32: 512 MiB
@@ -269,9 +269,162 @@ def attention():
     return svg(width, height, "Attention weights of the trained tiny model on the text 'the tape is data'", "".join(out))
 
 
+def read_cost():
+    """Numbers one query reads from the cache in one layer, by context length, from the models' config.json."""
+    lengths = [2 ** (10 + i / 4) for i in range(41)]
+    curves = [
+        ("every token", "ink", lambda n: 576 * n),
+        ("V3.2: scored, then 2,048", "ink", lambda n: 128 * n + 576 * min(n, 2048)),
+        ("V4: blocks of 4, then 1,024", "ink", lambda n: 128 * n / 4 + 512 * (min(n / 4, 1024) + 128)),
+        ("V4: blocks of 128", "ink", lambda n: 512 * (n / 128 + 128)),
+    ]
+    left, right, top, bottom = 60, 490, 16, 280
+    x = lambda n: left + (math.log2(n) - 10) / 10 * (right - left)
+    y = lambda v: bottom - (math.log10(v) - 4) / 5 * (bottom - top)
+    out = []
+    for e in range(4, 10):
+        out.append(line(left, y(10 ** e), right, y(10 ** e), "rule"))
+        out.append(text(left - 8, y(10 ** e) + 4, {4: "10K", 5: "100K", 6: "1M", 7: "10M", 8: "100M", 9: "1B"}[e], "small", "end"))
+    for n, label in ((1024, "1K"), (8192, "8K"), (65536, "64K"), (2 ** 20, "1M")):
+        out.append(text(x(n), bottom + 20, label, "small", "middle"))
+    out.append(text((left + right) / 2, bottom + 40, "tokens in the context", "small", "middle"))
+    for label, cls, f in curves:
+        points = " L".join(f"{x(n):.1f},{y(f(n)):.1f}" for n in lengths)
+        out.append(f'<path d="M{points}" fill="none" class="{cls}"/>\n')
+        out.append(text(right + 8, y(f(lengths[-1])) + 4, label, "small"))
+    return svg(700, 330, "Numbers read from the cache by one query in one layer, by context length", "".join(out))
+
+
+def softmax(z):
+    e = np.exp(z - z.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+
+def expert_load():
+    """Chapter 24's experts.py: tokens per expert before and after the biases balance them."""
+    rng = np.random.default_rng(0)
+    N, Z, K, d = 16, 8, 3, 16
+    route = rng.standard_normal((d, N + Z))
+    drift = rng.standard_normal(d)
+    b, loads = np.zeros(N + Z), []
+    for step in range(5001):
+        p = softmax((rng.standard_normal((1024, d)) + drift) @ route / 2)
+        chosen = np.argsort(-(p + b), axis=1)[:, :K]
+        share = np.bincount(chosen.ravel(), minlength=N + Z) / 1024
+        if step in (0, 5000):
+            loads.append(share)
+        b[:N] += 0.002 * (2 / N - share[:N])
+    out = []
+    for k, (share, title) in enumerate(zip(loads, ("before", "after 5,000 steps"))):
+        left, base, scale = 20 + k * 345, 200, 180
+        out.append(text(left, 16, title, "small"))
+        for i, v in enumerate(share):
+            cls = "solid-link" if i < N else "solid-muted"
+            out.append(f'<rect x="{left + i * 13.2:.1f}" y="{base - v * scale:.1f}" width="10.5" height="{v * scale:.1f}" class="{cls}"/>\n')
+        out.append(line(left, base, left + 24 * 13.2, base, "rule"))
+        out.append(line(left, base - scale * 2 / N, left + N * 13.2 - 3, base - scale * 2 / N, "ink"))
+        out.append(text(left + N * 6.6, base + 18, "16 real experts", "small", "middle"))
+        out.append(text(left + (N + Z / 2) * 13.2, base + 18, "8 free ones", "small", "middle"))
+    out.append(text(20, 246, "Height: the share of tokens that choose the expert. Line: an even share, 0.125.", "small"))
+    return svg(700, 256, "Tokens per expert before and after bias balancing", "".join(out))
+
+
+def gain():
+    """Chapter 24's hyper.py: the largest gain of a product of mixing matrices, by depth."""
+    rng = np.random.default_rng(0)
+    rng.standard_normal((4, 4))  # the matrix hyper.py prints first
+    free, held, curves = np.eye(4), np.eye(4), ([1.0], [1.0])
+    for _ in range(60):
+        z = rng.standard_normal((4, 4))
+        free = (np.eye(4) + 0.2 * z) @ free
+        m = np.exp(4 * np.eye(4) + z)
+        for _ in range(20):
+            m /= m.sum(axis=0, keepdims=True)
+            m /= m.sum(axis=1, keepdims=True)
+        held = m @ held
+        curves[0].append(np.linalg.norm(free, 2))
+        curves[1].append(np.linalg.norm(held, 2))
+    left, right, top, bottom = 50, 500, 16, 230
+    x = lambda i: left + i / 60 * (right - left)
+    y = lambda v: bottom - (math.log10(v) + 0.1) / 2.1 * (bottom - top)
+    out = []
+    for v in (1, 10, 100):
+        out.append(line(left, y(v), right, y(v), "rule"))
+        out.append(text(left - 8, y(v) + 4, f"{v}×", "small", "end"))
+    for i in (0, 20, 40, 60):
+        out.append(text(x(i), bottom + 20, str(i), "small", "middle"))
+    out.append(text((left + right) / 2, bottom + 40, "layers", "small", "middle"))
+    for c, cls, label in ((curves[0], "ink", "nothing holds it"), (curves[1], "thin", "doubly stochastic")):
+        out.append(f'<path d="M{" L".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(c))}" fill="none" class="{cls}"/>\n')
+        out.append(text(right + 8, y(c[-1]) + 4, label, "small"))
+    return svg(660, 280, "Largest gain of the product of mixing matrices, by depth", "".join(out))
+
+
+# Pairs of the first 10,000 chat questions, by the similarity of the pair (the mean of
+# its bin of width 0.1): the share MinHash finds, over 40 draws of the hash functions.
+MINHASH_FOUND = [(0.130, 0.006), (0.232, 0.046), (0.343, 0.226), (0.423, 0.428), (0.521, 0.693),
+                 (0.648, 0.938), (0.748, 1.0), (0.858, 1.0), (0.936, 1.0)]
+
+
+def bands():
+    """1 - (1 - s^4)^16, the chance that two texts of similarity s are compared,
+    with the shares measured on real questions."""
+    width, height = 680, 320
+    left, top, pw, ph = 56, 16, 590, 240
+    x = lambda s: left + pw * s  # noqa: E731
+    y = lambda p: top + ph * (1 - p)  # noqa: E731
+    out = [line(left, y(0), left + pw, y(0), "thin"), line(left, y(0), left, y(1), "thin")]
+    for v in (0, 0.2, 0.4, 0.6, 0.8, 1.0):
+        out.append(text(x(v), y(0) + 20, f"{v:g}", "small", "middle"))
+    for v in (0, 0.5, 1.0):
+        out.append(text(left - 8, y(v) + 4, f"{v:g}", "small", "end"))
+    out.append(line(x(0.7), y(0), x(0.7), y(1), "thin", ' stroke-dasharray="5 4"'))
+    out.append(text(x(0.7) + 8, y(0.42), "from here on, a copy", "small"))
+    curve = " ".join(f"{x(s):.1f},{y(1 - (1 - s**4) ** 16):.1f}" for s in np.linspace(0, 1, 101))
+    out.append(f'<polyline points="{curve}" class="ink"/>\n')
+    out += [dot(x(s), y(p), "solid-link") for s, p in MINHASH_FOUND]
+    out.append(text(x(0.47), y(0.72), "1 − (1 − s⁴)¹⁶", "", "end"))
+    out.append(text(x(0.33), y(0.30), "measured", "link", "end"))
+    out.append(text(left + pw / 2, height - 10, "similarity s of two texts", "small", "middle"))
+    out.append(text(left + 8, top + 6, "chance of being compared", "small"))
+    return svg(width, height, "Chance that MinHash compares two texts, against their similarity", "".join(out))
+
+
+# python/llm/quantize.py on the fully fine-tuned model of chapter 29 (seed 0), accuracy in %.
+QUANTIZED = {"bits": [2, 3, 4, 5, 6, 8, 16], "yes/no": [47.1, 76.9, 79.9, 79.7, 79.6, 79.6, 79.3],
+             "choice": [13.3, 97.4, 98.8, 98.9, 98.9, 98.9, 98.9], "score": [56.8, 65.5, 65.9, 65.9, 65.5, 65.5, 65.9],
+             "unseen task": [13.7, 36.0, 56.0, 60.8, 68.1, 65.8, 65.4]}
+
+
+def bits():
+    """Accuracy on four kinds of decisions as the weights lose bits."""
+    width, height = 680, 340
+    left, top, pw, ph = 56, 20, 500, 260
+    n = QUANTIZED["bits"]
+    x = lambda i: left + 20 + (pw - 40) * i / (len(n) - 1)  # noqa: E731  (evenly spaced: 16 is far away)
+    y = lambda v: top + ph * (1 - v / 100)  # noqa: E731
+    out = [line(left, y(v), left + pw, y(v), "rule") for v in (25, 50, 75, 100)]
+    out.append(line(left, y(0), left + pw, y(0), "thin"))
+    out += [text(left - 8, y(v) + 4, f"{v}%", "small", "end") for v in (0, 25, 50, 75, 100)]
+    out += [text(x(i), y(0) + 20, str(b), "small", "middle") for i, b in enumerate(n)]
+    for name in ("yes/no", "choice", "score", "unseen task"):
+        cls = "link" if name == "unseen task" else "ink"
+        points = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(QUANTIZED[name]))
+        dash = ' stroke-dasharray="5 4"' if name == "unseen task" else ""
+        out.append(f'<polyline points="{points}" class="ink"{dash}/>\n')
+        solid = "solid-link" if name == "unseen task" else "solid"
+        out += [dot(x(i), y(v), solid, 3.5) for i, v in enumerate(QUANTIZED[name])]
+        # "score" and "unseen task" end at almost the same height: move their labels apart.
+        offset = {"score": -4, "unseen task": 14}.get(name, 4)
+        out.append(text(left + pw - 8, y(QUANTIZED[name][-1]) + offset, name, "small link" if cls == "link" else "small"))
+    out.append(text(left + pw / 2, height - 10, "bits per weight (plus half a bit for the scales)", "small", "middle"))
+    return svg(width, height, "Accuracy against bits per weight for three trained tasks and an unseen one", "".join(out))
+
+
 def main() -> int:
     figures = {"descent": descent, "roofline": roofline, "gemm-speed": gemm, "schedule": schedule,
-               "levels": levels, "attention": attention} | DIAGRAMS
+               "levels": levels, "attention": attention, "read-cost": read_cost,
+               "expert-load": expert_load, "gain": gain, "bands": bands, "bits": bits} | DIAGRAMS
     for name, draw in figures.items():
         (HERE / f"{name}.svg").write_text(draw())
     print(f"site/figures: {len(figures)} figures")

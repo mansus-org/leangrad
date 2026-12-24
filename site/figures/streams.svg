@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 250" width="700" height="250" role="img" aria-label="Hyper-connections: four residual streams, mixed by B, read through A and written through C">
+<title>Hyper-connections: four residual streams, mixed by B, read through A and written through C</title>
+<defs><marker id="streams-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="streams-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="streams-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="40" y1="40" x2="248" y2="40" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="322" y1="40" x2="588" y2="40" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="614" y1="40" x2="680" y2="40" class="ink" marker-end="url(#streams-ink)"/>
+<circle cx="600" cy="40" r="11" class="box"/>
+<text x="600" y="45" text-anchor="middle">+</text>
+<line x1="40" y1="80" x2="248" y2="80" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="322" y1="80" x2="588" y2="80" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="614" y1="80" x2="680" y2="80" class="ink" marker-end="url(#streams-ink)"/>
+<circle cx="600" cy="80" r="11" class="box"/>
+<text x="600" y="85" text-anchor="middle">+</text>
+<line x1="40" y1="120" x2="248" y2="120" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="322" y1="120" x2="588" y2="120" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="614" y1="120" x2="680" y2="120" class="ink" marker-end="url(#streams-ink)"/>
+<circle cx="600" cy="120" r="11" class="box"/>
+<text x="600" y="125" text-anchor="middle">+</text>
+<line x1="40" y1="160" x2="248" y2="160" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="322" y1="160" x2="588" y2="160" class="ink" marker-end="url(#streams-ink)"/>
+<line x1="614" y1="160" x2="680" y2="160" class="ink" marker-end="url(#streams-ink)"/>
+<circle cx="600" cy="160" r="11" class="box"/>
+<text x="600" y="165" text-anchor="middle">+</text>
+<text x="22" y="105" text-anchor="middle">X</text>
+<rect x="250" y="24" width="70" height="152" rx="4" class="soft"/>
+<text x="285" y="88" class="link" text-anchor="middle">B</text>
+<text x="285" y="105" class="link" text-anchor="middle">4 × 4</text>
+<text x="285" y="122" class="link" text-anchor="middle">mixes</text>
+<line x1="70" y1="40" x2="70" y2="206" class="thin" marker-end="url(#streams-thin)"/>
+<line x1="84" y1="80" x2="84" y2="206" class="thin" marker-end="url(#streams-thin)"/>
+<line x1="98" y1="120" x2="98" y2="206" class="thin" marker-end="url(#streams-thin)"/>
+<line x1="112" y1="160" x2="112" y2="206" class="thin" marker-end="url(#streams-thin)"/>
+<rect x="60" y="208" width="66" height="32" rx="4" class="box"/>
+<text x="93" y="229" text-anchor="middle">A: read</text>
+<line x1="128" y1="224" x2="288" y2="224" class="ink" marker-end="url(#streams-ink)"/>
+<rect x="290" y="208" width="130" height="32" rx="4" class="box"/>
+<text x="355" y="229" text-anchor="middle">attention or FFN</text>
+<line x1="422" y1="224" x2="498" y2="224" class="ink" marker-end="url(#streams-ink)"/>
+<rect x="500" y="208" width="76" height="32" rx="4" class="box"/>
+<text x="538" y="229" text-anchor="middle">C: write</text>
+<path d="M524,208 L524,58 L590,46" class="thin" marker-end="url(#streams-thin)"/>
+<path d="M536,208 L536,98 L590,86" class="thin" marker-end="url(#streams-thin)"/>
+<path d="M548,208 L548,138 L590,126" class="thin" marker-end="url(#streams-thin)"/>
+<path d="M560,208 L560,178 L590,166" class="thin" marker-end="url(#streams-thin)"/>
+<text x="180" y="16" class="small" text-anchor="middle">four copies of the residual stream</text>
+</svg>

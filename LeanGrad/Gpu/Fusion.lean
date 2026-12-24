@@ -2,7 +2,7 @@ module
 
 public import LeanGrad.Tape
 
--- Lesson 8 (docs/08-fusion.md): kernel fusion, one pass over a matrix instead of two.
+-- Chapter 15 (docs/15-fusion.md): kernel fusion, one pass over a matrix instead of two.
 --
 -- THE PROBLEM
 --

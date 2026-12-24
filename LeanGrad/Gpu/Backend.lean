@@ -3,7 +3,7 @@ module
 public import LeanGrad.Cpu
 public import LeanGrad.Gpu.Plan
 
--- Lessons 4 and 6 (docs/): handing a plan to a GPU API, and running it.
+-- Chapters 11 and 13 (docs/): handing a plan to a GPU API, and running it.
 --
 -- Plan.lean decides WHAT to run. This file defines the interface every GPU
 -- API implements to run it (`Backend`, `Program`), and `compile`, which

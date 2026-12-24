@@ -1,4 +1,4 @@
-"""Lesson 13 (docs/13-distillation.md), step 3: fine-tune the student until its next-token distributions match the teacher's.
+"""Chapter 27 (docs/27-distilling-a-real-model.md), step 3: fine-tune the student until its next-token distributions match the teacher's.
 
 The student (common.STUDENT) is loaded with transformers and trained in plain
 PyTorch. Every step is written out instead of hidden in a Trainer, because
@@ -24,6 +24,12 @@ each one is a technique worth knowing:
   evaluation  KL and cross-entropy on held-out data, before and after
 
     uv run --group llm llm/distill.py [--epochs 1] [--lr 3e-5] [--ce 0] [--limit N]
+
+Plain supervised fine-tuning is the same loop with the teacher's term off: the
+loss is then only the cross-entropy on the answer tokens. (The KL is still
+printed, to compare with the distilled student, so the teacher files are needed.)
+
+    uv run --group llm llm/distill.py --kl 0 --ce 1 --out sft
 """
 
 from __future__ import annotations
@@ -149,12 +155,16 @@ def main() -> int:
     args.add_argument("--lr", type=float, default=3e-5)
     args.add_argument("--warmup", type=float, default=0.05, help="fraction of steps")
     args.add_argument("--weight-decay", type=float, default=0.01)
+    args.add_argument("--kl", type=float, default=1.0, help="weight of the KL to the teacher; 0 for plain fine-tuning")
     args.add_argument("--ce", type=float, default=0.0, help="weight of cross-entropy on the answer tokens")
     args.add_argument("--batch-tokens", type=int, default=8192, help="tokens per micro-batch, padding included")
     args.add_argument("--step-tokens", type=int, default=16384, help="answer tokens per optimizer step")
     args.add_argument("--limit", type=int, default=0, help="train on the first N sequences only")
     args.add_argument("--seed", type=int, default=0)
+    args.add_argument("--out", default="student", help="folder in work/ for the trained model")
     opts = args.parse_args()
+    if opts.kl == 0 and opts.ce == 0:
+        args.error("--kl 0 needs --ce 1: there is no loss left to train on")
 
     torch.manual_seed(opts.seed)
     device = torch.device("cuda")
@@ -208,7 +218,7 @@ def main() -> int:
                 h = hidden(model, tokens).flatten(0, 1)[positions]
                 kl, ce = chunked_losses(h, model.lm_head.weight, ids, lq, target, train=True)
             # Every answer token of the step weighs the same, whatever its micro-batch.
-            ((kl + opts.ce * ce) / answer_tokens).backward()
+            ((opts.kl * kl + opts.ce * ce) / answer_tokens).backward()
             kl_total, ce_total = kl_total + kl.item(), ce_total + ce.item()
             seen += tokens.numel()
         norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -223,7 +233,7 @@ def main() -> int:
     after = evaluate(model, val_batches, pad, device)
     print(f"held-out after:  KL {after['kl']:.4f}  CE {after['ce']:.4f}  "
           f"(teacher CE {after['teacher_ce']:.4f}) nats/token")
-    out = WORK / "student"
+    out = WORK / opts.out
     model.to(torch.bfloat16).save_pretrained(out)
     tok.save_pretrained(out)
     print(f"saved {out} ({(time.perf_counter() - start) / 60:.1f} min of training)")

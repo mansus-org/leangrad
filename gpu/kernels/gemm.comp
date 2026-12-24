@@ -1,5 +1,5 @@
 #version 450
-// matmul, matmul_nt, matmul_tn: C = A·B, A·Bᵀ and Aᵀ·B. Lesson 9 (docs/09-gemm.md).
+// matmul, matmul_nt, matmul_tn: C = A·B, A·Bᵀ and Aᵀ·B. Chapter 16 (docs/16-matrix-products.md).
 //
 // WHY NOT ONE THREAD PER ENTRY
 //

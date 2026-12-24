@@ -2,7 +2,7 @@ module
 
 public import LeanGrad.Cpu
 
--- Lesson 3 (docs/03-checking.md): gradient checking.
+-- Chapter 6 (docs/06-floating-point-and-checking.md): gradient checking.
 --
 -- WHY
 --

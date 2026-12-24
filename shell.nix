@@ -26,5 +26,8 @@ pkgs.mkShell {
 
   # Wheels from PyPI (numpy, later torch) expect libstdc++ & co. on the
   # default library path, which NixOS doesn't have.
-  LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ];
+  # Pango, HarfBuzz and fontconfig are for WeasyPrint, which sets the book's PDF.
+  LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
+    pkgs.stdenv.cc.cc.lib pkgs.zlib pkgs.glib pkgs.pango pkgs.harfbuzz pkgs.fontconfig.lib
+  ];
 }

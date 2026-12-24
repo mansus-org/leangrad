@@ -1,10 +1,12 @@
-# python/llm/: distilling a real LLM (lesson 13)
+# python/llm/: training real language models (chapters 26 to 30)
+
+## Distilling and fine-tuning (chapter 27)
 
 Teach Qwen3.5-0.8B-Base (the student) to imitate Qwen3.6-35B-A3B (the teacher)
 by matching the teacher's next-token distributions on 4,000 chat examples.
-This is the real-scale counterpart of lessons 10 to 12: PyTorch and
+This is the real-scale counterpart of chapters 20 to 25: PyTorch and
 transformers train the student, and llama.cpp runs the 4-bit teacher.
-Lesson 13 ([../../docs/13-distillation.md](../../docs/13-distillation.md))
+Chapter 27 ([../../docs/27-distilling-a-real-model.md](../../docs/27-distilling-a-real-model.md))
 explains every technique used here.
 
 Run in order, inside `nix-shell`, from `python/`:
@@ -14,6 +16,7 @@ Run in order, inside `nix-shell`, from `python/`:
 | data | `uv run --group llm llm/data.py` | `work/data/{train,val}.npz`: tokenized chats | ~1 min |
 | teacher | `uv run --group llm llm/teacher.py` | `work/teacher/{train,val}.npz`: the teacher's top-32 log-probabilities at every answer position | ~1 h |
 | train | `uv run --group llm llm/distill.py` | `work/student/`: the fine-tuned student | ~35 min |
+| plain fine-tuning (optional) | `uv run --group llm llm/distill.py --kl 0 --ce 1 --out sft` | `work/sft/`: the same student trained on the answers alone, to compare | ~35 min |
 | compare | `uv run --group llm llm/chat.py ["a question"]` | answers before and after, side by side | ~1 min |
 
 | file | what |
@@ -22,10 +25,35 @@ Run in order, inside `nix-shell`, from `python/`:
 | `data.py` | downloads one shard of ultrachat_200k, applies the chat template, tokenizes |
 | `teacher.c` | ~150 lines of C on llama.cpp's `llama.h`: run a text, return top-k log-probabilities per position |
 | `teacher.py` | builds `teacher.c` (with the Nix shell's llama.cpp), checks the vocabularies match, runs it |
-| `distill.py` | the fine-tuning loop: KL loss on top-k + tail, AdamW, warmup + cosine, bf16, length bucketing, gradient accumulation, clipping, activation checkpointing, chunked LM head |
-| `chat.py` | greedy answers from the student before and after |
+| `distill.py` | the fine-tuning loop: KL loss on top-k + tail (or plain cross-entropy), AdamW, warmup + cosine, bf16, length bucketing, gradient accumulation, clipping, activation checkpointing, chunked LM head |
+| `chat.py` | greedy answers from the student before and after each kind of training |
 
-Downloads about 25 GB into `~/.cache/huggingface` (the teacher GGUF is 22
+## Rewards and decisions (chapters 28 and 29)
+
+Both start from Qwen2.5-0.5B-Instruct, need no teacher, and are independent of
+the steps above.
+
+| command | what | produces | time |
+|---|---|---|---|
+| `uv run --group llm llm/rlvr.py` | GRPO on GSM8K: a program checks the final number ([chapter 28](../../docs/28-verifiable-rewards.md)) | `work/rlvr/` | over an hour |
+| `uv run --group llm llm/system_one.py` | probabilities for the options of a closed question, in one pass ([chapter 29](../../docs/29-a-system-one-model.md)) | `work/system_one/` | ~25 min |
+
+`scoring.py` holds the arithmetic of both (rewards, advantages, calibration
+error, temperature) in numpy, tested by `../tests/test_scoring.py`.
+
+## Data, LoRA and quantization (chapters 26 and 30)
+
+| command | what | produces | time |
+|---|---|---|---|
+| `uv run --group llm llm/clean.py` | rules, near-duplicates and leaked test questions in the chats, with examples of each ([chapter 26](../../docs/26-data.md)) | a report | ~1 min |
+| `uv run --group llm llm/system_one.py --lora 16 --lr 2e-4 --out system_one_lora` | chapter 29's training with LoRA ([chapter 30](../../docs/30-lora-and-quantization.md)) | `work/system_one_lora/` | ~20 min |
+| `uv run --group llm llm/quantize.py` | the fine-tuned model with 8 to 2 bits per weight, scored on chapter 29's test decisions | a table | |
+
+`lora.py` holds the LoRA layer (`LoRA`, `add`, `merge`).
+
+## Downloads and outputs
+
+Chapter 27 downloads about 25 GB into `~/.cache/huggingface` (the teacher GGUF is 22
 GB). Outputs go to `work/` (a few GB, safe to delete). transformers fetches
 Hugging Face's Triton kernels for Qwen3.5's linear-attention layers on first
 use; `USE_HUB_KERNELS=NO` turns that off (about 3× slower training).

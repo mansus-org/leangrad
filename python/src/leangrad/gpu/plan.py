@@ -1,4 +1,4 @@
-"""Lesson 6 (docs/06-scheduling.md): turning a tape into GPU work.
+"""Chapter 13 (docs/13-from-tape-to-gpu-work.md): turning a tape into GPU work.
 Twin of LeanGrad/Gpu/Plan.lean, function for function.
 
 WHAT A GPU NEEDS TO HEAR. A GPU doesn't run a tape. It runs *kernels* (small
@@ -34,7 +34,7 @@ GROUP_SIZE = 64  # threads per workgroup of the element-wise kernels
 ROWS_PER_CHUNK = 512  # rows per chunk of mattvec_partial (see its .comp file)
 # Subgroups a rowfused launch aims for: about as many as the GPU can run at
 # once. On the Radeon 8060S, 448 to 512 give 2.69 ms per perceptron step;
-# 256 gives 3.31 and 1024 gives 3.27 (docs/08-fusion.md; bench/fusion_slots.py).
+# 256 gives 3.31 and 1024 gives 3.27 (docs/15-fusion.md; bench/fusion_slots.py).
 FUSED_SUBGROUPS = 512
 
 

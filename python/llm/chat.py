@@ -1,10 +1,13 @@
-"""Lesson 13 (docs/13-distillation.md), step 4: the student's answers before and after distillation, side by side.
+"""Chapter 27 (docs/27-distilling-a-real-model.md), step 4: the student's answers before and after training, side by side.
 
     uv run --group llm llm/chat.py ["a question" ...]
 
 Greedy decoding (always the most likely next token), so any difference comes
 from the weights, not from sampling luck. Generation stops at <|im_end|>, the
-end-of-turn token that distillation taught the student to produce.
+end-of-turn token that training taught the student to produce.
+
+Shows every trained model it finds in work/: the distilled student, and the plain
+fine-tune if you made one (distill.py --kl 0 --ce 1 --out sft).
 """
 
 from __future__ import annotations
@@ -37,7 +40,9 @@ def main() -> int:
     questions = sys.argv[1:] or QUESTIONS
     tok = AutoTokenizer.from_pretrained(STUDENT)
     answers: dict[str, list[str]] = {}
-    for name, path in (("before", STUDENT), ("after", WORK / "student")):
+    trained = {"after distillation": WORK / "student", "after plain fine-tuning": WORK / "sft"}
+    models = {"before": STUDENT, **{name: path for name, path in trained.items() if path.exists()}}
+    for name, path in models.items():
         model = AutoModelForCausalLM.from_pretrained(path, dtype=torch.bfloat16).to("cuda").eval()
         answers[name] = [answer(model, tok, q) for q in questions]
         del model
@@ -45,7 +50,7 @@ def main() -> int:
     for i, q in enumerate(questions):
         print(f"### {q}\n")
         for name in answers:
-            print(f"--- {name} distillation:\n{answers[name][i]}\n")
+            print(f"--- {name}:\n{answers[name][i]}\n")
     return 0
 
 

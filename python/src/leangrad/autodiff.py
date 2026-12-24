@@ -1,4 +1,4 @@
-"""Lesson 2 (docs/02-reverse-mode.md): reverse mode is a tape transformation.
+"""Chapter 5 (docs/05-reverse-mode.md): reverse mode is a tape transformation.
 Twin of LeanGrad/Autodiff.lean; it emits exactly the nodes the Lean version emits.
 
 WHAT A GRADIENT IS. Training changes the parameters to make one number, the
@@ -39,7 +39,7 @@ def vjp(t: Tape, want: list[bool], i: Var, node: Node, g: Var) -> list[tuple[Var
     """The contributions of node i (output adjoint g) to its arguments'
     adjoints, as new nodes: a list of (argument, contribution node). Arguments
     for which `want` is false get none. One row of the table in
-    docs/02-reverse-mode.md per case."""
+    docs/05-reverse-mode.md per case."""
     out: list[tuple[Var, Var]] = []
 
     def give(a: Var, contribution: Callable[[], Var]) -> None:
@@ -77,7 +77,7 @@ def vjp(t: Tape, want: list[bool], i: Var, node: Node, g: Var) -> list[tuple[Var
             give(a[0], lambda: t.expand(g, t.shape(a[0])))
         case "expand":  # the reverse of sum
             give(a[0], lambda: t.sum(g))
-        # Matrix products: each one's VJPs are the other two (lesson 9).
+        # Matrix products: each one's VJPs are the other two (chapter 16).
         case "matmul":  # C = A B:     A_bar = G B^T,  B_bar = A^T G
             give(a[0], lambda: t.matmul_nt(g, a[1]))
             give(a[1], lambda: t.matmul_tn(a[0], g))
@@ -87,7 +87,7 @@ def vjp(t: Tape, want: list[bool], i: Var, node: Node, g: Var) -> list[tuple[Var
         case "matmul_tn":  # C = A^T B:  A_bar = B G^T,  B_bar = A G
             give(a[0], lambda: t.matmul_nt(a[1], g))
             give(a[1], lambda: t.matmul(a[0], g))
-        # Transformer ops: hand-written VJP ops, one kernel each (lesson 10).
+        # Transformer ops: hand-written VJP ops, one kernel each (chapter 20).
         case "silu":
             give(a[0], lambda: t.silu_back(a[0], g))
         case "rmsnorm":

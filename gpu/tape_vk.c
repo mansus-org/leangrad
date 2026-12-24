@@ -1,4 +1,4 @@
-// tape_vk: run a tape's kernels on Vulkan directly. Lesson 4 (docs/04-vulkan.md).
+// tape_vk: run a tape's kernels on Vulkan directly. Chapter 11 (docs/11-a-vulkan-runtime.md).
 // The API and the big picture are in tape_vk.h; this file is the
 // implementation, in the order a GPU program comes to life:
 //

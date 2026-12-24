@@ -1,0 +1,414 @@
+# 24. Experts, streams and drafts
+
+**Read:** DeepSeek-V4's `inference/model.py`, linked at the end. After this
+chapter and the last one you can read all of it.
+**Write:** three programs in `python/mine/`: a router that balances itself, a
+residual connection with four streams, and a decoder that guesses ahead.
+
+Attention is half of a transformer block. This chapter covers what changed in
+the other half, the feed-forward layer, then in the connections between blocks,
+and last in how the finished model writes.
+
+## Many small layers instead of one
+
+Chapter 22 introduced the **mixture of experts**: many feed-forward layers, of
+which a router picks a few per token. Written out:
+
+    s = scores(h)                       one number per expert
+    chosen = the K largest of s
+    out = h + shared(h) + Σ g_i · expert_i(h),     i in chosen
+
+The weights g come from the scores. (Real layers normalize h first, as in
+chapter 19.) Most parameters of a large model are in these experts, and most are
+asleep at any moment: DeepSeek-V4-Pro has 1.6 trillion parameters and uses 49
+billion per token, 3% of them.
+
+Older designs had a few big experts. DeepSeek's have hundreds of small ones,
+plus a **shared expert** that every token uses. Small experts allow more
+combinations: 8 of 256 can be chosen in about 4 · 10¹⁴ ways. The shared one
+takes the common work, so the others needn't all learn it.
+
+### The rich get richer
+
+The router is trained along with the experts, and that has a trap. An expert
+chosen often gets more gradient, becomes better, and is chosen more. The rest
+stay untrained. It hurts speed too: experts live on different GPUs, and every
+GPU waits for the busiest.
+
+The older cure is an extra loss that punishes imbalance. It works, but its
+gradient pulls the model away from predicting text. DeepSeek-V3 uses something
+simpler, a thermostat. Each expert has a bias b that counts only when choosing:
+
+    chosen = the K largest of s_i + b_i
+    g_i    = from s_i alone
+
+After every step, lower b a little for the experts that had too many tokens, and
+raise it for those that had too few. No gradient passes through b.
+
+### Experts that do nothing
+
+LongCat adds one more idea. Some words are easy to predict and need little work.
+So put **zero-computation experts** in the list: they return their input
+unchanged and cost nothing. A token that picks 12 and gets 4 of those computes
+only 8. LongCat-Flash activates between 18.6 and 31.3 billion parameters
+depending on the token, 27 on average. The same thermostat sets that average.
+
+## Build it: a router that balances itself
+
+Save as `python/mine/experts.py`. It has 16 real experts and 8 free ones, and
+picks 3 per token. The experts' insides don't matter for balance, so they are
+left out:
+
+```python
+import numpy as np
+from attend import softmax
+
+rng = np.random.default_rng(0)
+# real experts, free ones, chosen per token, width
+N, Z, K, d = 16, 8, 3, 16
+route = rng.standard_normal((d, N + Z))          # the router: one column per expert
+drift = rng.standard_normal(d)                   # what the tokens have in common
+
+def tokens(n):
+    return rng.standard_normal((n, d)) + drift
+
+def choose(x, b):
+    # affinity of each token to each expert
+    p = softmax(x @ route / 2)
+    # the bias decides who is chosen ...
+    chosen = np.argsort(-(p + b), axis=1)[:, :K]
+    # ... and the weight ignores it
+    return chosen, np.take_along_axis(p, chosen, axis=1)
+
+def load(chosen):
+    return np.bincount(chosen.ravel(), minlength=N + Z) / len(chosen)
+
+b = np.zeros(N + Z)
+# real experts per token, on average
+want = 2.0
+for step in range(5001):
+    chosen, g = choose(tokens(1024), b)
+    share = load(chosen)                         # tokens per expert, as a fraction
+    if step in (0, 500, 5000):
+        real = (chosen < N).sum(axis=1)
+        print(f"step {step:4}: busiest expert {share[:N].max():.2f}, idlest {share[:N].min():.2f}"
+              f" (even: {want / N:.3f});  real experts per token {real.mean():.2f},"
+              f" from {real.min()} to {real.max()}")
+    # below its share: up; above it: down
+    b[:N] += 0.002 * (want / N - share[:N])
+```
+
+```
+$ uv run mine/experts.py
+step    0: busiest expert 0.81, idlest 0.00 (even: 0.125);  real experts per token 2.27, from 0 to 3
+step  500: busiest expert 0.45, idlest 0.11 (even: 0.125);  real experts per token 2.38, from 0 to 3
+step 5000: busiest expert 0.14, idlest 0.11 (even: 0.125);  real experts per token 2.05, from 0 to 3
+```
+
+The tokens have something in common (`drift`), as real text does, so at first
+one expert gets 81% of them and another gets none. The biases even it out. The
+real experts per token come down to the 2 we asked for, and any single token
+still gets from 0 to 3.
+
+<!-- figure: expert-load | The share of tokens each of the 16 real experts receives, before and after balancing (blue), and the free ones (grey). The free ones have no bias, so nothing evens them out. -->
+
+The step size matters. With 0.01 instead of 0.002 the load never settles: each
+correction overshoots, chapter 2's learning rate problem again.
+
+## Four streams instead of one
+
+Now the wires. Since 2015 a block adds its output to its input:
+
+    x ← x + F(x)
+
+The plus sign keeps gradients alive through many layers, because the derivative
+of x with respect to x is 1. But it gives all layers a single channel to share.
+
+**Hyper-connections** widen it. Keep n copies of the stream, usually 4, as the
+rows of a matrix X. Every layer mixes three times:
+
+    X ← B X + C F(A X)
+
+A (1 × n) blends the streams into the one input the block reads. C (n × 1) says
+how much of the output each stream gets. B (n × n) mixes the streams with each
+other. The block itself is unchanged, and so is its cost.
+
+<!-- figure: streams | Hyper-connections. A gathers the four streams into the block's one input, C distributes its output, and B mixes the streams with each other. An ordinary residual connection is the top line alone, without B. -->
+
+B is the dangerous one. A signal from the first layer is multiplied by every B
+on the way up:
+
+    X_60 = B_60 · … · B_2 · B_1 · X_0 + …
+
+It is chapter 5's product of Jacobians, and the gradient gets the same product
+coming down. If each B amplifies a little, 60 of them amplify enormously. In
+DeepSeek's 27-billion-parameter test, the gain reached about 3,000.
+
+Their fix is **mHC**, manifold-constrained hyper-connections: allow only
+matrices B whose entries are positive and whose rows and columns each sum to 1.
+Such a matrix is called **doubly stochastic**. Each output is an average, so
+nothing grows; each input is fully handed on, so the total is kept. And the
+product of two such matrices is another one, so it holds at any depth.
+
+How do you force a learned matrix to be like that? With **Sinkhorn's
+algorithm**, which is almost too simple: make it positive with exp, divide each
+column by its sum, then each row by its sum, and repeat. Every step is
+differentiable, so the gradient flows through.
+
+## Build it: Sinkhorn, and sixty layers
+
+Save as `python/mine/hyper.py`. The gain is the most a matrix can stretch any
+vector (its largest singular value):
+
+```python
+import numpy as np
+
+def sinkhorn(z, rounds=20):
+    """Any square matrix of numbers -> positive, every row and column summing to 1."""
+    m = np.exp(z)
+    for _ in range(rounds):
+        m /= m.sum(axis=0, keepdims=True)
+        m /= m.sum(axis=1, keepdims=True)
+    return m
+
+if __name__ == "__main__":
+    np.set_printoptions(precision=2, suppress=True)
+    rng = np.random.default_rng(0)
+    m = sinkhorn(rng.standard_normal((4, 4)))
+    print(m, " rows", m.sum(axis=1), " columns", m.sum(axis=0))
+    free, held = np.eye(4), np.eye(4)
+    print("layers   largest gain, free   largest gain, doubly stochastic")
+    for layer in range(1, 61):
+        z = rng.standard_normal((4, 4))
+        # near the identity, but nothing holds it there
+        free = (np.eye(4) + 0.2 * z) @ free
+        held = sinkhorn(4 * np.eye(4) + z) @ held
+        if layer in (1, 10, 30, 60):
+            print(f"{layer:6}{np.linalg.norm(free, 2):19.2f}{np.linalg.norm(held, 2):26.2f}")
+    print("60 held layers, multiplied:")
+    print(held)
+```
+
+```
+$ uv run mine/hyper.py
+[[0.38 0.17 0.29 0.16]
+ [0.14 0.2  0.39 0.27]
+ [0.37 0.12 0.18 0.34]
+ [0.11 0.51 0.14 0.23]]  rows [1. 1. 1. 1.]  columns [1. 1. 1. 1.]
+layers   largest gain, free   largest gain, doubly stochastic
+     1               1.32                      1.00
+    10               2.45                      1.00
+    30               2.82                      1.00
+    60              59.71                      1.00
+60 held layers, multiplied:
+[[0.25 0.24 0.25 0.25]
+ [0.25 0.25 0.25 0.25]
+ [0.25 0.24 0.25 0.25]
+ [0.25 0.24 0.25 0.25]]
+```
+
+<!-- figure: gain | The largest gain after each layer, for these random matrices. Note the logarithmic scale. -->
+
+These matrices are random, not trained, so only the shape of the result carries
+over: free products drift, and constrained ones can't.
+
+The last lines show the price. After 60 layers all entries are near 0.25: every
+stream has become the average of the four, and whatever told them apart at the
+bottom is gone. The streams stay useful because each layer writes something new
+into them through C. A model can also learn B close to the identity, which mixes
+slowly.
+
+In V4 the numbers in A, B and C aren't fixed: a small layer computes them for
+each token from X. DeepSeek measured 6.7% more training time for n = 4.
+
+## Predicting more than one token
+
+A model learns to predict the next token. **Multi-token prediction** (MTP) adds
+a small extra block that predicts the one after it. In DeepSeek-V3 it receives
+two things: the main model's last hidden vector h_t, and the embedding of the
+next token:
+
+    h' = M [norm(h_t) ; norm(embed(token t+1))]
+    logits for token t+2 = head(block(h'))
+
+It shares the embedding and the output layer with the main model. During
+training it gives an extra signal: h_t must also be useful for what comes later.
+During generation, it is a free source of guesses. And guesses are worth a lot.
+
+## Build it: guess, then check
+
+In chapter 22, reading the weights was the cost of a token. Running the model on
+5 tokens at once reads them once. So if someone hands you 5 likely tokens, the
+big model can check all of them for about the price of one. That is
+**speculative decoding**: a cheap model drafts, and the big one verifies.
+
+A wrong guess must not change what the model writes. Let p be the big model's
+probabilities and q the small one's. For each drafted token x:
+
+    accept x with probability  min(1, p(x) / q(x))
+    if rejected, draw from     max(p − q, 0), normalized, and stop
+
+Why is that exact? Token x comes out in two ways. Drafted and accepted:
+
+    q(x) · min(1, p(x) / q(x)) = min(p(x), q(x))
+
+Or after a rejection, which adds exactly max(p(x) − q(x), 0): a rejection
+happens with probability 1 − Σ min(p, q), and that is also the number we
+normalized by. The two sum to p(x).
+
+<!-- figure: speculate | The big model's probabilities and the small one's, for one position. The overlap is accepted. The part the draft doesn't cover is where rejected tokens are drawn again. -->
+
+Save as `python/mine/draft.py`:
+
+```python
+import numpy as np
+from attend import softmax
+
+rng = np.random.default_rng(0)
+V = 6                                            # a tiny vocabulary
+# row t: the next token's probabilities
+big = softmax(1.5 * rng.standard_normal((V, V)))
+# a cheap imitation
+small = softmax(np.log(big) + 0.5 * rng.standard_normal((V, V)))
+
+def step(last, G):
+    """Draft G tokens with the small model, check them with one run of the big one."""
+    guesses, before = [], last
+    for _ in range(G):
+        guesses.append(int(rng.choice(V, p=small[before])))
+        before = guesses[-1]
+    out = []
+    for guess in guesses:
+        p, q = big[last], small[last]
+        # accept with probability min(1, p / q)
+        if rng.random() < p[guess] / q[guess]:
+            out.append(guess)
+            last = guess
+        # draw from what the draft leaves uncovered
+        else:
+            rest = np.maximum(p - q, 0)
+            return out + [int(rng.choice(V, p=rest / rest.sum()))]
+    # all accepted: one more for free
+    return out + [int(rng.choice(V, p=big[last]))]
+
+if __name__ == "__main__":
+    np.set_printoptions(precision=3, suppress=True)
+    for G in (1, 3, 5):
+        text, runs = [0], 0
+        while len(text) < 100000:
+            text += step(text[-1], G)
+            runs += 1
+        print(f"{G} drafted: {(len(text) - 1) / runs:.2f} tokens per run of the big model")
+    text = np.array(text)
+    after0 = np.bincount(text[1:][text[:-1] == 0], minlength=V)
+    print("big model, after token 0 ", big[0])
+    print("what we generated        ", after0 / after0.sum())
+    print("small model              ", small[0])
+```
+
+```
+$ uv run mine/draft.py
+1 drafted: 1.87 tokens per run of the big model
+3 drafted: 3.27 tokens per run of the big model
+5 drafted: 4.32 tokens per run of the big model
+big model, after token 0  [0.151 0.103 0.328 0.147 0.056 0.216]
+what we generated         [0.15  0.102 0.329 0.15  0.057 0.213]
+small model               [0.073 0.065 0.325 0.208 0.02  0.309]
+```
+
+With five guesses, the big model runs once per 4.3 tokens. The text has the big
+model's probabilities, up to sampling noise, though the small model's are
+clearly different. A bad draft costs speed, never quality.
+
+If each guess is accepted with probability α, then G guesses give
+
+    (1 − α^(G+1)) / (1 − α)     tokens per run
+
+More guesses help less and less, because one rejection throws away all that
+follow. DeepSeek-V3's MTP block is right 85% to 90% of the time, and they report
+1.8 times the speed. LongCat-2.0 drafts 3 tokens. DeepSeek-V4.1-Flash replaced
+MTP with a separate drafter of 5, which also estimates how sure it is, so that
+weak guesses aren't checked.
+
+## Looking things up
+
+One more addition is the oldest idea in the book. Chapter 17's first language
+model was a table: count what follows what. A large network spends whole layers
+recognising that three tokens form a name. A table does it in one read.
+
+**Engram**, in DeepSeek-V4.1-Flash, hashes the last 2, 3 and 4 tokens, and uses
+each hash as a row number in a large table of learned vectors. The result joins
+the stream at two layers. The tables hold 196 billion parameters, and a token
+touches a few rows of them. LongCat-2.0 has 135 billion parameters of the same
+kind. Different n-grams can fall in the same row; several hashes per n-gram make
+a full collision unlikely.
+
+It is a third way of having many parameters and using few. Experts choose by
+content, attention chooses by similarity, and a table chooses by exact match.
+
+## Who uses what
+
+From the config files and reports, December 2026:
+
+| model | attention | experts: chosen of total | streams | drafts |
+|---|---|---|---|---|
+| Llama 3.1 8B | GQA | none | 1 | none |
+| Qwen3.5-0.8B (chapter 27) | gated delta, full every 4th layer | none | 1 | 1 |
+| DeepSeek-V3 | MLA | 8 of 256, + 1 shared | 1 | 1 |
+| Kimi K2 | MLA | 8 of 384, + 1 shared | 1 | none |
+| DeepSeek-V3.2 | MLA + DSA | 8 of 256, + 1 shared | 1 | 1 |
+| LongCat-2.0 | MLA + LSA | 12 of 768 + 128 free | 1 | 3 |
+| DeepSeek-V4-Pro | blocks of 4 and 128 | 6 of 384, + 1 shared | 4 | 1 |
+
+The rest of the block has hardly moved: RMSNorm, SwiGLU, RoPE and a residual
+stream, as in chapter
+19. All the changes in these two chapters answer the same question. What can we
+    avoid reading, storing or computing for this token?
+
+## Warm-ups
+
+On paper (P) and in the Python interpreter (I).
+[Answers](answers.md#chapter-24).
+
+- **P1.** A layer has 64 experts and picks 4 per token. What is an even share? One expert got
+  10% of the tokens. With a step of 0.002, as in `experts.py`, how does its bias change?
+- **P2.** Two streams hold 2 and 0. Each layer mixes them with
+  B = ((0.9, 0.1), (0.1, 0.9)). What do they hold after one layer? After very many?
+- **P3.** Guesses are accepted with probability 0.8, and three are drafted. How many tokens
+  does a run of the big model give? If drafting one token costs a tenth of a
+  big run, how much faster is it than plain decoding?
+- **I1.** p = (0.5, 0.3, 0.2) and q = (0.2, 0.3, 0.5). How often is a draft accepted, and what is
+  drawn after a rejection? Check that the two ways add up to p.
+
+## Exercises
+
+1. Run `experts.py` with steps of 0.01 and 0.05, and print the load every 500
+   steps. Then shrink the step over time, as chapter 21 does with the learning
+   rate.
+2. Set `want` to 1 and to 2.8. What happens to the spread between tokens?
+3. In `hyper.py`, replace `4 * np.eye(4)` by zeros. After how many layers are
+   the streams equal? What if it is 8?
+4. Backpropagate through `sinkhorn` with chapter 5's engine, or by finite
+   differences, and learn the 4 × 4 matrix closest to a given one.
+5. In `draft.py`, make the small model worse (0.5 → 2) and find the best number
+   of guesses if a draft costs a tenth of a big run.
+6. Break the acceptance rule: accept whenever the guess is the big model's
+   favourite token, and otherwise write the favourite. What does the text's
+   distribution become? When would you want that?
+
+## Further reading
+
+- Fedus, Zoph and Shazeer, "Switch transformers: scaling to trillion parameter models with simple and efficient sparsity", JMLR 2022. <https://arxiv.org/abs/2101.03961>
+- Lepikhin et al., "GShard: scaling giant models with conditional computation and automatic sharding", 2020. <https://arxiv.org/abs/2006.16668>
+- Dai et al., "DeepSeekMoE: towards ultimate expert specialization in mixture-of-experts language models", 2024. Small experts and shared ones. <https://arxiv.org/abs/2401.06066>
+- Wang et al., "Auxiliary-loss-free load balancing strategy for mixture-of-experts", 2024. The thermostat. <https://arxiv.org/abs/2408.15664>
+- Meituan LongCat team, "LongCat-Flash technical report", 2025. Experts that do nothing. <https://arxiv.org/abs/2509.01322>
+- Zhu et al., "Hyper-connections", 2024. <https://arxiv.org/abs/2409.19606>
+- Xie et al., "mHC: manifold-constrained hyper-connections", 2025. <https://arxiv.org/abs/2512.24880>
+- Gloeckle et al., "Better & faster large language models via multi-token prediction", 2024. <https://arxiv.org/abs/2404.19737>
+- Leviathan, Kalman and Matias, "Fast inference from transformers via speculative decoding", ICML 2023. The proof and the formulas. <https://arxiv.org/abs/2211.17192>
+- Chen et al., "Accelerating large language model decoding with speculative sampling", 2023. The same idea, found independently. <https://arxiv.org/abs/2302.01318>
+- Cheng et al., "DSpark: confidence-scheduled speculative decoding with semi-autoregressive generation", 2026. <https://arxiv.org/abs/2607.05147>
+- Cheng et al., "Conditional memory via scalable lookup: a new axis of sparsity for large language models", 2026. Engram. <https://arxiv.org/abs/2601.07372>
+- DeepSeek-AI, "DeepSeek-V4: towards highly efficient million-token context intelligence", 2026, and its [PyTorch code](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/inference/model.py). <https://arxiv.org/abs/2606.19348>
+- [LongCat-2.0's model page](https://huggingface.co/meituan-longcat/LongCat-2.0).

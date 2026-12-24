@@ -1,4 +1,4 @@
-"""Lesson 10 (docs/10-transformer.md): a small transformer language model, built
+"""Chapter 20 (docs/20-building-a-transformer.md): a small transformer language model, built
 from the tape's ops. Every line is an op you can read in tape.py, check in
 tests/test_engine.py, and run on the GPU through gpu/kernels/.
 

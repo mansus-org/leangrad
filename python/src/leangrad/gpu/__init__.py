@@ -1,4 +1,4 @@
-"""Running tapes on the GPU through Vulkan (lessons 4 to 8, docs/).
+"""Running tapes on the GPU through Vulkan (chapters 11 to 15, docs/).
 
     plan       lower a tape to buffers and dispatches             (LeanGrad/Gpu/Plan.lean)
     fusion     find row-local regions, compile their row programs (LeanGrad/Gpu/Fusion.lean)

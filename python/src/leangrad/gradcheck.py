@@ -1,4 +1,4 @@
-"""Lesson 3 (docs/03-checking.md): gradient checking. Twin of LeanGrad/GradCheck.lean.
+"""Chapter 6 (docs/06-floating-point-and-checking.md): gradient checking. Twin of LeanGrad/GradCheck.lean.
 
 WHY. `grad` (autodiff.py) is clever, and clever code has bugs. A derivative can
 be checked against its definition with no cleverness at all: nudge one input

@@ -1,4 +1,4 @@
-"""Lesson 13 (docs/13-distillation.md). What the distillation scripts share: models, paths, and the two on-disk formats.
+"""Chapter 27 (docs/27-distilling-a-real-model.md). What the distillation scripts share: models, paths, and the two on-disk formats.
 
     data.py      chat data, tokenized        -> work/data/{train,val}.npz     (Sequences)
     teacher.py   teacher top-k per position  -> work/teacher/{train,val}.npz  (TopK)
@@ -21,6 +21,10 @@ WORK = HERE / "work"  # generated files: a few GB, safe to delete
 # the one the whole Qwen3.5 / 3.6 family shares, which is what makes
 # logit distillation from a bigger family member possible.
 STUDENT = "Qwen/Qwen3.5-0.8B-Base"
+
+# Chapters 28 and 29 start from an ordinary small chat model instead: it can
+# already do a little of what they train, so there is something to improve.
+SMALL_CHAT = "Qwen/Qwen2.5-0.5B-Instruct"
 
 # The teacher: Qwen3.6-35B-A3B (a mixture of experts: 35B weights, 3B used per
 # token), as Unsloth's 4-bit GGUF (UD-Q4_K_M, one of the sizes PolyStrata offers).

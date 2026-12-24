@@ -1,6 +1,8 @@
 // The LeanGrad Book: the small amount of script the site uses. The chapters
 // themselves switch without it (CSS :target, see style.css).
 //
+// 0. The site used to have a separate course. Its addresses (#lesson-8) go to
+//    the chapters its lessons became.
 // 1. The theme button cycles system -> light -> dark. "System" follows the
 //    operating system; the other two set data-theme on <html>, which the
 //    colour tokens in style.css read. The choice is remembered in this browser.
@@ -48,16 +50,28 @@
   // there an address like #L-42 is a line to scroll to, so leave it alone.
   var missing = document.getElementById("missing");
   var hasViews = !!document.querySelector(".view");
+  // Lesson number -> chapter number.
+  var lessons = { 1: 4, 2: 5, 3: 6, 4: 11, 5: 12, 6: 13, 7: 14, 8: 15, 9: 16, 10: 20, 11: 22, 12: 25, 13: 27, 14: 34 };
+  function moved(id) {
+    if (id === "course") return "contents";
+    var lesson = /^lesson-(\d+)$/.exec(id);
+    return lesson && lessons[lesson[1]] ? "ch-" + lessons[lesson[1]] : null;
+  }
+
   function show(event) {
     if (!hasViews) { markScrollable(); return; }
+    var now = moved(location.hash.slice(1));
+    if (now) { location.replace("#" + now); return; } // comes back here through hashchange
     var id = location.hash.slice(1);
-    var view = id ? document.getElementById(id) : null;
-    var known = view && view.classList.contains("view");
-    missing.hidden = !id || !!known || id === "main";
+    var target = id ? document.getElementById(id) : null;
+    var view = target && target.closest(".view"); // the target may be a section of a view: #code-gpu, #answers-5
+    var known = !!view;
+    missing.hidden = !id || known || id === "main";
     var heading = known ? view.querySelector("h2") : null;
     document.title = heading && id !== "contents" ? heading.textContent + " · The LeanGrad Book" : "The LeanGrad Book";
-    window.scrollTo(0, 0);
-    if (event && heading) heading.focus({ preventScroll: true });
+    if (known && view !== target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+    if (event && heading && view === target) heading.focus({ preventScroll: true });
     markScrollable();
   }
 

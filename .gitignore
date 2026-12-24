@@ -4,10 +4,13 @@ python/.venv/
 __pycache__/
 .pytest_cache/
 
-# Written by the examples: the tiny model, and lesson 13's data, teacher
+# Written by the examples: the tiny model, and chapter 24's data, teacher
 # logits and fine-tuned student (gigabytes). Rerun the steps to recreate them.
 python/examples/work/
 python/llm/work/
+
+# The programs a reader of the book writes
+python/mine/
 
 # The built website (site/build.py writes it; the Dockerfile builds its own)
 site/public/
