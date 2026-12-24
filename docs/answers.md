@@ -1,12 +1,14 @@
 # Answers to the warm-ups
 
-Each chapter from 1 to 30 has a few warm-ups for pen and paper (P) and for the
-Python interpreter (I). Try them before you look here. The exercises that
-follow them in each chapter are open-ended and have no answers.
+Chapters 1 to 32 have warm-ups, for pen and paper (P) and for the Python
+interpreter (I). Try them before you look here: the answers are short, and
+it is tempting to read one and believe you would have got there. The exercises
+that follow the warm-ups in each chapter are open-ended and have no answers.
 
 The sessions below start with `uv run python` in the `python/` folder. A test
-(`python/tests/test_answers.py`) runs every one of them and compares the output.
-Within a chapter, later sessions use names from earlier ones.
+(`python/tests/test_answers.py`) runs every one of them and compares the
+output, so what you see here is what Python printed. Within a chapter, later
+sessions use names from earlier ones.
 
 ## Chapter 1
 
@@ -135,7 +137,7 @@ product of ȳ and x. Shapes don't prove a rule, but they rule out most wrong one
 
 ## Chapter 6
 
-**P1.** 2²⁴ + 1 = 16,777,217, which needs 25 digits. Just above 1 the gap is
+**P1.** 2²⁴ + 1 = 16,777,217, which needs 25 binary digits. Just above 1 the gap is
 2⁻²³ ≈ 1.2 · 10⁻⁷. 1,000 lies between 2⁹ and 2¹⁰, so there the gap is
 2⁹⁻²³ = 2⁻¹⁴ ≈ 6.1 · 10⁻⁵.
 
@@ -232,7 +234,8 @@ for _ in range(5):
 
 ## Chapter 9
 
-**P1.** 7 additions in 3 levels. For 1,024 numbers, 1,023 additions in 10 levels.
+**P1.** The work is 7 additions and the span 3 levels. For 1,024 numbers, the work is
+1,023 and the span 10.
 
 **P2.** 1 / (0.05 + 0.95 / 64) ≈ 15.4. With infinitely many lanes, 1 / 0.05 = 20.
 
@@ -259,7 +262,8 @@ lines. One reader that waits for each answer would get 64 bytes every 300 ns:
 192 of the last workgroup's do nothing.
 
 **P2.** 10 if all take the short side. 40 as soon as one lane takes the other: the
-subgroup runs both sides, and each lane keeps the result it needs.
+subgroup runs both sides, and each lane keeps the result it needs. One awkward lane is
+enough to make everyone pay.
 
 **P3.** 512 / 40 = 12.8, so 12 fit. One is busy for 100 cycles out of 600, so 6 are
 enough. This kernel has registers to spare: it could keep more values instead of reading
@@ -318,7 +322,7 @@ between each pair of neighbouring levels.
 **P2.** d, on level 2, is the last to read z. s, on level 3, has the same shape, one
 number per row, and could be written over z.
 
-**I1.** z, d and g. Training needs the gradient, not the loss.
+**I1.** z, d and g. Training needs the gradient; the loss is only there for us to watch.
 
 ```pycon
 >>> inputs = {"z": [], "d": ["z"], "s": ["d"], "L": ["s"], "g": ["d"]}
@@ -383,10 +387,10 @@ True
 
 **P1.** 16 entries with 4 + 4 reads each: 128. With tiles, the result has 4 tiles, each
 the sum of 2 products of tiles, and each product reads 4 + 4 numbers:
-4 · 2 · 8 = 64. In general 2n³ reads become 2n³ / T.
+4 · 2 · 8 = 64. In general, with t × t tiles, 2n³ reads become 2n³ / t.
 
-**P2.** 2 · 1,024³ numbers are 8.6 GB. Divided by 64, 134 MB. The multiplications are
-the same.
+**P2.** 2 · 1,024³ numbers, at 4 bytes each, are 8.6 GB. Divided by 64, 134 MB. The
+multiplications are the same.
 
 **P3.** 32 KB are 8,192 numbers, and √(8,192 / 3) = 52.3, so tiles of 52. The product
 reads 2 · 1,024³ / 52 ≈ 41 million numbers, instead of 2.1 billion. Four times the cache
@@ -416,7 +420,8 @@ doubles the tile and halves the reads.
 ## Chapter 17
 
 **P1.** The entropy is ¾ · log₂(4/3) + ¼ · log₂ 4 ≈ 0.811 bits. The model pays 1 bit per
-toss, whatever happens. The difference, 0.189 bits, is the KL divergence.
+toss whatever happens, so its cross-entropy is 1 bit. The difference, 0.189 bits, is the
+KL divergence.
 
 **P2.** e^z is (1, 2, 1), so the probabilities are (¼, ½, ¼) and the loss is
 ln 4 ≈ 1.386. The gradient is p − onehot = (−¾, ½, ¼). It adds up to 0 because adding the
@@ -463,8 +468,8 @@ write anything.
 (¾, ¼, 0), output 3 + 2 = 5. The third has (1, 2, 1): (¼, ½, ¼), output 1 + 4 + 0 = 5. The
 high scores 9 and 5 don't matter, because the mask removes them.
 
-**P2.** Row t keeps t scores, so T(T + 1) / 2. Twice the text makes about four times as
-many.
+**P2.** Row t keeps the scores for positions 0 to t, which is t + 1 of them, so
+1 + 2 + … + T = T(T + 1) / 2. Twice the text makes about four times as many.
 
 **I1.**
 
@@ -627,7 +632,8 @@ deviation is √1.5 ≈ 1.22. The advantages are 1.63, 0, −0.82 and −0.82. A
 teaches nothing.
 
 **P2.** e^(1/β) = 3, so the odds become 3 to 1: (¾, ¼). Its KL is
-¾ ln 1.5 + ¼ ln 0.5 ≈ 0.131, and it scores 0.75 − 0.91 · 0.131 ≈ 0.631. Always A has a KL
+¾ ln 1.5 + ¼ ln 0.5 ≈ 0.131, and with β = 1/ln 3 ≈ 0.91 it scores
+0.75 − 0.91 · 0.131 ≈ 0.631. Always A has a KL
 of ln 2 and scores 1 − 0.91 · 0.693 ≈ 0.369. The pretrained model scores 0.5. With this β,
 collapsing onto the best answer is worse than not training at all.
 
@@ -687,7 +693,7 @@ wrong.
 
 **P2.** 0.6 · ln(0.6/0.5) + 0.3 · ln(0.3/0.25) + 0.1 · ln(0.1/0.25) ≈ 0.072 nats.
 
-**I1.** 0.095 nats. The bucket hid that the student puts four times too much on one of the
+**I1.** 0.095 nats. The tail bin hid that the student puts four times too much on one of the
 two tokens. Merging tokens can only lower a KL divergence, so the KL we train on never
 overstates the true one.
 
@@ -776,11 +782,12 @@ is lost has the size of the second singular value.
 
 ## Chapter 31
 
-**P1.** `diff` gives (1·x + x·1) + (0·x + 3·1). `simplify` removes the ones and the zero:
-(x + x) + 3. At x = 2 that is 7. It doesn't write 2·x, because it has no rule for that.
+**P1.** `diff` gives (1·x + x·1) + (0·x + 3·1). `simplify` removes the ones and the zero,
+which leaves (x + x) + 3, and at x = 2 that is 7. It doesn't write 2·x: nobody gave it a
+rule for that.
 
-**I1.** Python computes the same thing, but doesn't notice if you forget a case or
-misspell `"mul"` until a formula contains it. Lean refuses a `match` with a missing case,
+**I1.** Python computes the same thing, but if you forget a case or misspell `"mul"`, it
+doesn't notice until a formula contains it. Lean refuses a `match` with a missing case,
 and it can check a proof that `simplify` never changes a value.
 
 ```pycon
@@ -803,9 +810,9 @@ and it can check a proof that `simplify` never changes a value.
 
 ## Chapter 32
 
-**I1.** One added space changes the whole hash. So if any input of a build changes,
-its path changes too, and two paths with the same name were made from the same inputs. Nix
-can then reuse a result, or download it, without building it again.
+**I1.** One added space changes the whole hash. If any input of a build changes, its path
+changes too, and two builds that end up at the same path were made from the same inputs.
+Nix can then reuse a result, or download it, without building it again.
 
 ```pycon
 >>> import hashlib

@@ -6,13 +6,13 @@ and exercise 4 is to add the operation there too.
 - **Python:** [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py), [`python/src/leangrad/autodiff.py`](../python/src/leangrad/autodiff.py), [`python/src/leangrad/cpu.py`](../python/src/leangrad/cpu.py), [`python/tests/test_engine.py`](../python/tests/test_engine.py)
 - **Lean:** [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean), [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean), [`LeanGrad/Cpu.lean`](../LeanGrad/Cpu.lean), [`Examples/Check.lean`](../Examples/Check.lean)
 
-So far you have written an engine beside LeanGrad's. Now you change LeanGrad's.
-We need a new operation because we need a new model: one neuron can't do much,
-and this chapter starts by showing exactly how little.
+So far you have written an engine beside LeanGrad's; now you change LeanGrad's
+itself. Why a new operation? Because we need a new model. One neuron can't do
+much, and this chapter starts by showing exactly how little.
 
 ## What one neuron can't learn
 
-XOR is 1 when exactly one of two inputs is 1:
+XOR, chapter 1's example, is 1 when exactly one of its two inputs is 1:
 
 | x₁ | x₂ | answer |
 |---|---|---|
@@ -21,29 +21,30 @@ XOR is 1 when exactly one of two inputs is 1:
 | 1 | 0 | 1 |
 | 1 | 1 | 0 |
 
-A neuron answers "more than ½" exactly when w₁x₁ + w₂x₂ + b > 0. That is one
-side of a straight line, and no line separates the two 1s from the two 0s. You
-can see it by adding up what each row demands: rows 2 and 3 need w₂ + b > 0 and
-w₁ + b > 0, so w₁ + w₂ + 2b > 0. Rows 1 and 4 need b ≤ 0 and w₁ + w₂ + b ≤ 0,
-so w₁ + w₂ + 2b ≤ 0. Both can't hold.
+A neuron answers "more than ½" exactly when w₁x₁ + w₂x₂ + b > 0, which is one
+side of a straight line, and chapter 1 claimed that no line separates the two
+1s from the two 0s. The proof is a little adding up of what each row demands.
+Rows 2 and 3 need w₂ + b > 0 and w₁ + b > 0, so together w₁ + w₂ + 2b > 0.
+Rows 1 and 4 need b ≤ 0 and w₁ + w₂ + b ≤ 0, so together w₁ + w₂ + 2b ≤ 0.
+Both can't hold, and no amount of training will make them.
 
-More neurons in a row are not enough by themselves. Stack two matrix products
-and you get `(X·W)·v`, which equals `X·(W·v)`: one matrix product again, with
-other weights. A deeper stack of linear steps is still one linear step. What
-breaks the collapse is a **nonlinear** function between them, applied to each
-entry:
+Nor does it help to put more neurons in a row by themselves. As chapter 1
+showed, `(X·W)·v` equals `X·(W·v)`, and a stack of linear steps, however deep,
+collapses into one. What breaks the collapse is a **nonlinear** function between
+them, applied to each entry:
 
     h = tanh(X·W)          a hidden layer: H neurons, each looking for its own pattern
     p = σ(h·v + b)         an output neuron that reads the hidden ones
 
-That is a **multi-layer perceptron** (MLP). With enough hidden neurons it can
-approximate any continuous function on a bounded region as closely as you
-like, the *universal approximation theorem*. The theorem says good weights
-exist. It doesn't say that gradient descent finds them, or how many
-neurons "enough" is.
+That is a **multi-layer perceptron** (MLP), and it is the kind of network
+chapter 1's universal approximation theorem is about: with enough hidden
+neurons, it can approximate any continuous function on a bounded region as
+closely as you like. Whether gradient descent finds the weights is another
+matter, as exercise 1 will show you.
 
-`tanh(z) = (e^z − e^(−z)) / (e^z + e^(−z))` is a sigmoid stretched to (−1, 1),
-with tanh(0) = 0. LeanGrad doesn't have it. You are about to add it.
+For the nonlinear function we'll use
+`tanh(z) = (e^z − e^(−z)) / (e^z + e^(−z))`, a sigmoid stretched to (−1, 1),
+with tanh(0) = 0. LeanGrad doesn't have it yet; you are about to add it.
 
 ## Step 1: the builders
 
@@ -100,12 +101,12 @@ $ uv run --group test pytest -q -k "test_gradient and tanh"
 1 passed, 44 deselected in 0.07s
 ```
 
-The gradient agrees with central differences to better than 10⁻⁷, in about
-fifteen new lines. Make a mistake on purpose, `1 + a[0] * a[0]`, and run it
-again: you should see a failure. A test you have never seen fail is one you
-don't know much about.
+The gradient agrees with central differences to better than 10⁻⁷, and it took
+about fifteen new lines. Now make a mistake on purpose, `1 + a[0] * a[0]`, and
+run the test again; you should see it fail. (A test you have never seen fail is
+a test you don't know much about. For all you know, it checks nothing.)
 
-Now run everything that mentions tanh:
+Put the minus sign back, then run everything that mentions tanh:
 
 ```
 $ uv run --group test pytest -q -k tanh
@@ -114,8 +115,9 @@ FAILED tests/test_engine.py::test_gpu_matches_cpu[tanh] - RuntimeError: unknown 
 ```
 
 The second test asks the GPU for the same numbers, and the GPU has never
-heard of tanh. (Without a working Vulkan runtime it is skipped instead.) Leave
-it failing. Chapter 12 writes the kernel.
+heard of tanh. (Without a working Vulkan runtime the test is skipped instead.)
+Leave it failing for now, an itch to scratch in chapter 12, which writes the
+kernel.
 
 ## Step 5: a network that learns XOR
 
@@ -182,22 +184,25 @@ step 1500  loss 0.0002  answers [0.01 0.99 0.99 0.01]
 step 2000  loss 0.0001  answers [0.01 0.99 0.99 0.01]
 ```
 
-The single neuron settles on "I don't know" for every row, and no amount of
-training helps, because its family of functions doesn't contain the answer.
-The network with a hidden layer solves it. The training loop didn't change, and
-nobody wrote a gradient for this model.
+The single neuron settles on "I don't know" for every row, the most diplomatic
+answer available to it, and no amount of training helps, because its family of
+functions doesn't contain the answer. The network with a hidden layer solves
+the problem. The training loop didn't change, and nobody wrote a gradient for
+this model.
 
-Why start from random weights and not zeros? If all hidden neurons start equal,
-they compute the same thing, get the same gradient, and stay equal forever: four
-neurons doing the work of one. Randomness breaks the tie.
+Why start from random weights rather than zeros? If all the hidden neurons start
+equal, they compute the same thing, get the same gradient, and stay equal
+forever, like a committee that always votes unanimously: four neurons doing the
+work of one. Randomness breaks the tie.
 
 ## What you now have
 
-Everything a deep-learning framework does at its core: a recorded computation,
-exact gradients, a way to check them, and a loop. The language model of
-Part III is this chapter with more operations and more data. What it can't
-do yet is go fast: `cpu.py` is one processor working through one node at a time.
-Part II fixes that.
+You now have, in small, everything a deep-learning framework does at its core:
+a recorded computation, exact gradients, a way to check them, and a loop. The
+language model of Part III is this chapter with more operations and more data.
+What the engine can't do yet is go fast. `cpu.py` is one processor working
+through one node at a time, while a GPU has thousands of lanes that could share
+the work. Part II puts them to it.
 
 ## Warm-ups
 
@@ -215,7 +220,7 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-7).
 ## Exercises
 
 1. Train with 1, 2, 3 and 4 hidden neurons and several seeds. How often does
-   each size succeed? Over 20 seeds we got a loss below 0.01 in 0, 9, 15 and 20
+   each size succeed? Over 20 seeds I got a loss below 0.01 in 0, 9, 15 and 20
    of the runs. XOR has a solution with 2 hidden neurons, but having a solution
    and finding it are different things.
 2. Start `W` and `v` at zero. What are the answers after 2,000 steps, and what

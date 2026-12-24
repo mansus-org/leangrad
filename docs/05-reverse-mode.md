@@ -9,28 +9,37 @@ Read it in either language; the two match node for node.
 - **Lean:** [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean) (`vjp`, then `grad`)
 - **Python:** [`python/src/leangrad/autodiff.py`](../python/src/leangrad/autodiff.py) (the same names)
 
-The key ingredient of automatic differentiation is the **chain rule**:
-the derivative of a composition is the product of the derivatives of the
-parts. If z = w·x and L = z², then
+Automatic differentiation rests on one old rule, the **chain rule**: the
+derivative of a composition (one function applied to the result of another) is
+the product of the derivatives of the parts. If z = w·x and L = z², then
 
     ∂L/∂w = ∂L/∂z · ∂z/∂w = 2z · x
 
+Read it as a chain of nudges. Nudge w, and z moves x times as much; nudge z,
+and L moves 2z times as much; so a nudge to w moves L 2z · x times as much.
+
 ## Which end to start from
 
-**Forward mode** would push derivatives from inputs to output, once per
-input: hopeless with thousands of parameters. **Reverse mode** goes the other
-way: start from the loss, whose derivative with respect to itself is 1, and
-walk the tape backwards.
+A computation has its inputs at one end and the loss at the other, and the
+chain rule can be applied from either end. **Forward mode** would push
+derivatives from the inputs toward the output, one pass per input, which is
+hopeless with thousands of parameters (chapter 29's model has 494 million of
+them).
+**Reverse mode** goes the other way: start from the loss, whose derivative with
+respect to itself is 1, and walk the tape backwards.
 
-For a node y = f(x₁, x₂), write ȳ for ∂L/∂y, called the **adjoint** of y (g in
-the tables below). When the walk reaches y, it passes to each argument's
-adjoint a contribution
+For a node y = f(x₁, x₂), write ȳ for ∂L/∂y and call it the **adjoint** of y
+(in the table below it is g, which is shorter to write). When the walk reaches
+y, it passes to each argument's adjoint a contribution
 
     x̄ᵢ += ȳ · ∂f/∂xᵢ        (a vector-Jacobian product, VJP)
 
-This product never forms the Jacobian. For `matvec A x` (y = A·x, A: m×n) the
-Jacobian with respect to x is all of A. The VJP is just `Aᵀ·ȳ`, one more
-matvec-sized op. The whole table is in `vjp`:
+When y and xᵢ are vectors, ∂f/∂xᵢ is a whole matrix of slopes, one for every
+pair of an output entry and an input entry, called the **Jacobian**. The beauty
+of the VJP is that it never builds that matrix. For `matvec A x` (y = A·x, with
+A of shape m×n), the Jacobian with respect to x is all of A, and the VJP is
+`Aᵀ·ȳ`: one more matvec-sized op, and no new matrix at all. The whole table is
+in `vjp`:
 
 | op | adjoint contributions |
 |---|---|
@@ -47,36 +56,37 @@ matvec-sized op. The whole table is in `vjp`:
 
 (⊙ is entry-by-entry multiplication; ⊗ is the outer product.)
 
-Notice the pairs: `sum` and `expand` are each other's VJPs, and `matvec` and
-`matTvec` are too. Each linear map's adjoint is its transpose.
+Look for the pairs. `sum` and `expand` are each other's VJPs, and so are
+`matvec` and `matTvec`: the VJP of a linear operation is its transpose, which
+is the pairing chapter 3 promised.
 
-Three rows, worked out:
+Where do the rows come from? Each is the chain rule applied to one operation,
+and three of them are worth working through. Take `mul`: if y = a·b, nudging a
+by δ moves y by b·δ, and so L by g·b·δ, which makes a's slope g·b; the same
+argument with a and b swapped gives b's. Take `expand`, which copies one number
+b into B places. Nudging b moves all B copies at once, their effects add up,
+and so the gradient is the *sum* of g. And take `matvec`: x₁ is multiplied by
+every entry of A's first column, one per output, so its slope is that column
+dotted with g. Do the same for each column and you have written Aᵀ·g.
 
-- **`mul`.** If y = a·b, nudging a by δ moves y by b·δ, and so L by g·b·δ. So
-  a's slope is g·b. The same argument with a and b swapped gives b's.
-- **`expand`.** One number b is copied into B places. Nudging it moves all B
-  copies at once, so the effects add up: the gradient is the *sum* of g.
-- **`matvec`.** x₁ is multiplied by every entry of A's first column, one per
-  output. Its slope is that column dotted with g. Do this for each column and
-  you have written Aᵀ·g.
-
-One pass, in reverse, gives the gradient of *every* parameter at a cost of
-a small constant times one forward pass, whatever the number of parameters
-(at most about 5 in theory, by the Baur-Strassen theorem; about 3 in
-practice, since a backward pass costs about two forward passes). That is
-why every neural network is trained with reverse mode, which is also called
-**backpropagation**.
+Now the payoff. One pass, in reverse, gives the gradient of *every* parameter,
+at a cost of a small constant times one forward pass, whatever the number of
+parameters: at most about 5 in theory, by the Baur–Strassen theorem, and about 3
+in practice, since a backward pass costs about two forward passes. That is why
+every neural network is trained with reverse mode, which in this setting goes
+by the name **backpropagation**.
 
 ## The algorithm
 
-`grad` walks the forward tape from the loss down to node 0. At each node that
-has an adjoint, it appends that node's VJP nodes to the tape. It **computes
-nothing**. The backward pass is just more tape, so everything that runs or
-optimizes tapes (the CPU interpreter, the GPU planner, fusion) handles it for
-free. Chapter 15 fuses forward and backward nodes into one kernel, which works
-only because both live on the same tape. JAX works the same way; PyTorch's eager
-mode instead builds the graph as code runs and executes the backward functions
-directly.
+`grad` walks the forward tape from the loss down to node 0, and at each node
+that has an adjoint it appends that node's VJP nodes to the tape. It **computes
+nothing**. If I had to pick the one design decision in the engine I'd defend
+hardest, it would be this one: the backward pass is nothing but more tape, so
+everything that runs or optimizes tapes (the CPU interpreter, the GPU planner,
+fusion) handles it for free. Chapter 15 fuses forward and backward nodes into
+one kernel, which works only because both live on the same tape. JAX works the
+same way. PyTorch's eager mode instead builds its graph as the code runs and
+executes the backward functions directly.
 
 <!-- figure: tape | The perceptron's real tape. Top: the forward nodes the example records. Bottom: the nodes grad appends, read from right to left, starting from ∂L/∂L = 1. d is used twice, so its two contributions are added; X and y get no gradient at all. -->
 
@@ -132,14 +142,15 @@ tape:    [-0.06875512  0.06177932 -0.01131214] -0.031237005225505227
 formula: [-0.06875512  0.06177932 -0.01131214] -0.031237005225505227
 ```
 
-Every digit of the hand-derived gradient of chapter 2, and we never told the
-program about sigmoids composed with squared errors: only about sigmoids, and
-about multiplication. Change the model in `build` and the gradient follows.
+That is every digit of chapter 2's hand-derived gradient, and nobody told the
+program about sigmoids composed with squared errors. It only knows about
+sigmoids, and about multiplication, one node at a time. Change the model in
+`build` and the gradient follows.
 
-Yours cuts two corners. `sum`'s gradient should be a vector of copies of g; we
-hand on the scalar and let numpy broadcast it. And `matvec` never gives a
-gradient to the matrix, which is fine while the matrix is data and wrong as
-soon as it is a parameter.
+Yours cuts two corners, both on purpose, to keep it at twenty lines. `sum`'s
+gradient should be a vector of copies of g; we hand on the scalar and let numpy
+broadcast it. And `matvec` never gives a gradient to the matrix, which is fine
+while the matrix is data and wrong as soon as it is a parameter.
 
 ## The real one
 
@@ -150,32 +161,35 @@ case "sigmoid":
     give(a[0], lambda: t.sigmoid_back(i, g))  # node i already holds sigmoid(a)
 ```
 
-Two differences from yours matter:
+Two differences from yours matter. The first is that **only what's needed is
+recorded**. `X` is data, so nobody wants its gradient, `outer(g, w)`, which
+would be as big as X itself: 512 MiB at the size of chapter 14's benchmark.
+`grad` first marks the nodes on a path to some parameter (`needs`), and `give`
+takes a `lambda`, so that the VJP nodes of an unwanted argument are never even
+recorded. Without this pruning, the backward pass would contain the costliest
+operation in the tape, computed for nobody. The second difference is that
+**`sigmoid_back` is one operation** where you recorded three. It reads the
+sigmoid's *output*, so nothing is computed twice, and it becomes one GPU
+kernel.
 
-- **Only what's needed is recorded.** `X` is data, so nobody wants its
-  gradient, `outer(g, w)`: as big as X itself, 512 MiB at the benchmark's size.
-  `grad` first marks the nodes on a path to some parameter (`needs`), and
-  `give` takes a `lambda` so that the VJP nodes of an unwanted argument are
-  never even recorded. Without this pruning, the backward pass would contain the
-  costliest operation in the tape.
-- **`sigmoid_back` is one operation** where you recorded three. It reads the
-  sigmoid's *output*, so nothing is computed twice, and it becomes one GPU
-  kernel.
-
-The `+=` in the table is the other half of being correct. A value used twice
-gets the *sum* of the contributions from both uses. That is the multivariate
-chain rule, and forgetting it is a classic bug.
+Don't overlook the `+=` in the table, either; it is the other half of being
+correct. A value used twice gets the *sum* of the contributions from both uses.
+That is the multivariate chain rule, and forgetting it is a classic bug
+(exercise 1 lets you commit it deliberately).
 
 ## What it costs
 
-- **Time:** each VJP costs about as much as its forward op. For a linear layer
-  `Y = X·W`, both `Ȳ·Wᵀ` and `Xᵀ·Ȳ` are needed, so training costs about 3× the
-  forward FLOPs (forward + 2 products). That's the "6N FLOPs per token" rule
-  for an N-parameter LLM: 2N forward, 4N backward.
-- **Memory:** VJPs read forward values (`sigmoidBack` reads s, `mul` reads the
-  other factor). Every such value stays alive until the backward pass uses it.
-  In LLM training these **activations** dominate memory. Chapter 27 trades them
-  for recomputation (activation checkpointing).
+Time first. Each VJP costs about as much as its forward op. A linear layer
+`Y = X·W` needs both `Ȳ·Wᵀ` and `Xᵀ·Ȳ` on the way back, so training costs about
+3× the forward FLOPs (floating-point operations): the forward product and 2
+more. That is where the "6N FLOPs per token" rule for an N-parameter LLM comes
+from: 2N forward (a multiply and an add per parameter), 4N backward.
+
+Memory is the quieter cost. VJPs read forward values (`sigmoid_back` reads s,
+`mul` reads the other factor), and every such value has to stay alive until the
+backward pass gets round to it. In LLM training these **activations** dominate
+memory, which is why chapter 27 trades them for recomputation (activation
+checkpointing).
 
 ## Warm-ups
 
@@ -199,7 +213,7 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-5).
    `(loss(X + h) − loss(X − h)) / 2h` for one entry of X.
 4. In LeanGrad, add `softmaxCrossEntropy logits label` as **one** op whose VJP
    is `softmax(logits) − onehot(label)`. Composing it from `exp`, `sum` and
-   `log` also works. Compare the two tapes' lengths and their numerical behavior
+   `log` also works. Compare the two tapes' lengths and their numerical behaviour
    for logits around 100. Why do real frameworks fuse this op?
 5. Forward mode: write `jvp`, which appends nodes computing ẏ = ∂y/∂x · ẋ in
    tape order. When is forward mode cheaper than reverse? (Count the passes

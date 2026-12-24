@@ -6,14 +6,16 @@
     uv run --group test pytest tests/test_scoring.py   # the reward, on small examples
     uv run --group llm llm/rlvr.py                     # train and score (over an hour)
 
-Chapter 27 showed the model good answers. This chapter shows it none. The model
-attempts a problem several times, a program checks the results, and the attempts
-that worked become more likely. This is **reinforcement learning with verifiable
-rewards** (RLVR), a name from the Tülu 3 paper (Lambert et al., 2024).
+Chapter 27 showed the model good answers. This chapter shows it none at all,
+which sounds like a strange way to teach. The model attempts a problem several
+times, a program checks the results, and the attempts that worked become more
+likely. This is **reinforcement learning with verifiable rewards** (RLVR), a
+name from the Tülu 3 paper (Lambert et al., 2024).
 
-The algorithm is chapter 25's GRPO, unchanged. There, a tiny model learned to
-write "the". Here, Qwen2.5-0.5B-Instruct, an ordinary small chat model,
-practises grade-school maths.
+The algorithm is chapter 25's GRPO, minus its KL penalty (see *What we left
+out*). There, a tiny model learned to write "the"; here Qwen2.5-0.5B-Instruct,
+an ordinary small chat model, practises grade-school maths, which is a
+promotion of sorts.
 
 ## What makes a reward verifiable
 
@@ -22,22 +24,25 @@ wrong, and the model in training will find out where. A **verifier** is a
 program with a definite answer: the number matches the key, the unit tests pass,
 the proof compiles.
 
-That narrows what you can train on. No program can check whether a poem is good. But
-where one exists, it is cheap, it never tires, and it needs only the *result*.
-Our data set, GSM8K (Cobbe et al., 2021), has 7,473 training problems, each with
-a worked solution that ends like this: `#### 72`. We keep the 72 and throw the
-solution away:
+That narrows what you can train on (no program can tell you whether a poem is
+good), but where a checker exists it is cheap and tireless, and it needs only
+the *result*. My data set, GSM8K (Cobbe et al., 2021), has 7,473 training
+problems, each with a worked solution that ends like this: `#### 72`. I keep the
+72 and throw the solution away:
 
 ```python
 return [(r["question"], to_number(r["answer"].split("####")[1])) for r in ...]
 ```
 
-How to get to 72 is the model's business.
+How to get to 72 is the model's business. Only the form of the result is fixed:
+after each question, the prompt says "Reason step by step, briefly. Then end
+with one last line of the form `Answer: <number>`" (`ASK` in `rlvr.py`).
 
 ## Build it: a checker, and what it misses
 
-"Check the number" sounds like one line. Try two versions on six answers whose
-truth is 12. Save as `python/mine/checker.py`:
+"Check the number" sounds like one line of code, and it nearly is; the trouble
+is deciding *which* number. Try two versions on six answers whose truth is 12.
+Save as `python/mine/checker.py`:
 
 ```python
 import re
@@ -90,26 +95,35 @@ p(right)  G=2   G=8   G=8, simulated   G=32
     0.90  0.18  0.57  0.57             0.97
 ```
 
-Look at the fifth attempt. Its arithmetic is false (5 + 7 isn't 13) and both checkers
-give it full marks. A verifier checks the result, not the reasoning. If wrong
-reasoning reaches right answers often enough, it is rewarded.
+The first table shows what each checker accepts. `anywhere` reads the whole
+text; `stated` reads only the line after the last `Answer:`, and gives 0 when
+there is no such line. Both take the *last* number they read and compare it
+with the key as a number, so `$12.00` counts as 12. That is also why the fourth
+attempt fails both (its last number is 3), and so does the sixth (13).
 
-The third attempt is the opposite: right, but `stated` rejects it, because it
-didn't use the form we asked for. A strict form makes the checker reliable, and
-it has a price. The model now earns reward for two different skills, solving
-and *formatting*, and the reward can't tell you which one improved. Remember this
-when we get to the results.
+Now look at the fifth attempt. Its arithmetic is false (5 + 7 isn't 13), and
+both checkers give it full marks anyway. A verifier checks the result and never
+reads the reasoning, so wrong reasoning that lands on right answers often
+enough is rewarded like any other.
+
+The third attempt has the opposite problem. It is right, and `stated` rejects
+it, because it didn't use the form I asked for. A strict form makes the checker
+reliable, and it comes at a price: the model now earns reward for two different
+skills, solving and *formatting*, and the reward can't tell you which of them
+improved. Keep that in mind until the results.
 
 The second table is about learning. GRPO compares attempts within a group, so a
-group that is all right or all wrong teaches nothing. If each attempt succeeds
-with probability p, a group of G has something to teach with probability
+group in which every attempt is right (or every one wrong) teaches nothing. If
+each attempt succeeds with probability p, a group of G has something to teach
+with probability
 
     1 − p^G − (1 − p)^G
 
 With eight attempts at a problem the model gets right 1% of the time, 92 groups
-in 100 are wasted. At 90% it is 43 in 100. **RL needs problems that are neither
-too hard nor too easy for this model.** That is why we don't start from a base
-model or from olympiad problems, and why bigger groups help when successes are rare.
+in 100 are wasted; at 90%, 43 in 100. **RL needs problems that are neither too
+hard nor too easy for this model**, a Goldilocks condition behind two of my
+choices: I don't start from a base model, and I don't use olympiad problems. It
+also explains why bigger groups help when successes are rare.
 
 ## The training step
 
@@ -123,23 +137,33 @@ update(model, prompts, answers, weights.reshape(-1))
 ```
 
 **Sample.** Eight problems, eight attempts each, at temperature 1, from the
-model as it is now. Temperature matters: greedy decoding would give eight equal
-attempts, and nothing to compare. Prompts of different lengths are padded on the
-*left*, so that all of them end at the column where writing starts.
+model as it is now, each attempt at most 320 tokens long. The temperature
+matters: greedy decoding would give eight identical attempts, and nothing to
+compare. Prompts
+of different lengths are padded on the *left*, so that all of them end at the
+column where writing starts.
 
-**Check.** `reward` is `stated` from above: 1 or 0.
+**Check.** `reward` (in `scoring.py`) is `stated` from above: 1 if the last
+number on the last `Answer:` line is right, 0 otherwise. The rewards form a
+table with one row per problem and one column per attempt.
 
-**Compare.** `advantages` subtracts the group's mean and divides by its standard
-deviation. For a group with 2 right attempts out of 8, the mean is 0.25 and the
-standard deviation 0.433:
+**Compare.** `advantages` works on each row: it subtracts the group's mean and
+divides by its standard deviation. For a group with 2 right attempts out of 8,
+the mean is 0.25 and the standard deviation 0.433:
 
 | attempt | reward | advantage |
 |---|---:|---:|
 | each of the 2 right ones | 1 | +1.73 |
 | each of the 6 wrong ones | 0 | −0.58 |
 
-The advantages of a group add up to zero. The rarer a success is, the harder it
-is pushed.
+The advantages of a group add up to zero, and the rarer a success is, the
+harder it is pushed.
+
+What about a group that is all right or all wrong? Its standard deviation is 0.
+Chapter 25 added a small ε to avoid dividing by it; `advantages` instead gives
+every attempt in such a group an advantage of 0. These are the wasted groups of
+*Build it*: their attempts carry no weight, and `update` skips them. If no group
+in a step has anything to teach, the step changes nothing at all.
 
 **Update.** Every token of an attempt gets the attempt's advantage as its
 weight, and the loss is the weighted cross-entropy of chapter 25:
@@ -149,28 +173,50 @@ logits = (h @ head.T).float()
 return (weight * cross_entropy(logits, target, reduction="none")).sum()
 ```
 
-Put this beside chapter 27's plain fine-tuning. The loss is the same function.
-There, the target was a token someone else wrote, with weight 1. Here, it is a token the
-*model* wrote, with a weight that says how well things went. RL is fine-tuning on your
-own attempts, with negative weights for the bad ones.
+The prompt is masked out as in chapter 27: only the tokens the model wrote are
+counted, and the sum is divided by their number (over the attempts that carry
+weight). Then AdamW takes one step, after clipping the gradient to a norm of 1,
+and with no weight decay: the model should move only where a reward says so.
 
-The whole attempt gets one weight, including its good steps on the way to a
-wrong answer. The model isn't told where it went wrong. Averaged over many
-attempts, steps that tend to lead to right answers come out ahead. It is a noisy
-signal, which is why RL needs so many samples.
+Put this beside chapter 27's plain fine-tuning and you find the same function.
+There, the target was a token someone else wrote, with a weight of 1; here it is
+a token the *model* wrote, with a weight that says how well things went. Seen
+from the loss, RL is fine-tuning on your own attempts, with negative weights for
+the bad ones.
+
+The whole attempt gets one weight, good steps on the way to a wrong answer
+included, and the model is never told where it went wrong. (Imagine learning
+chess from nothing but the result of each game.) Averaged over many attempts,
+the steps that tend to lead to right answers come out ahead, but the signal is
+noisy, which is why RL needs so many samples.
 
 ### What we left out
 
-Chapter 25's run needed a KL penalty, or the model fell into "thethethe". This
-script has none. The checker is much harder to fool than a count of "the", the
-learning rate is small (2·10⁻⁶, fifteen times below chapter 27's), and the run is short.
-Those are reasons, not guarantees. So the script also measures things the reward
-doesn't: whether the final number is right in *any* form, and how long the
-answers are. If you train longer, keep watching both.
+In chapter 25, each token's weight had a second term:
+
+    w_t = A_i − β (log p(token_t) − log p_ref(token_t))
+
+p_ref is the model as it was before training. The β term charges every token
+for how far the model has drifted from it, so a model that abandons its old
+behaviour to game the reward pays for it. Chapter 25's run needed this penalty,
+or the model fell into "thethethe". My script has no β term, which is the same
+as β = 0: the weight is the advantage alone, and no frozen copy of the starting
+model is kept to compute p_ref. Why get away with it here? The checker is much
+harder to fool than a count of "the", the learning rate is small (2·10⁻⁶,
+fifteen times below chapter 27's), and the run is short. Those are reasons, and
+I wouldn't call them guarantees, which is why the script also measures two
+things the reward doesn't: whether the final number is right in *any* form, and
+how long the answers are. If you train longer, keep watching both.
+
+PPO's ratio clipping (chapter 25) is left out too, and here that costs nothing.
+Each batch of attempts is used for one optimizer step and then thrown away, so
+the ratio is exactly 1.
 
 ## Results
 
-One run of 200 steps. Each row scores the same 500 test problems.
+One run of 200 steps. Each row scores the same 500 test problems, with greedy
+answers, by the two checkers of *Build it*: `stated`, which is the reward, and
+`anywhere`.
 
 | | right, on an `Answer:` line | right in any form | tokens per answer |
 |---|---:|---:|---:|
@@ -181,17 +227,23 @@ One run of 200 steps. Each row scores the same 500 test problems.
 | after 200 steps | 49.0% | 49.0% | 169 |
 
 Read the first two columns together. The reward sees only the first, and in 50
-steps it rises more than fivefold. The second barely moves: the model could
-already do those problems and has learned to state the answer where the checker
-looks. That is formatting, not maths. By step 100 the second column has risen
-too, by 7 points, and then it stops: the last three rows differ by less than
-chance would explain. With 500 problems each figure has a standard error of
-about 2 points.
+steps it rises more than fivefold, which would be thrilling if the second column
+came along. It barely moves. The model could already do those problems; what it
+learned in those 50 steps was to state the answer where the checker looks, and
+that is a lesson in formatting. By step 100 the second column has risen too, by
+7 points, and then it stops: the last three rows differ by less than chance
+would explain (with 500 problems, each figure has a standard error of about 2
+points).
 
-Meanwhile the reward on the training problems kept rising, from 0.50 around step
-100 to 0.63 around step 200. The test score didn't follow. That gap is why you
-score problems the model never trained on. So the honest summary is: most of the
-gain is formatting, about 6 points may be maths, and one run can't settle it.
+The last column is the other measurement *What we left out* told you to watch.
+The answers got shorter: from 268 tokens to 123 in the first 50 steps, then
+between 161 and 169.
+
+Meanwhile the reward on the training problems (the sampled attempts, averaged
+over 10 steps) kept rising, from 0.50 around step 100 to 0.63 around step 200,
+and the test score didn't follow. That gap is exactly why you score problems the
+model never trained on. My honest summary: most of the gain is formatting, about
+6 points may be maths, and one run can't settle it.
 
 ## Warm-ups
 

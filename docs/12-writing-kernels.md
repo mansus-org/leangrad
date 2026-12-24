@@ -6,33 +6,37 @@
 GLSL each, compiled to SPIR-V by `glslc` (`kernels` in `lakefile.lean`).
 **Run:** `lake exe check` runs every kernel against the CPU.
 
-Almost every kernel is one of a handful of patterns. Here they are, from the
-easiest to the hardest.
+Almost every kernel turns out to be one of a handful of patterns, which is good
+news when you are about to write your first. Here they are, from the simplest
+to the hardest.
 
 **Element-wise (one thread per element).** `add`, `mul`, `sigmoid`, …:
 `i = gl_GlobalInvocationID.x; if (i < n) o[i] = f(a[i], b[i])`. Neighbouring
-threads touch neighbouring addresses, so a subgroup's loads merge into a few
-wide memory transactions. That's **coalescing**, the first rule of GPU memory.
+threads touch neighbouring addresses, so the loads are coalesced for free
+(rule 1 of chapter 10).
 
-**Reduction inside a workgroup (`sum`).** Each thread sums a strided slice,
-then the workgroup halves the active threads at each step through `shared`
-memory, a tree of depth log₂(256) = 8. It uses one workgroup, so one compute
-unit out of 40: fine for the tiny vectors it gets here, and a bottleneck on
-big ones (exercise 2).
+**Reduction inside a workgroup (`sum`).** Each thread first sums a strided
+slice (every 256th entry, from its own starting point), then the workgroup
+halves the number of active threads at each step through `shared` memory: a
+tree of depth log₂(256) = 8. It uses one workgroup, so one compute unit out of
+40. That's fine for the tiny vectors it gets here, and a bottleneck on big ones
+(exercise 2).
 
 **One subgroup per row (`matvec`).** Each subgroup takes a row of A. Its
 lanes read the row side by side (coalesced), each keeps a partial dot product,
-and `subgroupAdd` combines them. The rows are **grid-strided**
-(`r += total subgroups`), so the kernel is correct for any launch size and any
-subgroup size (64 on the Radeon, 8 on llvmpipe).
+and `subgroupAdd` combines them. The rows are **grid-strided**: with S
+subgroups in the launch, subgroup s takes rows s, s + S, s + 2S and so on, so
+the kernel is correct for any launch size and any subgroup size (64 on the
+Radeon, 8 on llvmpipe).
 
 **A column reduction in two passes (`mattvec_partial` + `segsum`).** Aᵀy
 sums down the columns, over all 131,072 rows. One thread per column gives
-1,024 threads, too few to keep memory busy. So pass 1 splits the rows into
-chunks of 512 and writes a partial result per chunk. Pass 2 (`segsum`) adds
-the chunks up, again with several threads per column. Float atomics could do
-it in one pass, but in an order that changes from run to run, which breaks
-determinism (chapter 6).
+1,024 threads, far too few to keep memory busy (chapter 9 counted how many
+reads must be in flight). So pass 1 cuts the rows into chunks of 512 and writes
+a partial result per chunk, and pass 2 (`segsum`) adds the chunks up, again
+with several threads per column. Float atomics (see "Races" below) could do it
+in one pass, but they add in an order that changes from run to run, which
+breaks determinism (chapter 6), and I'd rather pay for a second launch.
 
 **Row-wise (one workgroup per row).** For ops that need a whole row: softmax
 needs the row's maximum and sum, RMSNorm its mean square (`softmax.comp`,
@@ -42,11 +46,11 @@ needs the row's maximum and sum, RMSNorm its mean square (`softmax.comp`,
 gathers table rows by token id (`embed.comp`); its gradient scatters rows back,
 adding where several tokens hit the same row.
 
-**Fused** and **tiled** kernels have a chapter each: 15 and 16.
+**Fused** and **tiled** kernels are big enough to get a chapter each, 15 and 16.
 
 ## Read two: `sum` and `matvec`
 
-The patterns are easier to see in the code. Here is all of `sum.comp`'s `main`:
+The patterns show best in the code. Here is all of `sum.comp`'s `main`:
 
 ```glsl
 shared float partial[256];                         // on-chip, seen by this workgroup only
@@ -65,12 +69,14 @@ void main() {
 }
 ```
 
-Follow thread 3. It adds every 256th entry, starting at entry 3, and posts its
-total. In the first round it adds what thread 131 posted, in the second what
-thread 67 holds, then 35, 19, 11, 7, then nothing: from stride 2 on it only
-waits. Every read of `partial[t + stride]` needs the other thread to have
+Follow thread 3 through it. It adds every 256th entry, starting at entry 3, and
+posts its total. In the first round it adds what thread 131 posted, in the
+second what thread 67 holds, then 35, 19, 11 and 7, and then nothing: from
+stride 2 on it only waits, like a player knocked out of the tournament watching
+the final. Every read of `partial[t + stride]` needs the other thread to have
 *finished* its previous round, and that is what the `barrier()` is for. Remove
-it and the kernel still runs, and sometimes is right.
+it and the kernel still runs, and is sometimes right, which is the worst thing
+a broken kernel can be.
 
 And the loop of `matvec.comp`, where a whole subgroup shares a row:
 
@@ -84,18 +90,20 @@ for (uint r = first; r < rows; r += subgroups) {   // my rows: every so-many-th
 }
 ```
 
-There is no `shared` and no `barrier()`. Lanes of a subgroup run in lockstep, so
-`subgroupAdd` can add their values directly from registers. In both kernels the
-shape is the same: split, sum the parts separately, combine. The only choice is
-*where* the combining happens: registers (64 lanes), shared memory (256
-threads), or a second kernel (everyone).
+This one has no `shared` and no `barrier()`. Lanes of a subgroup run in
+lockstep, so `subgroupAdd` can add their values straight from registers. Look
+past the details and both kernels have the same shape: split the work, sum the
+parts separately, combine. The only real choice is *where* the combining
+happens — in registers (64 lanes), in shared memory (256 threads), or in a
+second kernel (everyone).
 
 ## Races
 
-Why not let all threads add into one number, `total += a[i]`? Because `+=` isn't
-one step. It is a load, an addition and a store, and other threads can act in
-between. With two threads that each add 1, there are few enough orders to try
-them all. Save as `python/mine/race.py`:
+Why not let all threads add into one number, `total += a[i]`, and be done with
+it? Because `+=` isn't one step. It is a load, an addition and a store, and
+other threads can act in between. With two threads that each add 1 there are
+few enough orders to try every one of them, so let's. Save this as
+`python/mine/race.py`:
 
 ```python
 from collections import Counter
@@ -125,37 +133,39 @@ $ uv run mine/race.py
 an order that loses one: [0, 0, 1, 0, 1, 1]
 ```
 
-Only two of the twenty orders give the right answer: the ones where one thread
-goes entirely before the other. In all others, both load 0, both compute 1, and
-one of the additions is lost. (On hardware the orders aren't equally likely,
-which makes it worse: a race can stay hidden through a thousand tests.)
+Two of the twenty orders give the right answer, the ones where one thread goes
+entirely before the other. In all the others both threads load 0, both compute
+1, and one of the additions vanishes. (On hardware the orders aren't equally
+likely, and that makes it worse: a race can stay hidden through a thousand
+tests.)
 
-This is a **data race**: two threads use the same address at the same time and
-at least one writes. There are three ways out.
-
-- **Don't share.** Give every thread its own place to write, and combine
-  afterwards. All our kernels do this, and the patterns above are ways to do it.
-- **Take turns.** A barrier separates the writing from the reading.
-- **Atomics.** `atomicAdd` does the load, the addition and the store as one step
-  that nobody can interrupt. The total is right for integers. For floats it is
-  right up to rounding, but the order of the additions differs from run to run,
-  and with it the last digits. Threads that all want the same address also have
-  to queue for it, so a hot atomic is as sequential as one thread.
+This is a **data race**: two threads use the same address at the same time,
+and at least one of them writes. There are three ways out of it. The first is
+not to share: give every thread its own place to write, and combine
+afterwards. All our kernels do this, and the patterns above are all ways of
+doing it. The second is to take turns, with a barrier between the writing and
+the reading. The third is an atomic operation: `atomicAdd` does the load, the
+addition and the store as one step that nobody can interrupt. For integers the
+total is then right. For floats it is right up to rounding, but the order of
+the additions differs from run to run, and the last digits with it. And
+threads that all want the same address have to queue for it, so a hot atomic
+is as sequential as one thread.
 
 ## Kernel arguments
 
-The runtime fixes one interface for every kernel: up to 8 storage buffers
-(binding 0 is the output) and four 32-bit push constants `{m, n, k, u}`. A
-float operand travels as the bits of `u` (`uintBitsToFloat`). This keeps the
-runtime generic: adding a kernel means adding GLSL and a name in
-`lakefile.lean`, with no C changes. The cost is a little ceremony in the
-lowering (chapter 13).
+Chapter 11's runtime gives every kernel the same interface: up to 8 storage
+buffers (binding 0 is the output) and four 32-bit push constants,
+`{m, n, k, u}`. A float argument travels as the bits of `u`, and the kernel
+turns them back into a float with `uintBitsToFloat`. I chose one interface for
+all of them to keep the runtime generic: adding a kernel means adding GLSL and
+a name in `lakefile.lean`, with no changes to the C. The price is a little
+ceremony in the lowering (chapter 13).
 
 ## Build it: the kernel for `tanh`
 
-Chapter 7 left a failing test: `unknown kernel tanh`. The operation is
-element-wise, so it belongs in `gpu/kernels/elementwise.comp`. Add two formulas
-next to the sigmoid's:
+Chapter 7 left you with a failing test, `unknown kernel tanh`, and now you can
+fix it. The operation is element-wise, so it belongs in
+`gpu/kernels/elementwise.comp`. Add two formulas next to the sigmoid's:
 
 ```glsl
 #elif defined(K_TANH)
@@ -190,14 +200,14 @@ $ uv run --group test pytest -q -k tanh
 ```
 
 Both pass: the gradient against central differences, and now the GPU's
-float32 against the CPU's float64, to within 10⁻⁵. You changed no C and
-nothing in the planner. `lower_node` in `plan.py` sends any operation it doesn't
-know to the element-wise case, one thread per entry, and that is
-exactly right here.
+float32 against the CPU's float64, to within 10⁻⁵. Notice what you didn't
+touch: no C, and nothing in the planner. `lower_node` in `plan.py` sends any
+operation it doesn't know to the element-wise case, one thread per entry, and
+for `tanh` that is exactly right.
 
-This is the complete path of an operation: a builder, a rule, a reference
-value, a test, a kernel. Every operation of the transformer in Part III was
-added the same way.
+That is the complete path of an operation, from builder to rule to reference
+value to test to kernel, and every operation of the transformer in Part III
+came into the world the same way.
 
 ## Warm-ups
 

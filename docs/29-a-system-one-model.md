@@ -9,8 +9,9 @@
 Much of what people ask of language models is a small decision. Is this message
 spam? Which team should get this ticket? How urgent is it? A chat model
 *writes* its answer, one token at a time, and your program has to parse it and
-hope. This chapter turns a chat model into one that reads and decides, without writing
-anything.
+hope (anyone who has fished a "yes" out of a paragraph of polite hedging knows
+the feeling). This chapter turns a chat model into one that reads and decides,
+and writes nothing at all.
 
 ## The idea
 
@@ -35,9 +36,10 @@ starts from Qwen2.5-0.5B-Instruct and scores option tokens.
 
 ## An ordinary model almost does this already
 
-A language model's output is a probability for every token (chapter 18). Writing
-means picking one and running the model again. If we list the options as letters,
-the first token already holds the decision:
+The trick is almost embarrassingly small. A language model's output is a
+probability for every token (chapter 18), and writing means picking one and
+running the model again. List the options as letters, and the first token the
+model would write already holds the decision:
 
 ```python
 listed = "\n".join(f"{LETTERS[i]}. {o}" for i, o in enumerate(d.options))
@@ -54,18 +56,16 @@ h = model.model(input_ids=ids).last_hidden_state[torch.arange(len(prompts)), las
 z = h.float() @ model.lm_head.weight[letters[:most]].float().T
 ```
 
-The output layer has 151,936 rows, one per token. We multiply by the rows of our
-letters and skip the rest. Three things follow:
+The output layer has 151,936 rows, one per token; we multiply by the rows of our
+letters and skip the rest. Everything that follows from this is pleasant. The
+answer is always valid, because the model can't reply "It depends" or produce
+broken JSON when those tokens aren't in the softmax. It costs one pass, however
+long the option names are. And you get every probability, the winner's and the
+others', so your program can act on 0.97 and ask a person about 0.55.
 
-- **The answer is always valid.** The model can't reply "It depends" or produce
-  broken JSON. Those tokens aren't in the softmax.
-- **It costs one pass**, however long the option names are.
-- **You get all the probabilities**, not only the winner. Your program can act on
-  0.97 and ask a person about 0.55.
-
-No layer is added or removed. The three kinds of question share this code: yes/no
-is a choice between two options, and a score is a choice between ordered levels,
-followed by an average:
+No layer is added or removed, and the three kinds of question share this code:
+yes/no is a choice between two options, and a score is a choice between ordered
+levels, followed by an average:
 
 ```python
 def expected_level(p):
@@ -77,8 +77,9 @@ If the model says 0.5 for level 2 and 0.5 for level 3, the score is 2.5.
 ## Is 0.8 really 80%?
 
 A probability is only useful if it means something. A model is **calibrated** if,
-of all the times it says 80%, it is right 80% of the time. Accuracy doesn't
-measure this: a model can pick the right options and still boast.
+of all the times it says 80%, it is right 80% of the time, and that is a
+different virtue from accuracy. A model can pick the right options and still
+boast, like a weather forecaster who puts every chance of rain at 99%.
 
 To measure it, sort the answers into bins by how sure the model was. In each bin,
 compare the average confidence with the share that was right. The average gap,
@@ -87,8 +88,8 @@ Guo et al., 2017, made it popular for neural networks). 0 is perfect.
 
 ### Build it: a boaster, cured
 
-We make up a model that knows the true probabilities, and one that is three
-times too sure. Save as `python/mine/decide.py`:
+Let's make up two models: one that knows the true probabilities, and one that is
+three times too sure of itself. Save as `python/mine/decide.py`:
 
 ```python
 import numpy as np
@@ -132,19 +133,21 @@ boaster                right 60.8%  sure 84.3%  ECE 0.235  NLL 1.460
 boaster, T = 3.00      right 60.8%  sure 61.3%  ECE 0.015  NLL 0.949
 ```
 
-The boaster is right exactly as often as the honest model: tripling the scores
-doesn't change which is largest. But it says 84% and delivers 61%. The
-cross-entropy (NLL) notices, and ECE says by how much.
+The boaster is right exactly as often as the honest model, since tripling the
+scores doesn't change which one is largest. It only talks bigger: it says 84%
+and delivers 61%. The cross-entropy (NLL) notices, and ECE says by how much.
 
-The cure is one number. Divide all scores by a **temperature** T, chosen on
-separate data to make the right answers likeliest. We find 3.00, the factor we put in. This
-is **temperature scaling**. It can't make a model more accurate, and it can only fix
-being too sure (or not sure enough) *everywhere by the same factor*.
+Curing it takes a single number. Divide all scores by a **temperature** T,
+chosen on separate data to make the right answers likeliest, and the search
+finds 3.00, the very factor I put in. This is **temperature scaling**. It can't
+make a model more accurate, and it can only fix being too sure (or not sure
+enough) *everywhere by the same factor*, a limit that will matter before the
+chapter is out.
 
-Two warnings about ECE. A model that ignores the question and always reports the base
-rate is perfectly calibrated and useless, so read ECE next to accuracy. And with
-few test questions, even a perfect model shows some ECE by chance: the honest
-model above has 0.015 with 10,000 questions.
+Don't read ECE on its own, though. A model that ignores the question and always
+reports the base rate is perfectly calibrated and perfectly useless, so read ECE
+next to accuracy. And with few test questions even a perfect model shows some
+ECE by chance; the honest model above has 0.015, with 10,000 questions.
 
 ## Training it
 
@@ -155,12 +158,13 @@ z = option_logits(model, letters, prompts, counts)
 loss = torch.nn.functional.cross_entropy(z, labels)
 ```
 
-This is chapter 27's plain fine-tuning with an answer one token long and a vocabulary of
-at most 14. It is also a sensible loss for calibration. Chapter 17 showed that
-the cross-entropy is lowest when the model's probabilities equal the true ones,
-so boasting costs something on every question the model gets wrong.
+This is chapter 27's plain fine-tuning, shrunk to an answer one token long and a
+vocabulary of at most 14. It also happens to be a sensible loss for
+calibration: chapter 17 showed that the cross-entropy is lowest when the model's
+probabilities equal the true ones, so boasting costs something on every question
+the model gets wrong.
 
-The data are four public sets, rewritten as decisions:
+For data, I rewrote four public sets as decisions:
 
 | task | data set | question | options |
 |---|---|---|---|
@@ -169,22 +173,23 @@ The data are four public sets, rewritten as decisions:
 | score | HelpSteer2 | how long-winded is this reply? | 5 levels |
 | unseen | Banking77 | what does this customer need? | 8 of 77 |
 
-We train on 4,000 decisions from each of the first three. The fourth is **never
-trained on**. It asks whether the model learned to decide or only learned three
-tasks.
+I train on 4,000 decisions from each of the first three. The fourth is **never
+trained on**; it is there to ask whether the model learned to decide, or only
+learned three tasks.
 
-One detail does a lot of work. In a choice, `pick` draws the wrong options at random
-and shuffles them all, so the letter says nothing about the answer. Without this,
-"topic 7 is always G" is an easier lesson than reading the options, and useless on
-a new question.
+One small detail does a lot of work. In a choice, `pick` draws the wrong options
+at random and shuffles them all, so the letter says nothing about the answer.
+Without the shuffle, "topic 7 is always G" would be a far easier lesson than
+reading the options, and a useless one on a new question.
 
-Everything else is chapter 21's: AdamW at 10⁻⁵, 5% warmup, cosine decay, one epoch
-of 750 steps, 16 decisions each. The warmup probably matters here. In a short
-test (37 steps, one of them warmup), accuracy on "choice" collapsed from 71% to
-11%. In the full run, with 37 warmup steps, it didn't. Adam's first steps move
-every weight by about the full learning rate, however small its gradient, with
-one noisy batch to choose the direction. We didn't test the two runs' other
-differences separately.
+Everything else is chapter 21's: AdamW at 10⁻⁵, 5% warmup, cosine decay, one
+epoch of 750 steps of 16 decisions each. The warmup probably matters here. In a
+short test (37 steps, one of them warmup), accuracy on "choice" collapsed from
+71% to 11%; in the full run, with 37 warmup steps, it didn't. Adam's first steps
+move every weight by about the full learning rate, however small its gradient,
+with one noisy batch to choose the direction, and that is a lot of trust to
+place in sixteen examples. (I didn't test the two runs' other differences
+separately, so treat this as the likely story and not a finding.)
 
 ## Results
 
@@ -197,31 +202,39 @@ Test decisions the model never saw (1,000 of each kind, 264 for the score):
 | score | 18.9% | **65.9%** | 59.5% | 70.6% | 0.447 | 0.057 |
 | unseen | 46.8% | **65.4%** | 12.5% | 64.1% | 0.214 | 0.100 |
 
-Read the fourth column before you enjoy the third. For yes/no and the score, it
-is the accuracy of always giving the commonest answer.
+Before you enjoy the accuracy after training, read the guess column. For yes/no
+and the score, the guess always gives the commonest answer; for unseen, whose
+eight options are shuffled, it is a blind pick, right one time in eight. "Sure
+of it" is the probability the model gives its own answer, on average, and the
+ECE columns compare that confidence with how often it is right.
 
-- **Choice** is solved, and DBpedia's topics are easy.
-- **Yes/no** is a real gain: the model started barely above "always yes".
-- **Score** is the misleading one. 18.9% to 65.9% looks like the biggest
-  success but one, yet a program that always says "of medium length" gets 59.5%.
-  Most of the gain is learning how often each level occurs. The average level does
-  better than the winner suggests: it is off by 0.42 levels, against 0.50 for
-  always saying "medium".
-- **Unseen** is the result that matters. Banking questions were never in the
-  training data, and accuracy rose by 19 points. What the model learned isn't
-  only three tasks: reading the options and answering with a letter carries over.
-  Don't trust the size of the gain, though. With another random seed it was 8
-  points. Chapter 30 trains a small correction instead of all the weights and gets
-  about 80% here, with both seeds.
+Choice is solved, and DBpedia's topics are easy. Yes/no is a real gain, from a
+model that started barely above "always yes".
 
-**Calibration.** On the trained tasks, the model is now about as sure as it is
-right, and no temperature was needed: the best T, fitted on separate data, is
+The score is the one that flatters. A jump from 18.9% to 65.9%, 47 points, is
+the biggest in the table, and it looks like a triumph right up until you notice
+that a program answering "of medium length" every time, without reading a word,
+gets 59.5%. Most of the gain is the model learning how often each level turns
+up: useful, and a little humbling. The average level does better than the
+winner suggests; it is off by 0.42 levels, against 0.50 for always saying
+"medium".
+
+The unseen task is the result that matters. Banking questions were never in the
+training data, and accuracy rose by 19 points, so what the model learned isn't
+only three tasks: reading the options and answering with a letter carries over.
+Don't trust the size of that gain, though. With another random seed it was 8
+points. (Chapter 30 trains a small correction instead of all the weights and
+gets about 80% here, with both seeds.)
+
+And the calibration? On the trained tasks the model is now about as sure as it
+is right, and no temperature was needed: the best T, fitted on separate data, is
 1.02. The yes/no error of 0.027 is what chance alone would give a perfect model
 with this many questions (about 0.02), and so, nearly, is the score's (0.057
 against 0.047 with 264 questions).
 
-The unseen task is different. The averages agree (64% sure, 65% right), yet ECE
-is 0.100, where chance would give 0.03. The bins show how both can be true:
+The unseen task is another matter. The averages agree (64% sure, 65% right), and
+yet ECE is 0.100, where chance would give 0.03. How can both be true? The bins
+show it:
 
 | how sure | questions | sure, on average | right |
 |---|---:|---:|---:|
@@ -233,34 +246,38 @@ is 0.100, where chance would give 0.03. The bins show how both can be true:
 | 0.8 to 0.9 | 145 | 85% | 91% |
 | over 0.9 | 203 | 96% | 98% |
 
-(27 more questions fall below 0.3.) When it is unsure, it is still too sure; when it
-is fairly sure, it is too modest. The two errors cancel in the average. One
-temperature can't cure that, because it pushes all confidences the same way.
-**Calibration holds for the kind of question it was trained on.** Before you
-trust a probability on your own task, measure it on your own labelled examples.
+(27 more questions fall below 0.3.) When the model is unsure, it is still too
+sure, and when it is fairly sure, it is too modest. The two errors cancel in the
+average, like a clock that runs fast every morning and slow every afternoon and
+shows the right time at noon. One temperature can't cure that, because it
+pushes all confidences the same way. **Calibration holds for the kind of
+question it was trained on.** Before you trust a probability on your own task,
+measure it on your own labelled examples.
 
 **Speed.** For one question of 120 tokens, one pass takes 34 ms (median of 20).
-Writing a 20-token JSON answer with the same model takes 391 ms: 11.5 times
-longer, for a confidence that is only text the model made up. This compares our
-two ways of using one small model through the same library, not our model with anyone's product.
+Writing a 20-token JSON answer with the same model takes 391 ms, 11.5 times
+longer, and the confidence in that JSON is only more text the model made up.
+This compares our two ways of using one small model through the same library,
+not our model with anyone's product.
 
-**And it can be sure and wrong.** "Can protein pass through the blood brain
-barrier?" The right answer in the data is no. The model says yes, 0.81.
-Being calibrated doesn't rule that out. It says that one in five such answers is
-wrong.
+**And it can be sure and wrong.** Asked "Can protein pass through the blood
+brain barrier?", where the right answer in the data is no, the model says yes,
+with 0.81. Being calibrated doesn't rule that out. It says that one in five
+such answers is wrong, and here is one of them.
 
 ## What a System One model can't do
 
-It has one pass to think. A problem that needs steps, such as chapter 28's, gives it
-nowhere to write them down. That is what "System Two" would be for. A
-practical design uses both: decide fast, and pass the question on when the
+It has one pass to think. A problem that needs steps, such as chapter 28's,
+gives it nowhere to write them down; that is what "System Two" would be for. A
+practical design uses both, the way a good receptionist answers what they can
+and sends the rest upstairs: decide fast, and pass the question on when the
 probability is low.
 
 Asking many questions about one long text can be made cheaper still. Our prompt
 puts the state first, so its keys and values (chapter 22's cache) could be kept
 and shared by all the questions. TypeSafe's documentation describes reading the
-state once and evaluating questions in parallel. We haven't built it: see
-exercise 3.
+state once and evaluating questions in parallel. I haven't built it; that is
+exercise 3, and it's yours.
 
 ## Warm-ups
 

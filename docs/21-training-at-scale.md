@@ -1,21 +1,32 @@
 # 21. Training at scale
 
-The tiny model trains with a loop like the perceptron's. Real training adds a
-list of techniques. The most important one is worth building.
+The tiny model of chapter 20 trains with a loop not much fancier than the
+perceptron's. Real training runs pile a list of techniques on top of that loop,
+and each of them is the answer to a particular way in which training goes
+wrong. This chapter takes them one problem at a time. The most important of
+them, Adam, is worth building yourself.
 
 ## One step size doesn't fit all
 
-Gradient descent multiplies every gradient by the same learning rate. If one
-parameter's slope is a million times another's, no rate suits both: the
-steep one diverges long before the flat one moves (chapter 2).
+Gradient descent multiplies every gradient by the same learning rate, and that
+is a problem whenever the slopes differ wildly. If one parameter's slope is a
+million times another's, no rate suits both: the steep one diverges long before
+the flat one has moved (chapter 2).
 
-**Adam** gives each parameter its own scale. It keeps two running averages, of
-the gradient (m) and of the squared gradient (v), and moves each parameter by
+**Adam** gives each parameter its own scale. It keeps two **running averages**,
+of the gradient (m) and of the squared gradient (v), and each step mixes the
+newest gradient g into them: m ← β₁·m + (1 − β₁)·g, and v ← β₂·v + (1 − β₂)·g²,
+with β₁ = 0.9 and β₂ = 0.99 in our code. Then it moves each parameter by
 
     lr · m / (√v + ε)
 
 Dividing by √v cancels the gradient's size, so every parameter moves about lr
-per step, steep or flat. Averaging m also smooths the noise between batches.
+per step, steep or flat, and averaging m smooths out the noise between batches
+as a bonus. (ε is a tiny number that keeps the division safe when v is 0.)
+Both averages start at 0, so for the first few steps they are too small: after
+t steps of a steady gradient g, m is only (1 − β₁^t)·g. Dividing m by
+1 − β₁^t, and v by 1 − β₂^t, corrects that, which is what the lines with
+`m_hat` and `v_hat` below do.
 
 ## Build it: Adam
 
@@ -75,32 +86,41 @@ Adam              lr 0.03    1.216   (0.403 to 2.027)
 ```
 
 The first two lines are what Adam is for. After 1,000 steps, gradient descent
-had solved the steep parameter and moved the flat one by 0.1% of the way.
+had solved the steep parameter and moved the flat one 0.1% of the way; Adam had
+solved both.
 
-The rest is a useful disappointment. On our copying model Adam isn't better:
-gradient descent with a good learning rate does as well. The model has one
-layer, carefully scaled starting weights, and an RMSNorm that evens out sizes,
-so its slopes are similar already. Adam earns its place in deep models, where
-they aren't, and where nobody can afford to search for a good rate. And look at
-the spread between seeds before concluding anything from one run.
+The rest is a useful disappointment. On our copying model Adam isn't better,
+because gradient descent with a good learning rate does as well. The model has
+one layer, carefully scaled starting weights and an RMSNorm that evens out
+sizes, so its slopes are similar already and Adam has little to correct. It
+earns its place in deep models, where the slopes aren't similar, and where
+nobody can afford to search for a good rate. (And look at the spread between
+seeds before you conclude anything from one run. The ranges in brackets are
+wide enough to drive a conclusion through.)
 
 ## The rest of the list
 
-These all show up in `python/llm/distill.py` (chapter 27):
+Adam is one item on a longer list. All of these show up in
+`python/llm/distill.py` (chapter 27), and each answers a problem of its own:
 
-- **AdamW** is Adam with weight decay (a pull toward zero), applied to weight
-  matrices only.
-- **Learning-rate schedule.** Warm up linearly for the first few percent of
-  steps (Adam's averages start out noisy), then decay along a cosine.
+- **AdamW.** Large weights make a model touchy, and weight decay pulls them
+  toward zero; AdamW is Adam with that decay, applied to weight matrices only
+  (more below).
+- **Learning-rate schedule.** Adam's averages start out noisy, and a large
+  step at the end keeps the weights from settling. So warm up linearly for the
+  first few percent of steps, then decay along a cosine, as chapter 20 did
+  (the formula is below).
 - **Batches and gradient accumulation.** The gradient of a batch is the
-  average over its examples. When a batch doesn't fit in memory, run it in
-  pieces and add the gradients. Weight every token equally in the step, not
-  per piece.
-- **Gradient clipping.** If the gradient's overall length exceeds 1, scale it
-  down to 1. One bad batch then can't wreck the model.
-- **Mixed precision.** Matrix products in **bf16** (16-bit floats with
-  float32's exponent range): half the memory traffic, and much faster on
-  matrix hardware. The weights and optimizer state stay in float32.
+  average over its examples, so a batch that doesn't fit in memory can run in
+  pieces whose gradients are added, as chapter 20's 8 windows did. Weight every
+  token equally in the step, not per piece.
+- **Gradient clipping** (chapter 20). One bad batch can produce a huge
+  gradient. If the gradient's overall length exceeds 1, scale it down to 1, and
+  the bad batch can't wreck the model.
+- **Mixed precision.** float32 matrix products move 4 bytes per number. Run
+  them in **bf16** (16-bit floats with float32's exponent range) instead: half
+  the memory traffic, and much faster on matrix hardware. The weights and
+  optimizer state stay in float32.
 - **Activation checkpointing.** The backward pass needs the forward pass's
   intermediate values (activations), which dominate memory for long
   sequences. Keep only each block's input, and recompute the rest during the
@@ -109,53 +129,63 @@ These all show up in `python/llm/distill.py` (chapter 27):
   take 8 GB in float32. Compute the output layer and the loss a chunk of
   positions at a time, recomputed in the backward pass. This is the fusion
   idea of chapter 15 again: don't store what you can cheaply recompute.
-- **Evaluation** on held-out data the model never trained on. Training loss
-  alone can't tell learning from memorizing.
+- **Evaluation** on held-out data the model never trained on, because training
+  loss alone can't tell learning from memorizing (the last section).
 
 <!-- figure: schedule | The learning-rate schedule of the distillation run (distill.py's lr_at): a linear warmup over the first 5% of steps, then a cosine down to 10% of the peak learning rate of 3·10⁻⁵. -->
 
-Three items on this list deserve more than a line: weight decay, the schedule and
-mixed precision. After them come two questions of size: how to use more than one
-GPU, and how large a model to train.
+Weight decay, the schedule and mixed precision deserve more than a line, and
+the next three sections give it to them. After them come two questions of size:
+how to use more than one GPU, and how large a model to train.
 
 ## Weight decay, and why AdamW has a W
 
 Large weights make a model touchy: a small change of the input becomes a large
-change of the output. Weight decay shrinks every weight a little on each step,
-so that only those the data keeps asking for stay large.
+change of the output. Weight decay is the remedy. It shrinks every weight a
+little on each step, so that only the weights the data keeps asking for stay
+large.
 
-There are two ways to write it. One adds λ·w to the gradient, which is the
-gradient of a penalty ½λ·Σw² in the loss. The other shrinks the weight directly:
+There are two ways to write it, with a small constant λ. One adds λ·w to the
+gradient, which is the gradient of a penalty ½λ·Σw² in the loss. The other
+shrinks the weight directly:
 
     w ← w − lr · (step from the gradient) − lr · λ · w
 
-For plain gradient descent they are the same. For Adam they aren't. A term
-inside the gradient gets divided by √v like everything else, so weights with
-large gradients would hardly decay, and weights with small ones a lot. Nobody
-asked for that. AdamW takes the decay out of the division (**decoupled** decay),
-and every weight shrinks at the same rate.
+For plain gradient descent they are the same thing: expand w − lr·(g + λ·w)
+and you get the line above. For Adam they aren't, and the difference is a
+small comedy of side effects. A term inside the gradient gets divided by √v
+like everything else, so weights with large gradients would hardly decay, and
+weights with small ones would decay a lot. Nobody asked for that. AdamW takes
+the decay out of the division (**decoupled** decay), and every weight shrinks
+at the same rate.
 
 Biases and the scales of the norms are usually left out. There are few of them,
 and pulling a scale toward 0 switches its layer off.
 
 ## The schedule as a formula
 
-After the warmup, with s going from 0 to 1 over the rest of the run:
+Why change the learning rate during a run at all? Because the gradient of a
+batch is noisy, and with a fixed step size the weights end up *jittering*
+around a good point, at a distance that grows with the step. Large steps get
+near quickly; small ones settle. (The warmup at the start answers a different
+problem, the noisy early averages of Adam.) A schedule takes both: large steps
+first, small ones last. After the warmup, with s going from 0 to 1 over the
+rest of the run:
 
     lr(s) = low + ½ · (peak − low) · (1 + cos(π·s))
 
 At s = 0 the cosine is 1 and this is the peak. At s = 1 it is −1 and this is
 `low`. In between it leaves the peak slowly, falls fastest in the middle, and
-lands gently. Why decay at all? The gradient of a batch is noisy, and with a
-fixed step size the weights end up *jittering* around a good point, at a
-distance that grows with the step. Large steps get near quickly, small ones
-settle.
+lands gently, which is about as polite as a formula gets.
 
 ## Sixteen bits, two ways
 
-A 16-bit float has 16 bits to share between its *range* (exponent) and its
-*precision* (fraction). fp16 gives 5 to the range and 10 to the precision. bf16
-gives 8 and 7. Save as `python/mine/smallfloats.py`:
+Mixed precision, from the list, buys speed with bits: a 16-bit number moves
+half the bytes of a float32 one. But 16 bits don't go far. They have to be
+shared between the number's *range* (the exponent) and its *precision* (the
+fraction), and the two common formats share them differently: fp16 gives 5 to
+the range and 10 to the precision, bf16 gives 8 and 7. Save as
+`python/mine/smallfloats.py`:
 
 ```python
 import numpy as np
@@ -192,26 +222,30 @@ value          fp16          bf16
 fp16 gradient: 5.960464477539063e-08  scaled, then unscaled: 3.000604920089245e-08
 ```
 
-fp16 is the more precise one, and it ends at 65,504. bf16 reaches as far as
-float32, and can't tell 1.001 from 1. The last two lines show what each needs in
-training:
+fp16 is the more precise one, and it ends at 65,504 (70,000 is already
+infinity). bf16 reaches as far as float32, and can't tell 1.001 from 1. The
+last two lines of the output show what each format needs before you can train
+with it.
 
-- **Keep the weights in float32.** Below 1, neighbouring bf16 numbers are 0.004
-  apart. An update of 0.00003 rounds away, a thousand times in a row, and the
-  weight never moves. So the products run in bf16, and the updates are added to
-  a float32 copy.
-- **fp16 needs loss scaling.** Small gradients fall off its lower end. Here
-  3·10⁻⁸ came out twice as large, and anything below that becomes 0. Multiply
-  the loss by 2¹⁵ and, by the chain rule, every gradient grows by the same
-  factor, into the range that fp16 can hold. Divide it out in float32. bf16 has
-  the range already and doesn't need this, which is why it won for training.
+bf16 needs the weights kept in float32. Below 1, neighbouring bf16 numbers are
+0.004 apart, so an update of 0.00003 rounds away, a thousand times in a row,
+and the weight never moves. The products therefore run in bf16, and the updates
+are added to a float32 copy.
+
+fp16 needs **loss scaling**, because small gradients fall off its lower end:
+here 3·10⁻⁸ came out twice as large, and anything below that becomes 0.
+Multiply the loss by 2¹⁵ and, by the chain rule, every gradient grows by the
+same factor, into the range that fp16 can hold; then divide it out again in
+float32. bf16 has the range already and doesn't need this, which is why it won
+for training.
 
 ## More than one GPU
 
-Count what training needs per parameter in float32: 4 bytes for the weight, 4
-for its gradient, 8 for Adam's two averages. That is 16 bytes, so a model of 8
-billion parameters takes 128 GB before the first activation. It has to be cut
-up, and there are three ways to cut:
+Why would one GPU not be enough? Count what training needs per parameter in
+float32: 4 bytes for the weight, 4 for its gradient, 8 for Adam's two averages.
+That is 16 bytes, so a model of 8 billion parameters takes 128 GB before the
+first activation. Something has to be cut up, and there are three things you
+can cut:
 
 | what is split | each GPU holds | what travels |
 |---|---|---|
@@ -219,12 +253,13 @@ up, and there are three ways to cut:
 | **tensor**: each matrix | a slice of every layer | activations, inside every layer |
 | **pipeline**: the layers | a few whole layers | activations, between groups of layers |
 
-Data parallelism is the simplest, and it is *exact*. The gradient of a batch is
-an average over examples, so machines can average their parts. But the average
-needs everyone's numbers. Send them all to one machine, and that machine's
-connection becomes the bottleneck. A **ring** avoids it: everybody passes one
-piece to the right, adding as it goes, and then passes the finished pieces
-round. Save as `python/mine/parallel.py`:
+Data parallelism is the simplest, and it is *exact*: the gradient of a batch is
+an average over examples, so machines can average their parts. The catch is
+that the average needs everyone's numbers. Send them all to one machine and
+that machine's connection becomes the bottleneck, a single checkout with every
+other machine queuing at it. A **ring** avoids it: everybody passes one piece to
+the right, adding as it goes, and then passes the finished pieces round. Save
+as `python/mine/parallel.py`:
 
 ```python
 import numpy as np
@@ -269,54 +304,60 @@ largest difference from one machine: 5.6e-17
 
 Four machines with two examples each found the gradient of one machine with
 eight, to float64's last digits. Each sent 2·(P − 1)/P times the gradient's
-length: 1.5 times for P = 4, and never more than twice, however many machines
-there are. All connections are busy all the time and none is special.
+length (P − 1 rounds of adding and P − 1 rounds of copying, each moving a P-th
+of the gradient), which is 1.5 times for P = 4, and never more than twice,
+however many machines there are. All connections are busy all the time, and
+none is special.
 
-Data parallelism splits the work, not the memory. **ZeRO** repairs that: each
-machine keeps only its share of the optimizer's averages (and, if needed, of the
-gradients and weights) and fetches the rest when it is needed. Tensor
-parallelism splits the matrices themselves and talks in every layer, so it stays
-inside one machine with fast links. A pipeline talks little, but a stage has to
-wait for the one before it, unless several small batches are under way at once.
-The largest runs use all three together.
+Data parallelism splits the work but not the memory: every machine still holds
+everything. **ZeRO** repairs that. Each machine keeps only its share of the
+optimizer's averages (and, if needed, of the gradients and weights) and fetches
+the rest when it is needed. Tensor parallelism splits the matrices themselves
+and talks in every layer, so it stays inside one machine with fast links. A
+pipeline talks little, but each stage has to wait for the one before it, like
+a car wash with one car in it, unless several small batches are under way at
+once. The largest runs use all three together.
 
 ## How large, and how much text?
 
-You have a fixed budget of arithmetic. A model with N parameters trained on D
-tokens costs about 6·N·D operations: 2 per
-weight and token forward, and 4 backward, because each matrix product needs two
-in return, one for each of its factors (chapter 5). Should you spend it on N or on D?
+You have a fixed budget of arithmetic, and two ways to spend it. A model with N
+parameters trained on D tokens costs about 6·N·D operations: 2 per weight and
+token forward, and 4 backward, because each matrix product needs two in
+return, one for each of its factors (chapter 5). Should you spend it on N or on
+D?
 
 The held-out loss falls smoothly with both, as a *power law*: each tenfold
 increase takes away about the same fraction of what can still be gained. That
-makes it predictable. Train small models of several sizes, draw the line, and
-read off the large one. Kaplan and others showed this in 2020. Hoffmann and
-others repeated it more carefully in 2022, and found that N and D should grow
-*together*, at about 20 tokens per parameter. Their model Chinchilla (70 billion
-parameters, 1.4 trillion tokens) beat models several times its size that had
-seen less text.
+makes it predictable, which in this field is rare enough to be worth a lot.
+Train small models of several sizes, draw the line, and read off the large one.
+Kaplan and others showed this in 2020. Hoffmann and others repeated it more
+carefully in 2022, and found that N and D should grow *together*, at about 20
+tokens per parameter. Their model Chinchilla (70 billion parameters, 1.4
+trillion tokens) beat models several times its size that had seen less text.
 
-This is the best model for a given *training* budget. If many people will use
-the model, the cost of running it counts too. Then a smaller one, trained far
-longer than this rule says, is the better buy, and that is what most open models
-are today.
+That is the best model for a given *training* budget. If many people will use
+the model, the cost of running it counts too, and then a smaller one, trained
+far longer than this rule says, is the better buy; that is what most open
+models are today.
 
 By this measure our tiny transformer, with 102,912 parameters, would like 2
-million characters.
+million characters. Chapter 20 gave it about 320,000 (90% of the corpus).
 
 ## Measure on text the model hasn't seen
 
-The bigram model of chapter 17 reached 0.94 nats on the text it was counted
-from. A table with a row for every earlier *sentence* would reach nearly 0
-there and be useless anywhere else. So keep some data aside, never train on it,
-and trust only the loss there. While both losses fall, the model is learning.
-When the training loss falls and the other one doesn't, it is memorizing
-(**overfitting**): get more data, use a smaller model, or stop. Chapter 20's
-table shows the beginning of it.
+How do you know a model has learned anything, and not memorized its text?
+Chapter 1 gave the answer: keep some data aside, never train on it, and trust
+only the loss there. Language models make the danger vivid. The bigram model of
+chapter 17 reached 0.94 nats on the text it was counted from, and a table with
+a row for every earlier *sentence* would reach nearly 0 there and be useless
+anywhere else. While both losses fall, the model is learning. When the training
+loss falls and the held-out one doesn't, it is memorizing (overfitting,
+chapter 1), and the cures are more data, a smaller model, or stopping. Chapter
+20's table shows the beginning of it.
 
-Keep a third set if you use the second to choose settings. After a hundred
-experiments judged on the same held-out text, you have fitted your *choices* to
-it.
+Keep a third set, as chapter 1 does, if you use the second to choose settings.
+After a hundred experiments judged on the same held-out text, you have fitted
+your *choices* to it, and the held-out text has quietly become training data.
 
 ## Warm-ups
 

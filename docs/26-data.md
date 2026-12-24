@@ -7,19 +7,20 @@
     uv run --group llm llm/clean.py      # 60,000 chats, checked  (~1 min)
 
 A model is its architecture, its training loop and its data. We have spent
-twenty-odd chapters on the first two. The third decides what the model knows, how
-it talks and which mistakes it makes, and it fails in silence: a wrong shape stops
-the program, and a wrong example is simply learned.
+twenty-odd chapters on the first two, which is a little unfair, because the third
+decides what the model knows, how it talks and which mistakes it makes. It also
+fails in silence. A wrong shape stops the program; a wrong example is learned
+like any other, and nobody is told.
 
-This chapter prepares the chats that chapter 27 trains on. The techniques are
-those used for much larger sets. What changes with size is mostly how much you can
-afford to read yourself.
+This chapter prepares the chats that chapter 27 trains on. The techniques are the
+ones used for much larger data sets, and what changes with size is mostly how much
+of the data you can afford to read yourself.
 
 ## Where text comes from
 
-**For pretraining**, most of it comes from the web. FineWeb, an open set of 15
-trillion tokens, was made from 96 snapshots of Common Crawl, a public archive of
-web pages. The steps are much the same everywhere:
+**For pretraining**, most of it comes from the web. FineWeb, an open data set of
+15 trillion tokens, was made from 96 snapshots of Common Crawl, a public archive
+of web pages, and the steps are much the same everywhere:
 
 | step | what it does | what can go wrong |
 |---|---|---|
@@ -30,29 +31,31 @@ web pages. The steps are much the same everywhere:
 | tokenize, pack | turn text into rows of token numbers | documents run into each other |
 
 The filters are either rules ("at least 50 words") or small models trained to
-recognize text worth keeping. The second kind matters more and more: the authors
-of DataComp-LM, who compared filters by training a model on each result, found
-model-based filtering to be the key step.
+recognize text worth keeping, and the second kind matters more and more: the
+authors of DataComp-LM, who compared filters by training a model on each result,
+found model-based filtering to be the key step.
 
-**For fine-tuning**, people write examples, or a bigger model does. Ours are of
-the second kind. UltraChat holds about 1.5 million conversations, and ChatGPT
-wrote both sides of them. We use a subset that Hugging Face filtered down to about
-200,000 to train their Zephyr model. This is why the chats are tidy, polite and
-rather alike. It is also a limit: a model trained on them learns ChatGPT's idea of
-a good answer, including its errors. And nobody asked these questions because they
-needed to know.
+**For fine-tuning**, people write examples, or a bigger model does, and ours are
+of the second kind. UltraChat holds about 1.5 million conversations, and ChatGPT
+wrote both sides of them; I use a subset that Hugging Face filtered down to about
+200,000 to train their Zephyr model. Because one model wrote both sides, the chats
+are tidy, polite and rather alike. That is also a limit. A model trained on them
+learns ChatGPT's idea of a good answer, errors included, and nobody asked these
+questions because they needed to know.
 
-**Quantity and quality trade off differently in the two.** Pretraining needs
-trillions of tokens, so its filters must be cheap. Fine-tuning mostly teaches a
-habit (chapter 27), and LIMA did that with 1,000 examples chosen by hand. If you
-have a week for a fine-tune, spend some of it reading examples.
+Quantity and quality trade off differently in the two. Pretraining needs
+trillions of tokens, so its filters must be cheap; fine-tuning mostly teaches a
+habit (chapter 27), and LIMA did that with 1,000 examples chosen by hand. My
+advice, if you have a week for a fine-tune: spend some of it reading examples.
 
-**Every filter is an opinion.** The documentation of C4, a widely used web set,
-found that its list of banned words removed text about and by minorities more than
-other text. A rule that looks neutral ("no page with these words") decided whose
-writing the model would see. Whether you may use a text at all is a separate
-question. Licences, copyright and people's private details don't show up in the
-loss, so they need checks of their own.
+Every filter is also an opinion. The documentation of C4, a widely used web data
+set, found that its list of banned words removed text about and by minorities
+more than other text: a rule that looks neutral ("no page with these words")
+decided whose writing the model would see.
+
+Whether you may use a text at all is a separate question. Licences, copyright and
+people's private details never show up in the loss, so they need checks of their
+own.
 
 ## Split first
 
@@ -60,14 +63,14 @@ Put the test examples aside before you do anything else. Everything you decide
 while looking at the data (which rule, which threshold, when to stop) can fit the
 test set by accident if the test set is in what you look at.
 
-UltraChat comes already split: we use one file of the training part, 60,000 chats,
-and the held-out file, 23,110 chats. A split by itself doesn't make the two parts
-independent, as we'll see under *Leakage*.
+UltraChat comes already split. I use one file of the training part, 60,000
+chats, and the held-out file, 23,110 chats. A split by itself doesn't make the two
+parts independent, though, as we'll see under *Leakage*.
 
 ## Rules, and reading what they remove
 
-The simplest filter is a function that says what is wrong with an answer. Ours is
-`complaint`:
+The simplest filter is a function that says what is wrong with an answer. Mine is
+`complaint`, in `clean.py`:
 
 | rule | the answer… |
 |---|---|
@@ -76,59 +79,62 @@ The simplest filter is a function that says what is wrong with an answer. Ours i
 | repetitive | repeats itself: under 30% of its 5-word runs are different |
 | cut off | stops in the middle of a sentence |
 
-The rules look obvious. Our first versions of them were wrong, and the counts
-alone didn't show it:
+The rules look obvious. My first versions of them were wrong, and the counts alone
+didn't show it:
 
-- **"Cut off" meant "doesn't end in punctuation".** It caught 2,202 answers. In
-  a sample, about half were fine: lists, poems, letters that
-  end with a name, code. A list item doesn't need a full stop.
-- **"Repetitive" meant "compresses well".** What it caught were workout
-  plans, tables and code. They compress well because they are regular, and
-  they are exactly what the user asked for.
-- **"Near copy" meant "the questions are nearly the same".** Those questions
-  quoted the same long article and then asked different things about it. The
-  article made them look alike.
+- **"Cut off" meant "doesn't end in punctuation".** It caught 2,202 answers, and
+  in a sample about half were fine: lists, poems, letters that end with a name,
+  code. A list item doesn't need a full stop.
+- **"Repetitive" meant "compresses well".** What it caught were workout plans,
+  tables and code, which compress well because they are regular, and which are
+  exactly what the user asked for.
+- **"Near copy" meant "the questions are nearly the same".** The questions it
+  caught quoted the same long article and then asked different things about it;
+  the article made them look alike.
 
-Each rule had measured something real, but not the thing we wanted. So `clean.py`
-prints three random victims of every rule, and we changed the rules until the
-victims deserved it. The current "cut off" looks for a last line that ends on a
-word like "of" or "which", or a long last line with sentences before it and no
-ending. It still makes mistakes: it took a poem that ends "just let it be".
+Each rule had measured something real, but not the thing I wanted. So `clean.py`
+prints three random victims of every rule, and I changed the rules until the
+victims deserved it. A near copy must now repeat the answer as well as the
+question. The current "cut off" looks for a last line that ends on a word like
+"of" or "which", or for a long last line with sentences before it and no ending.
+It still makes mistakes (it took a poem that ends "just let it be", which is at
+least a graceful line to be wrong about).
 
-**A rule makes two kinds of mistakes**, and each needs its own look. Read what it
-removed to find good examples lost. Read what it *kept* to find bad examples
-missed. The second is the one people skip.
+A rule makes two kinds of mistakes, and each needs its own look. Read what it
+removed to find the good examples it lost; read what it *kept* to find the bad
+ones it missed. The second is the one people skip, because nothing on the screen
+asks you to do it.
 
 ## Copies
 
 Why remove copies? A repeated text counts several times in the loss, so the model
-spends its capacity on learning it by heart. Lee et al. found one 61-word sentence
-more than 60,000 times in C4. Models trained on the deduplicated version repeated
-training text word for word about ten times less often. Carlini et al. measured
-the same from the other side: the more often a text is repeated in training, the
-more likely the model can recite it.
+spends its capacity learning it by heart. Lee et al. found one 61-word sentence
+more than 60,000 times in C4, and models trained on the deduplicated version
+repeated training text word for word about ten times less often. Carlini et al.
+measured the same thing from the other side: the more often a text is repeated in
+training, the more likely the model can recite it.
 
-*Exact* copies are easy: put each text in lower case, drop the punctuation, and
-keep a set of those seen. *Near* copies differ in a date or a name, and need a
-measure of likeness.
+*Exact* copies need nothing more than a set: put each text in lower case, drop
+the punctuation, and keep the ones seen so far. *Near* copies differ in a date or
+a name, and need a measure of likeness.
 
-**Shingles.** Take every run of n words. A text becomes a set of them. Changing
-one word in the middle breaks only the n runs that contain it. The likeness of two
-sets is their **Jaccard similarity**, what they share over everything they hold
-together:
+The usual one starts by cutting each text into **shingles**, every run of n
+words, so that a text becomes a set of them. Changing one word in the middle
+breaks only the n shingles that contain it. The likeness of two sets is their
+**Jaccard similarity**, what they share over everything they hold together:
 
     J(A, B) = |A ∩ B| / |A ∪ B|
 
-**The problem is the number of pairs.** 60,000 texts make 1.8 billion pairs. A web
-crawl makes more than anyone can compare. We need a way to find the similar pairs
-without looking at the others.
+The trouble is the number of pairs. 60,000 texts make 1.8 billion pairs, and a
+web crawl makes more than anyone can compare, so we need a way to find the
+similar pairs without looking at the others.
 
-**MinHash.** Take a random hash function, which gives every shingle a random
-number. For each text, keep only its smallest number. What is the chance that two
-texts have the same smallest number? Look at all the shingles of both texts
-together. One of them has the smallest number, and each is equally likely to be
-the one. If it is a shared shingle, both texts have the same minimum. If it isn't,
-they don't. So
+That way is **MinHash**. Take a random hash function, which gives every shingle
+a random number, and for each text keep only its smallest number. What is the
+chance that two texts have the same smallest number? Look at all the shingles of
+both texts together. One of them has the smallest number, and each is equally
+likely to be the one. If it is a shared shingle, both texts have the same
+minimum; if it isn't, they don't. So
 
     P(same minimum) = |A ∩ B| / |A ∪ B| = J(A, B)
 
@@ -137,19 +143,17 @@ J, and each text, long or short, has become 64 numbers: its **signature**. The
 estimate is a mean of 64 coin flips, so its standard error is √(J(1 − J)/64), at
 most 0.06.
 
-**Bands.** Signatures are cheaper to compare, but there are still 1.8 billion
-pairs. So cut each signature into 16 bands of 4 numbers, and put each text in a
-bucket for each band. Two texts are compared only if they share a bucket, meaning
-that all 4 numbers of some band agree:
+Signatures are cheaper to compare than texts, but there are still 1.8 billion
+pairs of them. The last trick is to cut each signature into **bands**, 16 bands
+of 4 numbers, and put each text in a bucket for each band. Two texts are compared
+only if they share a bucket, meaning that all 4 numbers of some band agree. One
+band agrees with probability J⁴, so none of the 16 does with probability
+(1 − J⁴)¹⁶, and the two texts meet with probability 1 − (1 − J⁴)¹⁶.
 
-- one band agrees with probability J⁴;
-- none of the 16 does with probability (1 − J⁴)¹⁶;
-- so they meet with probability 1 − (1 − J⁴)¹⁶.
-
-This is a soft step. At J = 0.2 the chance is 3%, at 0.8 it is almost certain.
-More numbers per band move the step to the right, more bands to the left. The
-pairs that meet are then compared exactly, so a chance meeting costs a little time
-and does no harm. A miss is final.
+That is a soft step: at J = 0.2 the chance is 3%, and at 0.8 it is almost
+certain. More numbers per band move the step to the right, more bands to the
+left. The pairs that meet are then compared exactly, so a chance meeting costs a
+little time and does no harm. A miss, on the other hand, is final.
 
 ### Build it: MinHash in a page
 
@@ -216,43 +220,48 @@ similarity      0.1   0.2   0.3   0.4   0.5   0.6   0.7   0.8   0.9
  8 bands of 8  0.00  0.00  0.00  0.01  0.03  0.13  0.38  0.77  0.99
 ```
 
-Changing one word of the sentence broke three of its 25 runs in each version, so
-22 of 28 are shared: 0.79. The estimate from 64 hashes is close and the one from
-512 closer. The last line is the important one. The fourth text says the same
-thing in other words and scores 0. **MinHash finds copied words, not repeated
-ideas.** Finding paraphrases takes a model that turns texts into vectors, and it
-costs far more.
+Changing one word of the sentence broke three of its 26 runs in each version, so
+23 of 29 are shared: 0.79. The estimate from 64 hashes is close, and the one from
+512 closer. The line to remember, though, is the last of the first table. The
+fourth text says the same thing in other words and scores 0, because MinHash
+finds copied words and is blind to repeated ideas. Finding paraphrases takes a
+model that turns texts into vectors, and it costs far more.
 
-The lower table is how you choose bands. 64 bands of 1 make everything meet
-everything, which is where we started. 8 bands of 8 miss most pairs at 0.7.
+The lower table is how you choose bands. With 64 bands of 1 everything meets
+everything, which is where we started, and 8 bands of 8 miss most pairs at 0.7.
+The 16 bands of 4 in `clean.py` sit in between: 0.99 at 0.7, where it draws the
+line, and 0.12 at 0.3.
 
 ### Does it work on real text?
 
-We took 10,000 of our questions, 50 million pairs, and computed the true
-similarity of every pair that shares anything. MinHash proposed 123 pairs. All 40
-pairs with a similarity of 0.7 or more were among them, and it took 0.5 s.
+To find out, I took 10,000 of our questions (50 million pairs) and computed the
+true similarity of every pair that shares anything. MinHash proposed 123 pairs.
+All 40 pairs with a similarity of 0.7 or more were among them, and it took 0.5 s.
 
 <!-- figure: bands | The chance that MinHash compares two texts, against how similar they are. The curve is the formula; the points are 1,123 pairs of real questions, over 40 random draws of the hash functions. -->
 
-With a single draw, the points at low similarity were off: at 0.13, it found 3.0%
-of the pairs where the formula gives 0.6%. We looked for a bug and found none. All
-pairs use the *same* 64 hash functions, and similar pairs come in clusters, such
-as questions with the same opening. When one pair of a cluster meets by luck, its
-neighbours tend to meet too. Over 40 draws the average is 0.6%, as promised. The
-formula is right about each pair *on average over hash functions*. It doesn't say
-that the pairs are independent.
+With a single draw of the hash functions, the points at low similarity were off:
+for the pairs around 0.13 (similarities from 0.1 to 0.2), it found 3.0% where
+the formula gives 0.6%. I looked for a
+bug and found none. The explanation is that all pairs use the *same* 64 hash
+functions, and similar pairs come in clusters (questions with the same opening,
+for example), so when one pair of a cluster meets by luck, its neighbours tend to
+meet too. Over 40 draws the average is 0.6%, as promised. The formula is right
+about each pair *on average over hash functions*; it never promised that the
+pairs are independent.
 
 ## Leakage
 
 If a test question is also in the training set, the test measures memory. This is
-**leakage**, or contamination. It rarely comes from carelessness. The web quotes
-benchmarks, so web data contains them: the authors of C4's documentation found
-benchmark examples inside it. Lee et al. found that over 4% of the validation set
-of some data sets overlapped with the training set.
+**leakage**, or contamination, and it rarely comes from carelessness. The web
+quotes benchmarks, so web data contains them: the authors of C4's documentation
+found benchmark examples inside it, and Lee et al. found that over 4% of the
+validation set of some data sets overlapped with the training set.
 
-The tool is the one above, with one change: index the held-out questions, and look
-up each training question. Drop the *training* example, never the test one, or the
-test set changes with every new training set.
+The tool is the one above, turned around: index the held-out questions, and look
+up each training question. When one matches, drop the *training* example and
+leave the test one alone; otherwise the test set changes with every new training
+set.
 
 ## What we found
 
@@ -266,7 +275,7 @@ test set changes with every new training set.
 | repetitive, exact copies, near copies | 0 | |
 | **kept** | **57,644** | **96.1%** |
 
-Read some of what was removed:
+Here is some of what was removed:
 
 - cut off: "…Here are some of", and "…the male releases sperm, which";
 - too short: "Thumbprint Cookies.";
@@ -274,55 +283,55 @@ Read some of what was removed:
 - leaked, 0.89 similar: "One year into a 10-year campaign to reduce beverage calories…" against
   "Given the text: One year into…".
 
-The zeros say that somebody cleaned this set before us. The refusals are few for
-the same reason: Hugging Face had already removed answers like "I do not have
+The zeros say that somebody cleaned this set before me, and the refusals are few
+for the same reason: Hugging Face had already removed answers like "I do not have
 emotions".
 
-The leak is the surprise. The set comes with a split, from people who know what
-they are doing, and one training chat in fifty is nearly a held-out question. The
-likely reason: many questions quote an article, the same article serves several
-chats, and the split was made by chat. **Split by source, not by row**, when rows
-come from a common source.
+The leak is the surprise. The set comes with a split, made by people who know what
+they are doing, and still one training chat in fifty is nearly a held-out
+question. The likely reason is that many questions quote an article, the same
+article serves several chats, and the split was made by chat. When rows come from
+a common source, *split by source*, so that every row of one source lands on the
+same side.
 
-**Does this spoil chapter 27's results?** We checked. Chapter 27 trains on 4,000
-of these chats and tests on 200, without this cleaning. None of the 200 test
-questions is even half similar to any of the 4,000. With so few, the copies went
+Does this spoil chapter 27's results? I checked. Chapter 27 trains on 4,000 of
+these chats and tests on 200, without this cleaning, and none of the 200 test
+questions is even half similar to any of the 4,000; with so few, the copies went
 elsewhere. Among the 4,000 are 14 cut-off answers and 3 refusals, about one in
 235.
 
-**What we didn't measure** is whether training on the cleaned set gives a better
-model. At 0.4% bad examples we would expect no visible difference. The cleaning
-earned its keep here by telling us that the data was good and the test honest.
+What I didn't measure is whether training on the cleaned set gives a better
+model. At 0.4% bad examples I would expect no visible difference. The cleaning
+earned its keep in another way, by telling me that the data was good and the test
+honest, which is worth knowing before you train on it.
 
 ## From text to rows of tokens
 
-The model reads neither chats nor files. It reads a rectangle of token numbers,
-one row per sequence.
+The model reads neither chats nor files, only a rectangle of token numbers, one
+row per sequence. `data.py` writes each chat with the model's own template and
+remembers where the answer begins, so that the loss can count answers only
+(chapter 27 goes through both, token by token).
 
-**The format.** `data.py` writes each chat with the model's own template and
-remembers where the answer begins, so that the loss can count answers only.
-Chapter 27 goes through both, token by token.
-
-**Padding.** Chats have different lengths and a rectangle doesn't. The simplest
-cure is to fill the short rows with a token nobody looks at. The GPU computes
-those positions like any other, and the loss ignores them. That is work thrown
+Chats have different lengths, and a rectangle doesn't. The simplest cure is
+**padding**: fill the short rows with a token nobody looks at. The GPU computes
+those positions like any other and the loss ignores them, so that is work thrown
 away.
 
-**Sorting by length** puts similar lengths in the same batch. But fully sorted
-data would always show the model the same neighbours, and lengths from short to
-long. So sort inside random blocks, and shuffle the batches: this is what
+**Sorting by length** puts similar lengths in the same batch. Fully sorted data,
+though, would always show the model the same neighbours, and lengths from short
+to long, so sort inside random blocks and shuffle the batches; that is what
 `Batches` does, with blocks of 64 chats.
 
 **Packing** puts several chats one after another in the same row. Each must stay
-alone: attention may not look into the previous chat, and positions start again at
-0. Leave that out and nothing fails, but the model learns that a question is
-preceded by an unrelated conversation.
+alone: attention may not look into the previous chat, and positions start again
+at 0. Leave that out and nothing fails, which is exactly the trouble, because the
+model quietly learns that a question is preceded by an unrelated conversation.
 
 <!-- figure: packing | The same chats padded (left) and packed (right). Every row costs the same to compute, however much of it is text. -->
 
 ### Build it: how much is padding?
 
-Save as `python/mine/batches.py`. The lengths are made up, with a shape like that
+Save as `python/mine/batches.py`. The lengths are made up, but shaped like those
 of our chats:
 
 ```python
@@ -368,31 +377,49 @@ sorted in blocks of 256    2,015,296 processed,  9.0% of it padding
 packed into rows of 1024   1,902,592 processed,  3.6% of it padding
 ```
 
-Random batches are hardly better than padding everything to the limit, because in
-16 random chats there is nearly always a long one. Sorting removes most of the
-waste with three lines of code. Packing does better still. On the real lengths of
-our 4,000 chats, the same four ways give 54.0%, 47.3%, 8.5% and 4.1%.
+Random batches are hardly better than padding everything to the limit, because
+16 random chats nearly always include a long one. Sorting removes most of the
+waste with three lines of code, and packing does better still. On the real
+lengths of our 4,000 chats, the same four ways give 54.0%, 47.3%, 8.5% and 4.1%.
 
-We sort and don't pack: the last few percent aren't worth the masks at our size.
-In pretraining, where documents are cut to fill every row, there is no padding at
-all.
+I sort and don't pack, because at our size the last few percent aren't worth the
+masks. (In pretraining, where documents are cut to fill every row, there is no
+padding at all.)
 
-**Count tokens, not chats.** `Batches` fills each micro-batch up to 8,192 tokens,
-however many chats that is, so that memory use is steady. Then it adds up
-gradients until they cover at least 16,384 *answer* tokens and takes one optimizer
-step. With a fixed number of chats per step, a step of short answers would count
-each of its tokens more than a step of long ones.
+One more choice in `Batches`: it counts tokens rather than chats. Each
+micro-batch (the part of a step that runs at once) is filled up to 8,192 tokens,
+padding included, however many chats that takes, so memory use stays steady. Then
+it adds up gradients (chapter 20's gradient accumulation) until they cover at
+least 16,384 *answer* tokens, and takes one optimizer step. Why tokens? With a
+fixed number of chats per step, a step of short answers would count each of its
+tokens more than a step of long ones.
 
 ## A checklist
 
-1. Put the test set aside, by source.
-2. Read 50 random examples. Really read them.
-3. Write rules, and read what each one removes and what it leaves.
-4. Remove copies, exact and near.
-5. Remove training examples that resemble the test set.
-6. Decode a few finished rows back to text, with the loss mask, and look at them.
-7. Keep the script and its counts with the model. "Which data?" is the
-   first question you'll have about it in a year.
+Here is the chapter as a list to run down for your own data, each item with the
+section that explains it:
+
+1. **Check that you may use the data.** Licences, copyright and private details
+   never show up in the loss (*Where text comes from*).
+2. **Put the test set aside first, by source**, so that all the rows from one
+   source land on the same side (*Split first*, *What we found*).
+3. **Read 50 random examples.** Really read them, and write down what you would
+   remove before you write any rule (*Where text comes from*, exercise 1).
+4. **For every rule, read what it removes and what it keeps.** Print a few random
+   victims and change the rule until they deserve it; then read a sample of what
+   got through (*Rules, and reading what they remove*).
+5. **Remove copies, exact and near**: a set of normalized texts for exact ones,
+   MinHash with bands for near ones, and an exact comparison of the pairs that
+   meet. Paraphrases will get through (*Copies*).
+6. **Remove training examples that resemble the test set**: index the test set,
+   look up every training example, and drop the training one (*Leakage*).
+7. **Decode a few finished rows back to text**, with the loss mask, and check the
+   template, where the answer starts and, if you pack, where each chat ends (*From
+   text to rows of tokens*).
+8. **Batch by tokens, and measure the padding** (*Build it: how much is
+   padding?*).
+9. **Keep the script and its counts with the model**, like the table in *What we
+   found*. "Which data?" is the first question you'll have about it in a year.
 
 ## Warm-ups
 

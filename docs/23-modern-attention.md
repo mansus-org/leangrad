@@ -5,25 +5,28 @@ are a line in one of them.
 **Write:** five small programs in `python/mine/`, all in numpy.
 
 Chapter 19's attention is from 2017 and still correct. What changed is the
-length of the text. A coding agent reads a million tokens, and each new token
-compares itself with all of them, in every layer. Two costs grow with the text:
+length of the text: a coding agent reads a million tokens, and each new token
+compares itself with all of them, in every layer (like rereading a novel before
+each new word). Two costs grow with the text:
 
 - **memory**: every token leaves keys and values in the cache (chapter 22);
 - **reading**: every new token reads the whole cache.
 
-Almost every change to attention since then lowers one of these two. This
-chapter builds the main ones, up to those in DeepSeek-V4 and LongCat-2.0.
+Almost every change to attention since 2017 lowers one of the two. This chapter
+builds the main ones, up to those in DeepSeek-V4 and LongCat-2.0.
 
 ## The bill
 
-A layer with H heads of width d_h leaves H keys and H values per token:
+In chapter 19's multi-head attention (MHA), a layer with H heads of width d_h
+leaves H keys and H values per token:
 
     numbers per token and layer = 2 · H · d_h
 
 The first cure is to share. In **multi-query attention** (MQA) all heads use one
-key and one value; each head keeps its own query. That is the smallest version,
+key and one value, while each keeps its own query. That is the smallest version,
 and it costs some quality. **Grouped-query attention** (GQA) is the compromise
-most open models use: 32 query heads in 8 groups, one key and value per group.
+most open models use: the query heads form G groups (32 heads in 8 groups, for
+example), and each group shares one key and value.
 
     MHA   2 · H · d_h          every head its own
     GQA   2 · G · d_h          one per group of heads
@@ -55,37 +58,38 @@ DeepSeek-V3 if it had full heads      32,768     3904 KB     524.0 GB
 DeepSeek-V3, latent 512 + 64             576       69 KB       9.2 GB
 ```
 
-(The last column counts one conversation.) DeepSeek-V3 has 671 billion
-parameters and Llama 3.1 8B has 8 billion, yet V3's cache is about half the
-size. With ordinary heads it would be 57 times larger, and one conversation
-would fill several GPUs.
+(The last column is one conversation.) DeepSeek-V3 has 671 billion parameters
+and Llama 3.1 8B has 8 billion, yet V3's cache is about half the size. With
+ordinary heads it would be 57 times larger, and one conversation would fill
+several GPUs.
 
 ## Build it: latent attention
 
 **Multi-head latent attention** (MLA) comes from DeepSeek-V2. DeepSeek-V3, Kimi
 K2 and LongCat use it too. Squeeze each token's vector h into a small **latent**
-c, and cache only that. Every head's key and value are linear functions of c:
+c of d_c numbers, and cache only that. Every head's key and value are linear
+functions of c:
 
     c = h W↓             the latent: 512 numbers in V3, cached
     k = c W↑k            one matrix per head
     v = c W↑v
 
 Taken literally, this saves memory and wastes time: each new token would rebuild
-all the past keys and values. The trick is one line of algebra. The score of a
+all the past keys and values. The way out is one line of algebra. The score of a
 query against a past key is
 
     q · k  =  q · (c W↑k)  =  (q W↑kᵀ) · c
 
-So move the matrix to the other side. Change the query once, and compare it with
-the latents directly. The values work the same way: average the latents first,
-then expand the one average.
+So move the matrix to the other side: change the query once, and compare it with
+the latents directly. The values work the same way (average the latents first,
+then expand the one average).
 
 <!-- figure: latent | Latent attention. Only the two highlighted vectors are cached. The keys and values of the 128 heads exist on paper; the algebra above means they never have to be computed for past tokens. -->
 
 Position spoils this. RoPE turns each key by an angle that depends on its
-position, so a rotation would sit between c and W↑k, a different one for each
-token, and the matrix could no longer be moved. DeepSeek's answer is to
-**decouple** it: a separate, small key carries the position. It is 64 wide in
+position, so a different rotation would come between c and W↑k for every token,
+and the matrix could no longer be moved. DeepSeek's answer is to **decouple**
+it: a separate, small key carries the position. It is d_r = 64 numbers wide in
 V3, shared by all heads, rotated, then cached. The two scores are added:
 
     score = (q · k + q_rot · k_rot) / √(d_h + d_r)
@@ -146,40 +150,41 @@ cached per token: 128 numbers with full heads, 14 with the latent
 largest difference between the two ways: 1.0e-14
 ```
 
-The two ways agree to rounding, and the cache is nine times smaller. This is
-fusion's lesson from chapter 15 in another place: the cheapest intermediate
-result is the one you never make. The latent does limit something. Eight heads
-of width 8 could hold 64 independent numbers per key; here they all come from
-12. The bet is that heads repeat each other, and DeepSeek reports that MLA did
-better than full heads in its comparison.
+The two ways agree to rounding, and the cache is nine times smaller. It is
+chapter 15's fusion lesson in a new place: the cheapest intermediate result is
+the one you never make. The latent has a price, though. Eight heads of width 8
+could hold 64 independent numbers per key; here they all come from the same 12.
+The bet is that heads repeat each other anyway, and DeepSeek reports
+that MLA did better than full heads in its comparison.
 
 ## Reading less: windows and first tokens
 
 Now the second cost. The simplest way to read less is a **sliding window**: each
-token sees only the last w tokens. Stacked layers still carry news further, w
-tokens per layer.
+token sees only the last w tokens. Stacked layers still pass news along, w
+tokens per layer, like a bucket brigade.
 
 With the window alone, a trained model falls apart as soon as the first tokens
-slide out. Softmax weights must sum to 1. A head with nothing to say still has
-to put its weight somewhere, and models learn to put it on the first tokens,
-which every query can see. These are **attention sinks**. Keep them and the
-window works.
+slide out. Why? Softmax weights must sum to 1, so a head with nothing to say
+still has to park its weight somewhere, and models learn to park it on the first
+tokens, which every query can see. These are **attention sinks**. Keep them, and
+the window works.
 
-There are two other ways to let a head say nothing. DeepSeek-V4 gives every head
-a learned number z that joins the softmax but has no value attached:
+Two designs give a head a proper way to say nothing instead. DeepSeek-V4 gives
+every head a learned number z that joins the softmax but has no value attached:
 
     p_t = e^(s_t) / (e^z + Σ_j e^(s_j))
 
-When every score is low, the weights sum to nearly 0. Qwen's **gated attention**
-multiplies the head's output by a sigmoid, which can close.
+When every score is far below z, the weights sum to nearly 0. Qwen's **gated
+attention** multiplies the head's output by a sigmoid, a gate between 0 and 1
+that can close.
 
 <!-- figure: attention-patterns | What each token reads, in four designs. Full attention grows with the square of the text. The other three keep the newest tokens and add a way to reach the rest: the first tokens, a chosen few, or everything in a coarser form. -->
 
 ## Build it: choosing what to read
 
-A window forgets the middle. But for one query, most of the middle doesn't
+A window forgets the middle. But for any one query most of the middle doesn't
 matter: a few tokens carry nearly all the weight. If something cheap could tell
-us which, we would read only those.
+us which, we could read only those.
 
 That is **DeepSeek Sparse Attention** (DSA), in V3.2. A small **indexer** gives
 every past token t a score:
@@ -187,20 +192,20 @@ every past token t a score:
     I_t = Σ_j w_j · ReLU(q_j · k_t)
 
 The query q_j and the weight w_j come from the current token, one of each per
-indexer head j. The key k_t is just 128 numbers, shared by all the heads. The
+indexer head j. The key k_t is only 128 numbers, shared by all the heads. The
 2,048 best tokens go to ordinary attention, and the others are skipped.
 
 How does the indexer learn? Choosing the top k has no useful gradient: move a
 score a little, and either nothing changes or a token jumps in. So it gets a
-teacher: the attention itself. Run the full attention, and make the softmax of
-the indexer's scores match its weights. The loss is chapter 17's KL divergence,
-and the gradient is the one you know:
+teacher, the attention itself. Run the full attention, and make the softmax of
+the indexer's scores match the attention's weights p. The loss is chapter 17's
+KL divergence, and its gradient is an old friend:
 
     ∂L/∂I = softmax(I) − p
 
-Save as `python/mine/indexer.py`. The backward pass is written by hand, and
-there is no softmax in the way of it: just two matrix products and a ReLU. (w is
-a plain parameter here, not computed from the query.)
+Save as `python/mine/indexer.py`. I wrote the backward pass by hand; the formula
+above has already dealt with the softmax, so only two matrix products and a ReLU
+are left. (w is a plain parameter here, not computed from the query.)
 
 ```python
 import numpy as np
@@ -267,13 +272,13 @@ keeping 16 of 256 tokens covers this share of the attention:
 ```
 
 Sixteen tokens of 256 carry three quarters of the attention, if they are the
-right ones. The most recent sixteen are worth no more than any others (this toy
-has no sense of order; real text does). After 100 steps the indexer finds nearly
-all of the weight that sixteen tokens can hold, with keys of 8 numbers instead
-of 32.
+right sixteen. The most recent ones are worth no more than any others (this toy
+has no sense of order; real text does). After 100 steps the indexer finds
+nearly all of the weight that sixteen tokens can hold, with keys of 8 numbers
+instead of 32.
 
-DeepSeek trains it in the same two stages you would. First the indexer learns
-alone while the model is frozen and still reads everything. Then the selection
+DeepSeek trains it in the same two stages you would: first the indexer learns
+alone, while the model is frozen and still reads everything; then the selection
 is switched on, and the model learns to work with it.
 
 ### Then the indexer is the bottleneck
@@ -287,36 +292,40 @@ every token. LongCat's engineers timed both, per layer, while generating:
 | 128K | 0.154 ms | about 0.10 ms | 61% |
 | 1M | 0.930 ms | about 0.10 ms | 90% |
 
-There is a second problem, one you met in chapter 8: 2,048 scattered reads. Each
-fetches 1,152 bytes, and in their measurements this reached about 4.5% of the
-memory's bandwidth. **LongCat Sparse Attention** (LSA) makes three changes:
+There is a second problem, one you met in chapter 8: 2,048 scattered reads of
+1,152 bytes each, which in their measurements reached about 4.5% of the memory's
+bandwidth. **LongCat Sparse Attention** (LSA) goes after both:
 
 1. **Choose fewer, read more in a row.** Of the 2,048 tokens, the first 16 and
-   the last 1,024 are always taken. They hold about 83% of the attention, and
-   they are contiguous. The indexer picks only the remaining 1,008.
+   the last 1,024 are always taken (sinks and a window). They hold about 83% of
+   the attention, and they are contiguous. The indexer picks only the remaining
+   1,008.
 2. **Choose once for two layers.** Neighbouring layers look at much the same
-   tokens. Reusing one layer's choice in the next still covers 93% of the attention, and the indexer is trained on both. With four layers per choice, accuracy fell.
-3. **Choose in two steps.** Score whole pages of 128 tokens by averages of their
+   tokens: reusing one layer's choice in the next still covers 93% of the
+   attention, and the indexer is trained for both. With four layers per choice,
+   accuracy fell.
+3. **Choose in two steps.** Score pages of 128 tokens by the averages of their
    keys, keep the best 1,024 pages, then score only the tokens in those. This
-   needs no training. The work goes from L to L/128 + 1,024 · 128, so it pays only for long texts: they use it to read prompts of 256K tokens and more.
-
-The third is a search engine's trick: a coarse index, then a fine one.
+   needs no training. For L tokens the indexer's work goes from L scores to
+   L/128 + 1,024 · 128, so it pays only for long texts: LongCat uses it to read
+   prompts of 256K tokens and more.
 
 ## Build it: compressing the past
 
-**DeepSeek-V4** shortens the list itself. Every 4 tokens become one entry:
+DeepSeek-V4 shortens the list itself, by **compression**. Every 4 tokens become
+one entry:
 
     entry_i = Σ_t S_t ⊙ C_t,     t over block i and the block before it
 
 C_t is a projection of token t. S_t says how much of it to mix in: it is a
-softmax over the 8 tokens, taken **separately for each column**, so column 1 can
+softmax over the 8 tokens, taken *separately for each column*, so column 1 can
 come from one token and column 2 from another. The entry serves as key and value
 at once, for all heads. Then DSA's indexer picks 1,024 of these entries.
 
-This raises a question of cause and effect. An entry exists only when its block
-is finished. A token in the middle of a block that read its entry would see the
-future. So V4 reads finished blocks only, and keeps the last 128 tokens
-uncompressed to fill the gap.
+An entry exists only when its block is finished, so a token in the middle of a
+block that read its entry would be reading words not yet written. V4 reads
+finished blocks only, and keeps the last 128 tokens uncompressed, as a window,
+to fill the gap.
 
 <!-- figure: compress | Compression, with a window. The newest entry may end a few tokens back; the window covers what it misses. -->
 
@@ -374,22 +383,24 @@ only finished blocks: False  outputs that change: [ 8  9 10 11 12 13 14 15]
 entries for 16 tokens: (4, 8)
 ```
 
-Token 10 is in block 2, tokens 8 to 11. Done right, nothing before 10 changes.
-Done wrong, tokens 8 and 9 know about token 10 before it is written. In training
-such a model would score wonderfully, and in use it would fail. When a language
-model's loss looks too good, run this test.
+Token 10 is in block 2, tokens 8 to 11. Done right, nothing before 10 changes;
+done wrong, tokens 8 and 9 know about token 10 before it is written. In training
+such a model would score wonderfully (it gets to peek at the answer), and in use
+it would fail. My advice: when a language model's loss looks too good, run this
+test.
 
-V4 alternates this layer with a coarser one: blocks of 128 tokens, few enough to
-read them all without an indexer. Here is what one query reads in one layer:
+V4 alternates this layer with a coarser one, whose blocks of 128 tokens are few
+enough to read without an indexer. Here is what one query reads in one layer:
 
 <!-- figure: read-cost | Numbers read from the cache by one query, in one layer, computed from the models' config files. DeepSeek-V3 reads every token. The indexed designs read all the small index keys, then a fixed number of full entries. At 1K to 2K tokens V3.2's index costs more than it saves. -->
 
 At a million tokens, reading everything means 604 million numbers per query and
-layer. V3.2 reads 135 million, nearly all of them index keys. V4 reads 34
-million in one kind of layer and 4 million in the other. All the lines still
-rise with the length: these designs make the slope smaller, not zero.
+layer. V3.2 reads 135 million, nearly all of them index keys; V4 reads 34
+million in one kind of layer and 4 million in the other. Every line still rises
+with the length, though: these designs flatten the slope, and none gets it to
+zero.
 
-The newest one, DeepSeek-V4.1-Flash, goes on in the same directions: layers
+The newest, DeepSeek-V4.1-Flash, goes further in the same directions: layers
 share caches and choices in groups, and an early layer picks 16,384 candidates
 that the later ones search.
 
@@ -401,18 +412,17 @@ can be kept up to date:
     out = Σ_t v_t (k_t · q)  =  S q,     S = Σ_t v_t k_tᵀ
 
 S is one d × d matrix, however long the text is. This is **linear attention**.
-Writing is S ← S + v kᵀ, and reading is one matrix-vector product. You have used
-it already if you ran chapter 27's student: in Qwen3.5-0.8B, 18 of the 24 layers
-work this way, and every fourth is full attention.
+Writing is S ← S + v kᵀ, and reading is one matrix-vector product.
 
-The weakness is in the plus sign. Store a second value under the same name, and
-reading gives the sum of both. The **delta rule** first looks up what the memory
-says now, and writes only the difference:
+The weakness is in the plus sign. Store a second value under the same name (the
+same key), and reading gives the sum of both. The **delta rule** first looks up
+what the memory says now, and writes only the difference:
 
     S ← S + β (v − S k) kᵀ
 
-That is a step of gradient descent on ½‖S k − v‖², chapter 2's algorithm running
-inside the forward pass. Save as `python/mine/delta.py`:
+That is a step of gradient descent on ½‖S k − v‖² with learning rate β: chapter
+2's algorithm, running inside the forward pass of a model that is itself trained
+by it. Save as `python/mine/delta.py`:
 
 ```python
 import numpy as np
@@ -451,44 +461,62 @@ updates   add only   delta rule     (error when asked for each name's latest val
 ```
 
 Eight names get new values over and over. The sum gets worse with every write,
-because it never forgets. The delta rule's error levels off at 0.4. It isn't
-zero because the eight keys are random and overlap a little, so writing one
-disturbs the others. A full cache would make no such error: this is what a fixed
-size costs. **Gated DeltaNet**, the version in Qwen, adds a second number α
-between 0 and 1 that shrinks the whole memory first, S ← α S (I − β k kᵀ) + β v
-kᵀ. The model can then clear it when the subject changes.
+because it never forgets; the delta rule's error levels off at 0.4. Why not 0?
+The eight random keys overlap a little, so writing under one name smudges the
+others. A full cache would make no such error: the smudge is what a fixed size
+costs. **Gated DeltaNet**, the version in Qwen, adds a second number α between 0
+and 1 that shrinks the whole memory to α S before the delta rule is applied, so
+that the model can clear it when the subject changes:
 
-This is why the models mix: cheap layers with a fixed memory, and a full
-attention layer every so often that can look up the exact word.
+    S ← α S (I − β k kᵀ) + β v kᵀ
+
+This is why the models mix: cheap layers with a fixed memory, and every so
+often a full attention layer that can look up the exact word. Chapter 27's
+student, Qwen3.5-0.8B, has a fixed memory in 18 of its 24 layers, and every
+fourth layer is full attention.
 
 ## Two small parts
 
-**QK-norm.** Nothing stops q · k from growing during training. When scores get
-large, the softmax puts everything on one token and its gradient vanishes.
+**QK-norm.** Nothing stops q · k from growing during training, and when scores
+get large, the softmax puts everything on one token and its gradient vanishes.
 Normalizing q and k first (RMSNorm on each) bounds every score. Qwen3 does it,
 and V4 normalizes its queries and entries too.
 
 **Stretching RoPE.** A model trained on 4,096 positions has never seen the
-angles of position 100,000. **YaRN** slows the slow rotations down, so that long
-distances land on angles the model knows, and leaves the fast ones, which tell
-neighbours apart, as they are. Kimi K2's config has it with a factor of 32:
-4,096 · 32 = 131,072.
+angles of position 100,000. **YaRN** slows the slow rotations down (on chapter
+19's clock, the hour hand), so that long distances land on angles the model
+knows, and leaves the fast ones, which tell neighbours apart, as they are. Kimi
+K2's config has it with a factor of 32: 4,096 · 32 = 131,072.
 
 ## Which one is best?
 
-There is no single answer, because each one pays with something else:
+Each pays for its savings with something else. Here they are side by side on the
+chapter's two costs, for one layer:
 
-| design | cache per token | one query reads | gives up |
+| design | memory: the cache holds | reading: one new token reads | gives up |
 |---|---|---|---|
-| GQA | 2 · G · d_h | everything | some independence between heads |
-| MLA | d_c + d_r | everything | keys and values limited to a latent |
-| window + sinks | none beyond w | w | the middle |
-| DSA, LSA | MLA's, plus an index key | the index, then k entries | what the indexer misses |
-| compression | 1 entry per 4 or 128 tokens | fewer, coarser entries | detail within a block |
-| linear, delta | none | one matrix | exact recall |
+| MHA | 2 · H · d_h numbers per token | the whole cache | nothing (the reference) |
+| GQA, MQA | 2 · G · d_h or 2 · d_h per token | the whole cache | some independence between heads |
+| MLA | d_c + d_r per token | the whole cache | keys and values limited to a latent |
+| window + sinks | w tokens and the first few | the whole cache | the middle |
+| DSA, LSA | MLA's, plus an index key per token | the index, then 2,048 tokens | what the indexer misses |
+| compression | 1 entry per 4 or 128 tokens, and a window | an index, then 1,024 entries; or every entry | detail within a block |
+| linear, delta | one d × d matrix | the whole cache | exact recall |
 
-Be careful with the papers' own comparisons. Each team tests its design in its
-own model with its own data, and few are repeated by anyone else.
+Watch the middle columns as the text grows. GQA, MQA and MLA shrink memory and
+reading by the same factor, but both still grow with every token. Selection
+(DSA, LSA) leaves the cache as it is, or a little larger, and cuts the reading
+to small index keys plus a fixed number of entries. Compression turns L tokens
+into L/4 or L/128 entries. Only a window and a fixed-size memory stop both costs
+from growing, and they are also the two that forget. Notice that neither
+appears alone in this chapter: LSA and V4 keep a window beside what they
+select or compress, and Qwen3.5-0.8B puts full attention among its fixed-memory
+layers.
+
+As for the papers' own comparisons, I'd read them with care. Each team tests its
+design in its own model with its own data, and few of those tests are repeated
+by anyone else. Until they are, "it depends" is the honest answer to this
+section's title.
 
 ## Warm-ups
 

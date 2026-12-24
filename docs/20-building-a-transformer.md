@@ -11,9 +11,12 @@ Read it in either language; the two match node for node.
 - **Lean:** [`LeanGrad/Tape.lean`](../LeanGrad/Tape.lean) (from `silu` on); [`LeanGrad/Autodiff.lean`](../LeanGrad/Autodiff.lean); [`LeanGrad/Transformer.lean`](../LeanGrad/Transformer.lean) (`shapes`, `build`)
 - **Python:** [`python/src/leangrad/tape.py`](../python/src/leangrad/tape.py) (from `silu` on); [`python/src/leangrad/autodiff.py`](../python/src/leangrad/autodiff.py); [`python/src/leangrad/transformer.py`](../python/src/leangrad/transformer.py) (`shapes`, `build`)
 
+Chapter 19 drew the transformer. This chapter builds one from the tape's ops,
+checks it, and trains it on the most convenient text I had to hand: this book.
+
 ## The ops
 
-| op | math | its VJP |
+| op | maths | its VJP |
 |---|---|---|
 | `embed E ids` | row t = E[ids[t]] | `embedBack`: scatter-add g's rows into the rows they came from |
 | `rmsnorm a` | x / √(mean(x²) + ε), per row | `rmsnormBack`: r·g − r³·x·(g·x)/n |
@@ -23,19 +26,23 @@ Read it in either language; the two match node for node.
 | `silu a` | x·σ(x) | `siluBack`: g·σ(x)(1 + x(1 − σ(x))) |
 | `crossEntropy logits ids` | −log softmax(row)[ids[t]] | `crossEntropyBack`: (softmax − onehot)·g |
 
-Each has a CPU reference, a GPU kernel (row-wise ones use one workgroup per
+In the VJPs, g is the gradient arriving from above, s the softmax's output, n
+the length of a row, and r = 1/√(mean(x²) + ε) the factor by which RMSNorm
+multiplies a row.
+
+Each op has a CPU reference, a GPU kernel (row-wise ones use one workgroup per
 row; `rows.glsl`), and a gradient check in `lake exe check` and in the Python
-tests. The derivatives are hand-written ops, like `sigmoidBack`, rather than
-compositions of smaller ops: one kernel each, and numerically safe.
-Composing softmax from exp, sum and divide would overflow without the
-max-subtraction trick.
+tests. The derivatives are hand-written ops of their own, like `sigmoidBack`,
+instead of compositions of smaller ops, which makes each one a single kernel and
+lets it be numerically safe. (Softmax composed from exp, sum and divide would
+overflow without the max-subtraction trick.)
 
 ## Build it: a model that copies
 
-Before the full model, build the smallest one that shows what attention is for.
-The task: read 8 random tokens, then the same 8 again. The first half can't be
-predicted. The second half can, but only by looking back. Save as
-`python/mine/copycat.py`:
+Before the full model, I want the smallest one that shows what attention is
+*for*. The task is a memory game: read 8 random tokens, then the same 8 again.
+Nothing can predict the first half; the second half is predictable, but only
+to a model that looks back. Save as `python/mine/copycat.py`:
 
 ```python
 import sys
@@ -98,47 +105,51 @@ attention True   random half 2.25   repeated half 0.20
 ```
 
 Without attention the model is a bigram table, and it stays at the level of
-guessing on both halves, in fact a little worse. With one attention layer it
-still can't predict random tokens, of course, but the repeated half drops to
-0.20 nats, a probability of about 0.8 for the right token. Nobody told it that
-the pattern has length 8. It learned to look 7 positions back, which RoPE lets
-it express, because the score depends on the distance.
+guessing on both halves (a little worse, in fact). With one attention layer it
+still can't predict the random tokens, which is reassuring, but the repeated
+half drops to 0.20 nats, a probability of about 0.8 for the right token. Nobody
+told it that the pattern has length 8. It learned to look 7 positions back,
+something RoPE lets it express, because the score depends on the distance.
 
-Try other seeds before you believe a result like this. Over five seeds the
-repeated half ended at 0.20, 0.90, 0.25, 0.21 and 0.90: always far below
+Try other seeds before you believe a result like this; I tried five. The
+repeated half ended at 0.20, 0.90, 0.25, 0.21 and 0.90, always far below
 guessing, but two of the runs got only part of the way in 1,500 steps.
 
-A language model's ability to pick up a pattern from its prompt starts here: a
-name from the first paragraph can come back in the third because attention can
-fetch it.
+Small as it is, this is where a language model's knack for picking up a pattern
+from its prompt begins: a name from the first paragraph can come back in the
+third because attention can go back and fetch it.
 
 ## The full model
 
-`transformer.py` builds a Llama/Qwen-shaped model from those ops: embedding;
-then per block, RMSNorm → multi-head causal attention with RoPE → residual
-add, and RMSNorm → SwiGLU feed-forward → residual add; then RMSNorm → output
-layer → cross-entropy. One simplification: multi-head attention adds the
-heads' projected outputs instead of concatenating them, which is the same
-function without a concatenation op.
+`transformer.py` builds a Llama/Qwen-shaped model from those ops, in the order
+chapter 19 drew it: embedding; then per block, RMSNorm → multi-head causal
+attention with RoPE → residual add, and RMSNorm → SwiGLU feed-forward →
+residual add; then RMSNorm → output layer → cross-entropy. I allowed myself one
+simplification. Multi-head attention adds the heads' projected outputs instead
+of concatenating them, which computes the same function and saves writing a
+concatenation op.
 
-The default model: d = 64, 4 heads, 2 blocks, feed-forward 128, about 100k
-parameters, on sequences of 128 characters. Its tape has 338 nodes, which the
-planner turns into 296 dispatches on 97 dependency levels (so 96 barriers). The
-four heads of a block land on the same levels and run side by side.
+The default model has d = 64, 4 heads, 2 blocks and a feed-forward width of
+128, about 100k parameters in all, and it reads sequences of 128 characters.
+Its tape has 338 nodes, which the planner turns into 296 dispatches on 97
+dependency levels (so 96 barriers); the four heads of a block land on the same
+levels and run side by side.
 
 ## The checks before training
 
+Nothing gets trained until two checks pass:
+
 1. **Whole-model gradient check** on a tiny configuration (d = 8, 1 block,
-   6 tokens): every parameter entry, two forward passes each, against the
-   tape's gradients. Expect about 1e-10.
+   6 tokens): every parameter entry, two forward passes each (the central
+   differences of chapter 6), against the tape's gradients. Expect about 1e-10.
 2. **GPU against CPU** on the real configuration: loss and every gradient.
    Expect about 1e-7.
 
 ## Training, line by line
 
 This section reads `main` in `python/examples/transformer.py` from top to
-bottom. There is nothing to type: open the file next to it. The excerpts are
-the real code, with some lines and comments left out.
+bottom, and there is nothing to type: open the file next to the book and follow
+along. The excerpts are the real code, minus some lines and comments.
 
 ### From text to numbers
 
@@ -152,14 +163,18 @@ train, val = data[:split], data[split:]
 
 `corpus` joins this book, the Lean engine and the GPU kernels into one long
 string: about 356,000 characters, 164 of them distinct, when the results below
-were measured. `Chars` numbers the distinct characters, and `encode` turns the
-string into an array of those numbers. That array is the whole dataset. Nobody
-labels anything, because the right answer at every position is the character
-that comes next.
+were measured. The book has grown since, so your run will report a longer
+string and a few more distinct characters, and your losses won't match mine
+exactly. (The model you are about to train will, among other things, read this
+sentence.) `Chars` numbers the distinct characters (the
+character-level tokens of chapter 18), and `encode` turns the string into an
+array of those numbers. That array is the whole data set, and nobody had to
+label any of it: the right answer at every position is the character that
+comes next, which the text supplies for free.
 
-The last 10% is set aside as **validation** text. The model never trains on it,
-so its loss there says whether it learned something about text in general or
-only about the text it saw.
+The last 10% is set aside as validation text (chapter 1). The model never
+trains on it, so its loss there says whether it learned something about text in
+general or only about the text it saw.
 
 ### The parameters
 
@@ -168,8 +183,8 @@ cfg = tf.Config(vocab=len(chars.alphabet))
 params = tf.init(cfg, rng)
 ```
 
-The model is a dictionary of matrices filled with random numbers. Training
-changes those numbers and nothing else. This is all of them:
+The model is a dictionary of matrices filled with random numbers, and training
+changes those numbers and nothing else. Here is every one of them:
 
 | part | shapes | numbers |
 |---|---|---:|
@@ -180,13 +195,15 @@ changes those numbers and nothing else. This is all of them:
 | output layer | 64 × 164 | 10,496 |
 | **total** | | **102,912** |
 
-More than half of each block is feed-forward, not attention.
+More than half of each block is feed-forward. Attention gets the headlines, but
+not the most parameters.
 
 The size of the random numbers matters. `init` draws each matrix with a spread
 of 1/√rows, so that multiplying by it neither grows nor shrinks a typical
-vector. The matrices that write into the residual stream (`o` and `w2`) start
-smaller still, so at first the blocks barely disturb the stream, and gradients
-have a clear path through it.
+vector. (The embedding is looked up, not multiplied by, and gets a spread of 1.)
+The matrices that write into the residual stream (`o` and `w2`) start smaller
+still, so at first the blocks barely disturb the stream, and gradients have a
+clear path through it (chapter 19).
 
 ### One tape, compiled once
 
@@ -201,8 +218,8 @@ a tape, without computing anything. `grad` extends the tape with the backward
 pass (chapter 5). `Compiled` plans the whole tape as GPU work (chapter 13) and
 asks for the loss and one gradient per matrix.
 
-It happens once. The shapes never change, so every later step reuses the same
-plan with other numbers in its input buffers.
+And all of it happens once. The shapes never change, so every later step reuses
+the same plan with other numbers in its input buffers.
 
 ### One example is 128 examples
 
@@ -236,14 +253,14 @@ for _ in range(opts.batch):
         total[k] += g / opts.batch
 ```
 
-One window is a noisy sample of the text. It may be all comments, or all
+One window is a noisy sample of the text; it may be all comments, or all
 brackets. So a step runs 8 windows and averages their gradients. The tape only
-holds one window, so they run one after the other and the script adds up the
-results: **gradient accumulation**. The outcome is the same as with one tape
-eight times as large.
+holds one window, so the windows run one after the other while the script adds
+up the results, which is called **gradient accumulation**. The outcome is the
+same as with one tape eight times as large.
 
 Now `total` says, for each of the 102,912 numbers, which way the loss goes when
-that number grows. Two things happen before the script uses it.
+that number grows. Before the script uses it, it does two things to it.
 
 ```python
 if norm > 1.0:
@@ -259,11 +276,13 @@ warm = min(1.0, step / 30)
 lr = opts.lr * warm * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / opts.steps)))
 ```
 
-**The learning rate** changes during training. With the default settings:
+**The learning rate** changes during training: it warms up in a straight line
+over the first 30 steps, while a cosine takes it down to a tenth of its peak by
+the last step. With the default settings:
 
 | step | learning rate | why |
 |---:|---:|---|
-| 1 | 0.0001 | Adam's averages have seen one batch, so don't trust them yet |
+| 1 | 0.0001 | Adam's averages (chapter 21) have seen one batch, so don't trust them yet |
 | 30 | 0.0030 | the warmup is over: full speed |
 | 300 | 0.0017 | halfway down the cosine |
 | 600 | 0.0003 | small steps, to settle instead of bouncing around a minimum |
@@ -274,31 +293,37 @@ GPU at the start of every step. Chapter 21 builds Adam and explains what it is
 for. Until then, read it as gradient descent (chapter 2) that picks a sensible
 step size for each parameter.
 
-That is the whole algorithm: cut windows, run the tape, average, clip, step.
-Nothing in it mentions words, spelling or syntax. Whatever the model knows
-about those at the end, it found because it lowered the loss.
+And that is the whole algorithm: cut windows, run the tape, average, clip, step.
+Nothing in it mentions words, spelling or syntax; whatever the model knows
+about those at the end, it found on its own, because knowing them lowered the
+loss.
 
 600 steps of 8 windows of 128 characters are 614,400 predictions, so the model
 sees each character of the training text about twice on average.
 
 ### Reading the loss
 
-**Before training** you can predict it. Uniform guessing costs ln 164 = 5.10
-nats, yet step 0 below shows 5.60, which is *worse* than guessing. The random
-model doesn't guess uniformly. Its scores are random numbers of about unit
-size, so it has strong opinions, and they are wrong. For normally distributed
-scores with variance 1, that costs about ½ nat extra: 5.10 + 0.50 = 5.60. If
-your own model starts far above such an estimate, look for a bug in the
-initialization before you train anything.
+**Before training** you can predict the loss, and it is worth the minute it
+takes. Uniform guessing costs ln 164 = 5.10 nats, yet
+step 0 below shows 5.60, which is *worse* than guessing. The random model
+doesn't guess uniformly. Its scores are random numbers of about unit size, so
+it starts out with strong opinions, and they are wrong. For normally distributed
+scores with variance 1, that costs about ½ nat extra: 5.10 + 0.50 = 5.60.
+(The loss is −z_y + log Σ_j e^(z_j), as in chapter 17. The right character's
+score z_y is 0 on average. The sum has 164 terms, and for such scores the
+average of e^z is e^½, so the sum is about 164 · e^½ and its logarithm about
+ln 164 + ½.) If your own model starts far above such an estimate, look for a
+bug in the initialization before you train anything.
 
 **During training**, the two columns measure different things. The training loss
 comes from the 8 windows of that step alone, before its update. The validation
 loss averages 20 random windows of the held-out text, after it. Both jump
-around. Compare trends, not neighbouring rows.
+around, so compare trends rather than neighbouring rows.
 
-**To make a loss concrete**, turn it back into a probability: e^(−loss). At
-5.10 the right character gets 0.6% on (geometric) average, and at 2.71 it gets
-6.6%, eleven times as much.
+**To make a loss concrete**, turn it back into a probability: e^(−loss). The
+loss is an average of −log p, so this is the *geometric* average of the
+probabilities: the average taken over their logarithms. At 5.10 the right
+character gets 0.6% on average, and at 2.71 it gets 6.6%, eleven times as much.
 
 ### Writing with it
 
@@ -313,13 +338,14 @@ for those scores, draw one character from them, append it, and ask again. The
 script does this 400 times, starting from `-- `, a Lean comment.
 
 The **temperature** divides the scores before the softmax. Below 1, likely
-characters become likelier still and odd ones rarer. At 0.8 the model is a
-little more careful than what it learned.
+characters become likelier still and odd ones rarer, so at 0.8 the model is a
+little more careful than what it learned (which, for a model this small, is a
+kindness to the reader).
 
 The tape has a fixed length, so the script fills the unused positions after the
-text with zeros. The causal mask makes them harmless: the row being read can't
-see them. It is wasteful, though. Every new character recomputes the whole
-window, and chapter 22 is about not doing that.
+text with zeros. The causal mask makes them harmless, since the row being read
+can't see them. It is wasteful, though: every new character recomputes the
+whole window, and chapter 22 is about not doing that.
 
 ## Results
 
@@ -341,21 +367,21 @@ window, and chapter 22 is about not doing that.
 | 600 | 2.409 | 2.713 |
 
 The training text is this book, so every edit to the book changes these
-numbers, and yours will differ. Adding the walkthrough above, about 9,000
-characters, moved the validation losses by up to 0.2, and the last one from
-2.71 to 2.77.
+numbers, and yours will differ. The table was measured before the walkthrough
+in this chapter was written. Adding it, about 9,000 characters, moved the
+validation losses by up to 0.2, and the last one from 2.71 to 2.77.
 
-Guessing uniformly over 164 characters costs ln 164 = 5.10 nats; the model ends
-at 2.71 (perplexity 15 instead of 164), so it has learned real structure. Two
-things to notice. The validation loss jumps by up to 0.15 between rows, and
-each is an average over only 20 random windows, so don't read much into one
-step. And it stays well above the training loss. That isn't only overfitting:
-the validation text is the *last* 10% of the corpus, which is nearly all GLSL
-kernels, while the model trained mostly on English prose and Lean. It is being
-tested on a language it has hardly seen. Holding out every tenth block of 1,000
-characters instead (exercise 5) brings the final validation loss from 2.68 to
-2.43. A sample at temperature 0.8 shows the level: word-like fragments and code
-punctuation, no meaning yet.
+The model ends at 2.71 nats, against 5.10 for guessing (perplexity 15 instead
+of 164), so it has learned real structure. The validation loss jumps by up to
+0.15 between rows, so don't read much into any one step. More interesting is
+that it stays well above the training loss, and that isn't only overfitting.
+The validation text is the *last* 10% of the corpus, which is nearly all GLSL
+kernels, while the model trained mostly on English prose and Lean: it is being
+examined in a language it has hardly studied. Holding out every tenth block of
+1,000 characters instead (exercise 5) brings the final validation loss from
+2.68 to 2.43. A sample at temperature 0.8 shows where it stands, with word-like
+fragments, code punctuation, and no meaning yet. (Be fair to it. It has read
+the book about twice.)
 
     -- Tach prot leation. For the mone the net on a a = thing i p
 
@@ -380,7 +406,8 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-20)
    to the embeddings). Compare validation loss.
 3. Increase d to 128 and blocks to 4. What happens to tokens/s, and why
    (chapter 16's last point)?
-4. Add dropout (exercise: what is its VJP?) and watch the train/validation gap.
+4. Add dropout: during training, set a random fraction of the activations to 0
+   and scale up the rest. What is its VJP? Watch the train/validation gap.
 5. Make the validation text fair: in `main`, hold out every tenth block of
    1,000 characters instead of the last 10%. Do you get our 2.43? How much of
    the gap between the two losses is left, and what is that part?

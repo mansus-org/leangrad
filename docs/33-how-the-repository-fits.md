@@ -1,6 +1,8 @@
 # 33. How the repository fits together
 
-Follow one training step of the perceptron through every layer:
+The chapters so far took the repository apart, one piece at a time. This one
+puts it back together. Follow one training step of the perceptron through
+every layer of the code:
 
 1. `Examples/Perceptron.lean` builds a tape with the builders in
    `LeanGrad/Tape.lean`, then appends the backward pass with `grad`
@@ -23,8 +25,9 @@ Follow one training step of the perceptron through every layer:
 ## The same engine twice
 
 Python mirrors steps 1 to 5 file for file, driving the same C runtime through
-ctypes. That's why Lean and Python print identical numbers. Read whichever you
-prefer; if one is unclear, look the same function up in the other:
+ctypes, which is why Lean and Python print identical numbers. Read whichever
+you prefer. When a line puzzles you in one language, look the same function up
+in the other; often it is plainer there:
 
 | Lean | Python | chapter |
 |---|---|---|
@@ -42,24 +45,56 @@ prefer; if one is unclear, look the same function up in the other:
 | [`Examples/Check.lean`](../Examples/Check.lean) | [`python/tests/test_engine.py`](../python/tests/test_engine.py) | 6 |
 
 Names differ only in style: `matTvec` is `mattvec`, `lowerGroup` is
-`lower_group`, `numericGrad` is `numeric_grad`. Three things look different.
-Lean's builders run in a monad that carries the tape, where Python's are methods
-of a `Tape` object. Lean's `Op` is a type with one case per operation, where
-Python's is a string with arguments. And `group?` and `Plan.ofTape` are plain
-`group` and `plan`.
+`lower_group`, `numericGrad` is `numeric_grad`. The real differences are few.
+Lean's builders run in a monad that carries the tape (chapter 31), where
+Python's are methods of a `Tape` object; Lean's `Op` is a type with one case
+per operation, where Python's is a string with arguments; and `group?` and
+`Plan.ofTape` become plain `group` and `plan` (Python doesn't allow a `?` in a
+name).
 
 On top of the engine, `leangrad/transformer.py` builds a language
 model and `leangrad/infer.py` generates with it, while `python/llm/` does the
 same with real models and real tools.
 
-The checks run at three levels:
-- every op: `lake exe check`, `uv run --group test pytest`;
-- the perceptron and transformer examples check their gradients and GPU
-  results against the CPU before training, and the decoder checks itself
-  against the training tape;
-- the benchmarks `gemm.py` and `perceptron.py` check their results against
-  numpy and PyTorch before timing (`fusion_slots.py` and `decode.py` time
-  kernels that the other checks cover).
+## The whole tree
+
+The training step above never leaves `Examples/`, `LeanGrad/` and `gpu/`. The
+rest of the tree is bigger, and here it all is, with what each top-level
+directory holds and the chapters that use it. Each directory, or the folder
+above it, has a README that says what is inside and where to start, and the
+readme at the root has the same map, in case you lose this page.
+
+| directory | what it holds | chapters |
+|---|---|---|
+| `LeanGrad/` | the engine in Lean: tape, autodiff, CPU reference, gradient check, GPU planner, fusion, the two backends, and a small transformer | 4 to 6, 11, 13, 15, 20, 31 |
+| `Examples/` | the programs that run the Lean engine: `Perceptron.lean` (the whole pipeline on one model) and `Check.lean` (every op, checked) | 1 to 15 |
+| `gpu/` | the Vulkan runtime in C (`tape_vk.c`), the glue that lets Lean call it and Kompute, and every kernel, in GLSL (`kernels/`); Lean and Python share the runtime and the kernels | 11, 12, 15, 16, 20, 22 |
+| `python/src/leangrad/` | the same engine in Python, file for file, plus `transformer.py` and `infer.py` | 4 to 6, 11, 13, 15, 20, 22 |
+| `python/examples/` | programs that run the Python engine: the perceptron, and the transformer's training, generation and GRPO | 1 to 15, 20, 22, 25 |
+| `python/bench/` | the benchmarks: the perceptron step against PyTorch, the fused kernel's launch sizes, matrix products, and where a generated token's time goes | 14 to 16, 22 |
+| `python/llm/` | real models, with PyTorch and llama.cpp: data cleaning, distillation and fine-tuning, verifiable rewards, the System One model, LoRA and quantization | 26 to 30 |
+| `python/tests/` | the pytest checks: every op, the fusion pass, rewards and calibration, data cleaning, LoRA, quantization, and the answers to the warm-ups | 6, 26 to 30 |
+| `docs/` | this book: the chapters, the answers, the glossary, and how the book was checked | |
+| `site/` | the programs that turn `docs/` and the code into the website, the PDF and the EPUB, with their figures, styles and fonts | |
+| `nix/` | the Nix recipe for Kompute and its patch; everything else in the environment comes straight from nixpkgs | 11, 32 |
+
+At the root, `lakefile.lean` builds the Lean library, the kernels and the C
+runtime (chapter 31), and `shell.nix` describes the environment (chapter 32).
+`python/pyproject.toml` lists the Python packages, and `python/uv.lock` pins
+their versions. Your own programs go in `python/mine/`, which git ignores, so
+your experiments can be as untidy as they need to be.
+
+## Three levels of checks
+
+I run the checks at three levels. Each works at a larger scale than the one
+before, and none of them catches everything (if one did, I would only need
+that one):
+
+| level | what runs | what it catches | what it can't catch |
+|---|---|---|---|
+| every op | `lake exe check`, `uv run --group test pytest` | a wrong VJP rule (each op's gradient against central differences) and a wrong kernel (each op's GPU results, forward and backward, against the CPU) | mistakes that only appear at large sizes or when ops combine: each op is checked alone, on tensors of a few rows and columns |
+| whole programs | the perceptron and transformer examples check their gradients and GPU results against the CPU before training; the decoder checks itself against the training tape | mistakes in how the ops fit together at the sizes the programs use: the plan, fusion, the decoder's cache and its packed weights | whether training works, because they check before it starts (the losses printed during training tell you that); and the transformer and the decoder print their errors without stopping, so read them |
+| benchmarks | `perceptron.py` checks every engine's gradients against PyTorch's before timing it, and won't time one that disagrees; `gemm.py` times first, then prints the tiled kernel's error against numpy next to its speed | a kernel that got faster by computing something else, at the sizes being timed (`gemm.py` only reports it, so read its last column) | `fusion_slots.py` and `decode.py` check nothing themselves: they time kernels that the other checks cover |
 
 ## Build it: follow one operation
 
@@ -82,8 +117,8 @@ python/src/leangrad/tape.py
 ```
 
 Open them in the order of the steps above and say in one sentence what each
-does with it. If you can, you know the codebase. If one of them surprises you,
-that's the file to read next.
+file does with it. If you can do that for all ten, you know this codebase.
+If one of them surprises you, that's the file to read next.
 
 ## Exercises
 

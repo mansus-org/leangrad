@@ -1,7 +1,7 @@
 # How this book was checked
 
 The factual claims in this book and in the code's comments were checked twice
-in December 2026, with two kinds of evidence:
+in December 2026, with two kinds of evidence. For each kind of claim:
 
 - **Claims about the code**: read in the code, then confirmed by running it
   (printed plans, counts, results).
@@ -13,24 +13,24 @@ in December 2026, with two kinds of evidence:
   (`vulkaninfo`), a model's configuration file, a file's own metadata, the
   installed library's source, or an independent measurement.
 - **Statements from the literature**: from the original paper. Every
-  arXiv and DOI reference was resolved through the arXiv API (104 papers) or
-  Crossref (29 DOIs) and its title compared, and every web page by its title.
+  arXiv and DOI reference was resolved through the arXiv API (106 papers) or
+  Crossref (29 DOIs) and its title compared; every web page was checked by its
+  title.
 - **The programs you type** (`python/mine/`): run when the chapter was
   written, then copied back out of the finished text and run again. All of
   them print what the book prints, except the timings of `speed.py` and `stride.py`, which
   vary as chapter 14 describes.
-
 - **The answers to the warm-ups** (`docs/answers.md`): worked out by hand, then
   compared with the interpreter sessions printed next to them, which
   `python/tests/test_answers.py` runs. An answer in words has no such check.
 
 Textbook mathematics (definitions, the chain rule, Brent's bound, Amdahl's law)
-is the exception. We derived it or computed examples of it, and the books and
-papers under *Further reading* cover it, but we didn't look up every such
+is the exception. I derived it or computed examples of it, and the books and
+papers under *Further reading* cover it, but I didn't look up every such
 sentence in them.
 
 A few facts are a single constant or name read straight from the code, with
-no run that shows them; those rows say so ("none" in the second column). One
+no run that shows them; those rows say so ("none" in the check 2 column). One
 hardware fact had a single publisher; its row says so too.
 
 The machine: AMD Ryzen AI Max+ 395 with its Radeon 8060S, Mesa 26.1.8 (RADV),

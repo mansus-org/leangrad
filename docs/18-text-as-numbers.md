@@ -1,7 +1,9 @@
 # 18. Text as numbers
 
-A language model predicts the next piece of text. To compute with text, we
-cut it into **tokens** and number them.
+A language model predicts the next piece of text, but a computer can only do
+arithmetic on numbers. So the first job is to cut the text into **tokens** and
+give each one a number. The set of all the tokens a model knows is its
+**vocabulary**, and this book uses two kinds:
 
 - **Character-level** (chapter 20's tiny model): each character is a token; the
   vocabulary is the ~164 distinct characters of this repository.
@@ -11,7 +13,8 @@ cut it into **tokens** and number them.
 
 ## Build it: a tokenizer
 
-BPE is short enough to write in full. Save as `python/mine/bpe.py`:
+BPE is short enough to write in full, and writing it takes away most of its
+mystery. Save as `python/mine/bpe.py`:
 
 ```python
 from collections import Counter
@@ -77,18 +80,20 @@ $ uv run mine/bpe.py
 ['the ', 'da', 't', 'e ', 'is ', 'r', 'e', 'a', 'd']
 ```
 
-What this text says often becomes one token. The new sentence still works:
-"date" isn't in the vocabulary, so it falls apart into `da`, `t`, `e `. Nothing
-is ever unknown, only longer.
+Whatever this text says often ends up as a single token; the merges have, in
+effect, memorized `the tape is `. The new sentence still works, though. "date"
+isn't in the vocabulary, so it falls apart into `da`, `t`, `e `, and that is the
+whole bargain of BPE: nothing is ever unknown, only longer.
 
-Real tokenizers don't merge across word boundaries as ours does. And the model
-never sees letters, only token numbers, which is why language models have trouble
-counting the letters in a word.
+Real tokenizers don't merge across word boundaries the way ours does. (A token
+like `the tape is ` would never survive in one.) And the model never sees
+letters at all, only token numbers, which is why language models have trouble
+counting the letters in a word: nobody ever showed them the letters.
 
 ## Bytes, and how many merges
 
-Two things separate this toy from a real tokenizer: where it starts, and how
-long it goes on. Save as `python/mine/vocab.py`:
+Our toy differs from a real tokenizer in where it starts and in how long it
+goes on, and one program can show both. Save as `python/mine/vocab.py`:
 
 ```python
 import pathlib
@@ -112,72 +117,80 @@ It learns merges on this book, so your numbers will move as the book does:
 
 ```
 $ uv run mine/vocab.py
-43,118 characters to learn from
+48,060 characters to learn from
     0 merges: 1.00 characters per token, 1.00 on other text
-  100 merges: 1.58 characters per token, 1.56 on other text
-  300 merges: 2.03 characters per token, 1.91 on other text
- 1000 merges: 2.94 characters per token, 2.41 on other text
-the longest without punctuation: ['the teacher ', 'the gradient ', '            cas', '            case ', 'the best learning rat']
+  100 merges: 1.59 characters per token, 1.57 on other text
+  300 merges: 2.04 characters per token, 1.94 on other text
+ 1000 merges: 2.94 characters per token, 2.45 on other text
+the longest without punctuation: ['learning rat', 'outer product', 'the gradient ', '            ca', '            case ']
 e in bytes: [101]
 é in bytes: [195, 169]
 € in bytes: [226, 130, 172]
 ```
 
 **Where to start.** Start from characters, and a character that wasn't in the
-training text has no token at all. Unicode has over 150,000 of them, so a table
-of all isn't attractive either. But every text is stored as *bytes*, and there
-are only 256 of those. **UTF-8** writes the English letters as one byte each,
-`é` as two, `€` as three, and an emoji as four. Start from the 256 bytes, and
-any text in any language can be written down, whatever the merges. The bill is
-uneven, though. Merges follow the training text, so a language that was rare in
-it stays in small pieces, and the same sentence costs its speakers several times
-as many tokens.
+training text has no token at all; a table of every character there is would be
+no better, since Unicode has over 150,000 of them. But every text is stored as
+*bytes*, and there are only 256 of those. **UTF-8** writes the English letters
+as one byte each, `é` as two, `€` as three, and an emoji as four. Start from the
+256 bytes, and any text in any language can be written down, whatever the
+merges. The bill is uneven, though. Merges follow the training text, so a
+language that was rare in it stays in small pieces, and the same sentence costs
+its speakers several times as many tokens.
 
 **How long to go on.** Each merge makes texts shorter, and each helps less than
-the one before. The last column is the honest one: on a chapter the merges were
-not counted on, 1,000 of them give 2.41 characters per token, not 2.94. The
-final merges learned this text, not English (`the best learning rat`). It is
-overfitting, in a tokenizer.
+the one before. The last column is the honest one, because it measures a
+chapter the merges were never counted on: there, 1,000 of them give 2.45
+characters per token instead of 2.94. The final merges learned this text rather
+than English (`learning rat` is no animal I know of, only "learning rate" one
+letter short).
+It is overfitting, in a tokenizer.
 
-A longer vocabulary has a price at both ends of the model. Every entry needs a
-row in the embedding table. For Qwen3.5-0.8B that is 248,320 × 1,024, or 254
-million numbers, a third of the whole model. And every prediction needs one
-score per entry. Against that stands everything in between, which runs once per
-*token*: half the tokens is half the work, and twice as much text in the same
-context.
+Why not keep merging, then? Because a larger vocabulary has a price at both
+ends of the model. Every entry needs a row in the embedding table (next
+section), and for Qwen3.5-0.8B that is 248,320 × 1,024, or 254 million numbers,
+a third of the whole model. And every prediction needs one score per entry.
+Against that stands everything in between, which runs once per *token*: half
+the tokens is half the work, and twice as much text in the same context (the
+stretch of tokens the model reads at once).
 
-**Special tokens** are entries that no text can produce: end of document, start
-of a chat message, end of one. They are how structure gets into a row of
-numbers. Chapter 27 shows the ones a chat model uses.
+Finally, a vocabulary has a few **special tokens**, entries that no text can
+produce: end of document, start of a chat message, end of one. They are how
+structure gets into what is otherwise one long row of numbers, and chapter 27
+shows the ones a chat model uses.
 
 ## From token to vector, and back
 
-A model can't do arithmetic on token *numbers* (token 51 isn't "more" than
-token 50). So the first layer, the **embedding**, looks each token up in a
-table E of shape [vocabulary, d] and replaces it with a learned vector of d
-numbers (d = 64 for the tiny model, 1,024 for Qwen3.5-0.8B).
+A token number is only a name. Token 51 isn't "more" than token 50 in any
+useful sense, and a model that did arithmetic on the numbers themselves would
+be doing numerology. So the first layer, the **embedding**, looks each token up
+in a table E of shape [vocabulary, d] and replaces it with a learned vector of
+d numbers (d = 64 for the tiny model, 1,024 for Qwen3.5-0.8B).
 
-This is the same `embed` as in chapter 17's bigram table. There, a row held the
-logits of the next character. Here it holds d numbers whose meaning
-the model invents, for the following layers to read.
+It is the same `embed` as in chapter 17's bigram table, with a new job. There, a
+row held the logits of the next character; here it holds d numbers whose
+meaning the model invents for itself, for the following layers to read.
 
-What will the d numbers mean? Nobody says. Training moves two rows closer when
-the model does better treating their tokens alike, so tokens that are used alike
-end up pointing in similar directions. Chapter 3's cosine measures it. The
-output layer works the same way, read backwards: the logit of a token is the dot
-product of the model's last vector with that token's row of weights. Predicting
-is *pointing at* the next token. Many models, for this reason, use one table for
-both jobs.
+What will those d numbers mean? Nobody decides. Training moves two rows closer
+whenever the model does better by treating their tokens alike, so tokens that
+are used alike end up pointing in similar directions, which chapter 3's cosine
+can measure. The output layer works the same way, read backwards: the logit of
+a token is the dot product of the model's last vector with that token's own
+vector of weights, so predicting is *pointing at* the next token. Many models,
+for this reason, use one table for both jobs.
 
 The last layer produces one logit per vocabulary entry, and softmax makes them
-probabilities (chapter 17). In code, subtract the maximum score first. It
-cancels in the fraction, and avoids overflow.
+probabilities (chapter 17). In code, subtract the largest score from all of
+them first: it cancels in the fraction, as chapter 17 showed, and it keeps the
+exponentials from overflowing (chapter 6).
 
-The training loss is the cross-entropy, averaged over positions. Uniform
-guessing over V tokens costs log V: 5.10 nats for the tiny model's 164
-characters. **Perplexity** is e^(cross-entropy): "as uncertain as choosing
-uniformly among this many tokens". The gradient, softmax minus one-hot, is
-computed in one kernel (`cross_entropy.comp`).
+The training loss is the cross-entropy, averaged over positions, and it comes
+with a yardstick. Uniform guessing over V tokens gives each one 1/V, so every
+token costs −log(1/V) = log V: 5.10 nats for the tiny model's 164 characters.
+**Perplexity**, e^(cross-entropy), turns a loss back into a head count: "as
+uncertain as choosing uniformly among this many tokens", because a uniform
+guess among k tokens costs log k, and e^(log k) = k. The gradient, softmax
+minus one-hot, is computed in one kernel (`cross_entropy.comp`).
 
 <!-- figure: lm | From text to a loss. Characters become token ids, ids become embedding rows, the model turns them into one logit per vocabulary entry, softmax makes probabilities, and the loss is −log of the probability given to the right next character. -->
 
@@ -200,9 +213,8 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-18)
 2. `learn` counts all pairs again in every round. How does its running time grow
    with the length of the text and the number of rounds? What would you keep
    between rounds to avoid it?
-3. Encode the text with the bigram model of chapter 17 on top of your tokens
-   instead of characters. Why can't you compare the two losses directly? What
-   should you divide by?
+3. Fit the bigram model of chapter 17 to your tokens instead of characters.
+   Why can't you compare the two losses directly? What should you divide by?
 
 ## Further reading
 

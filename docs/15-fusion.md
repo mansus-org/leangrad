@@ -13,23 +13,26 @@ Read it in either language; the two match node for node.
 ## Why
 
 One training step reads the 512 MiB matrix X twice, forward in `X·w` and
-backward in `Xᵀg`, and that's the whole cost. Everything between the two is
-per-row arithmetic on vectors of length B, under 1% of the bytes. The only way
-to go faster is to read X **once**.
+backward in `Xᵀg` (g is the gradient that comes back to `X·w`, one number per
+row), and that's the whole cost. Everything between the two is per-row
+arithmetic on vectors of length B, the number of rows: under 1% of the bytes.
+Chapter 8's arithmetic leaves exactly one way to go faster, which is to read X
+**once**.
 
-Row r of the forward needs only row r of X. Row r's contribution to the
-backward, g_r·X[r], needs only row r of X and the scalar g_r. And g_r depends
-only on row r's z_r = X[r]·w through **row-local** operations
-(`σ(z_r + b) − y_r`, …). So one kernel can load row r, compute z_r, run the
-row-local nodes on scalars to get g_r, and add g_r·X[r] into Xᵀg while the row
-is still in registers.
+Is that allowed? Look at what each row needs. Row r of the forward needs only
+row r of X. Row r's contribution to the backward, g_r·X[r], needs only row r
+of X and the scalar g_r. And g_r depends only on row r's z_r = X[r]·w, through
+**row-local** operations (`σ(z_r + b) − y_r`, …). So one kernel can load row r,
+compute z_r, run the row-local nodes on scalars to get g_r, and add g_r·X[r]
+into Xᵀg while the row is still in registers. Each row is picked up once, used
+twice, and put down for good.
 
 <!-- figure: fusion | Why fusion halves the time of this step. Unfused, X is read by the forward matvec and again by the backward mattvec. Fused, each row is read once and everything between the two reads happens in registers. -->
 
 ## Fusion in general
 
-Ours is one case of a transformation that every array compiler does. It comes in
-two kinds:
+Ours is one case of a transformation that every array compiler does, and it
+comes in two kinds:
 
 - **Vertical**: a kernel and the one that reads its result become one. The
   result in between never goes to memory. `d = z − y` followed by `d · d` is the
@@ -52,15 +55,16 @@ reaches entry r, is everything entry r needs already known?**
 | `X·w` | row-local work, then `Xᵀg` | yes: g_r needs only row r |
 | `Xᵀg` | anything that uses the result | no: every entry depends on all rows |
 
-The second and last rows are the walls. A sum over all rows can *end* a fused
-group, never sit in its middle. Softmax is such a wall inside attention, and it
-takes a new algorithm to get past it (chapter 34, item 3).
+The third and the last rows are the walls. A sum over all rows can *end* a
+fused group, but it can never sit in its middle. Softmax is such a wall inside
+attention, and getting past it takes a new algorithm (chapter 34, item 3).
 
-When is it *worth* it? Fusion saves memory traffic, and pays with registers. A
-larger body keeps more values alive, so fewer subgroups fit (chapter 10), and at
-some point the values spill to memory, which is what you wanted to avoid. A
-compiler therefore needs a limit. Ours is simple: one matrix, up to 1,024
-columns, and only operations it knows.
+When is it *worth* it? Fusion saves memory traffic and pays for it in
+registers. A larger kernel body keeps more values alive, so fewer subgroups fit
+(chapter 10), and at some point the values *spill*: the compiler runs out of
+registers and parks them in memory, which is exactly the traffic you were
+trying to avoid. So a compiler needs a limit. Mine is crude but honest: one
+matrix, up to 1,024 columns, and only operations it knows.
 
 ## Finding regions on the tape (`Fusion.group?`)
 
@@ -70,8 +74,8 @@ columns, and only operations it knows.
 anchor), `grow` walks forward over the tape:
 
 - A node joins the group (becomes a **member**) if it reads the matvec's
-  result, is element-wise on shape [rows], and reads nothing else that depends
-  on the matvec. The last condition is what makes one pass enough: a member
+  result (directly or through other members), is element-wise on shape
+  [rows], and reads nothing else that depends on the matvec. The last condition is what makes one pass enough: a member
   can't wait for a sum over all rows.
 - `sum` of a member becomes a **sum the pass produces** (partials per
   subgroup).
@@ -107,45 +111,50 @@ sum1 += r11                → db
 g = r11                    → dw += g · X[row]
 ```
 
-Dispatches drop from 18 to 7 and barriers from 8 to 4. And X is read once.
+Dispatches drop from 18 to 7 and barriers from 8 to 4, and (the point of the
+whole exercise) X is read once.
 
 ## Making it fast: three measured steps
 
-The first version interpreted the program from a GPU buffer. It was correct and
-**disappointing: 3.80 ms, 141 GB/s**, against 5.59 ms unfused in the same run.
-That's faster, but not the 2× the analysis promised.
+My first version was an interpreter: the kernel read the row program from a
+GPU buffer and executed it instruction by instruction, for every row. It was
+correct and **disappointing: 3.80 ms, 141 GB/s**, against 5.59 ms unfused in
+the same run. Faster, yes, but well short of the 2× the analysis had promised.
 
 **Step 1: read the machine code.** `RADV_DEBUG=shaders` dumps every kernel's
-ISA. `rowfused` was 3,607 instructions, 654 of them `s_cmp_lt_i32`. Every
-`reg[x]` with `x` read from memory became a binary search over 32 registers,
-and scalar registers spilled. A GPU has no cheap indirect register access.
-"Interpreter overhead" here means a branch tree on every operand.
+machine code (its ISA, the GPU's instruction set). `rowfused` was 3,607
+instructions, 654 of them `s_cmp_lt_i32`, an integer "less than" comparison.
+Why so many comparisons? Every `reg[x]` with `x` read from memory had become a
+binary search over 32 registers, and scalar registers spilled. A GPU can't
+cheaply pick a register by an index it only learns at run time, so
+"interpreter overhead" here means a branch tree on every operand.
 
 **Step 2: specialization constants.** The program moved into the pipeline's
-**specialization constants**: values the driver treats as compile-time
+specialization constants (chapter 11), which the driver treats as compile-time
 constants when it builds the pipeline. `[[unroll]]` plus constant opcodes and
 indices lets the driver's compiler (NIR/ACO) fold every `switch` and turn
 `reg[]` into plain registers. That's 777 instructions with no spills, 3.48 ms
-and 154 GB/s. It is partial evaluation: an interpreter specialized to its
-program is a compiler (Futamura's first projection). Each new program
-compiles one new pipeline; the runtime caches pipelines by (kernel,
-constants).
+and 154 GB/s. There is an old idea hiding here, partial evaluation: an
+interpreter specialized to its program is a compiler (Futamura's first
+projection), a pleasingly grand name for what a few constants and an
+`[[unroll]]` bought. Each new program compiles one new pipeline; the runtime caches
+pipelines by (kernel, constants).
 
 **Step 3: launch size.** Each subgroup loops over its share of the rows
 (grid-stride) and writes one slot of partial results, which `segsum` adds up.
-So the number of subgroups (`fusedSubgroups`) is a knob. A sweep at
-131072 × 1024 (`uv run bench/fusion_slots.py`):
+So the number of subgroups (`fusedSubgroups`) is a knob, and I swept it at
+131,072 × 1,024 (`uv run bench/fusion_slots.py`):
 
 | subgroups | 128 | 256 | 384 | 448 | **512** | 576 | 640 | 768 | 1024 | 2048 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | ms/step | 5.32 | 3.31 | 2.74 | 2.69 | **2.69** | 2.75 | 2.81 | 2.80 | 3.27 | 3.08 |
 
-Too few subgroups and memory sits idle. Too many and the time climbs again.
-Each subgroup holds about 60 vector registers, so only so many fit on the GPU
-at once. The extras wait for a second round (the **tail effect**), and every
-extra slot is more work for `segsum`. 512 sits at the bottom of the valley:
-**2.6 to 2.7 ms, about 200 GB/s of X**, about 2.1× the unfused plan. Chapter 14
-has the full table.
+With too few subgroups, memory sits idle (not enough reads in flight,
+chapter 9). With too many, the time climbs again: each subgroup holds about
+60 vector registers, so only so many fit on the GPU at once, the extras wait
+for a second round (the **tail effect**), and every extra slot is more work
+for `segsum`. 512 sits at the bottom of the valley: **2.6 to 2.7 ms, about
+200 GB/s of X**, about 2.1× the unfused plan. Chapter 14 has the full table.
 
 **A cautionary tale from this step.** My first sweep had a cliff right past
 512 (576 subgroups: 2.91 ms). I then gave `segsum` 8 threads per column
@@ -153,14 +162,15 @@ instead of 1, re-ran the sweep, and saw no change, so I concluded the second
 pass didn't matter. In fact the build had never recompiled the C runtime:
 Lake didn't know the runtime embeds the kernels (`fileTraces` in
 `lakefile.lean` fixes that). With the new `segsum` really running, the cliff
-flattened (576: 2.91 → 2.75 ms). Two lessons. Make sure the code you measure
-is the code you changed. And a result that seems to show "no effect"
-deserves as much suspicion as a surprising one.
+flattened (576: 2.91 → 2.75 ms). I took two lessons from it. Make sure the
+code you measure is the code you changed. And treat a result that seems to
+show "no effect" with as much suspicion as a surprising one; it is just as
+capable of lying, and much less likely to get checked.
 
 ## Build it: fuse `tanh`
 
-Take a neuron with your `tanh` in place of the sigmoid. Save as
-`python/mine/tanh_neuron.py`:
+Time to teach the compiler something. Take a neuron with your `tanh` in place
+of the sigmoid, and save this as `python/mine/tanh_neuron.py`:
 
 ```python
 import numpy as np
@@ -197,8 +207,8 @@ worst error against the CPU: 4.6e-08
 ```
 
 Correct, and not fused: 18 launches, and X is read twice. The planner only
-fuses operations it knows to be row-local, and it has never been told about
-yours. Teach it, in `python/src/leangrad/gpu/fusion.py`:
+fuses operations it knows to be row-local, and nobody has told it about yours
+yet. Teach it, in `python/src/leangrad/gpu/fusion.py`:
 
 1. Two new opcodes, at the end so that the old ones keep their numbers. An
    opcode has 4 bits, so there is room for 16:
@@ -268,21 +278,24 @@ numbers. All 45 tests still pass.
 
 Does it also fuse the XOR network? No: that plan stays at 23 launches. Its
 output neuron has the right shape, a `matvec` and row-local work, but the
-gradient that comes back is needed twice, once for v and once, through an
-`outer`, for the hidden layer. So one of the group's rows is read outside the
-group, and `selfContained` rejects it. The rule is right for this kernel, which
-stores no rows. Item 2 at the end of this chapter is how you would relax it.
+gradient that comes back is needed twice, once for v (the output neuron's
+weights, chapter 7) and once, through an `outer`, for the hidden layer. So one
+of the group's rows is read outside the group, and `selfContained` rejects it.
+The rule is right for this kernel, which stores no rows, and item 2 at the end
+of this chapter is how you would relax it.
 
 ## Compared with PyTorch
 
 `torch.compile` (Inductor) fuses element-wise chains into their neighbours, but
 its 5.17 ms is exactly two passes over X at 208 GB/s: the forward and backward
 matrix-vector products stay separate kernels. Fusing across the
-forward/backward boundary needs the backward on the same graph as the forward
-plus a pass that pairs `X·w` with `Xᵀg`. Our tape has both by construction. The
-same idea at LLM scale is **FlashAttention** (attention scores never reach
-memory) and Liger's **fused linear cross-entropy** (the [tokens × vocab] logits
-never reach memory; chapter 27 does a version of it in PyTorch).
+forward/backward boundary needs the backward on the same graph as the forward,
+plus a pass that pairs `X·w` with `Xᵀg`. Our tape has both by construction,
+which is a rare case of the small, naive design being the one with the
+advantage. The same idea at LLM scale is **FlashAttention** (attention scores
+never reach memory) and Liger's **fused linear cross-entropy** (the
+[tokens × vocab] logits never reach memory; chapter 27 does a version of it in
+PyTorch).
 
 ## Warm-ups
 

@@ -13,15 +13,18 @@ Read it in either language; the two match node for node.
 
 Everything in chapters 4 to 15 was memory-bound: a matrix-vector product reads
 each matrix entry once and does one multiply-add with it. A matrix-matrix
-product C = A·B (n × n) does n³ multiply-adds on 3n² numbers, so each number
-is used about n times. Its speed is set by arithmetic and by how well the
-kernel reuses data, not by bandwidth. Transformers spend most of their time
-here: every linear layer is a GEMM.
+product C = A·B (n × n) is a different animal. It does n³ multiply-adds on 3n²
+numbers, so each number is used about n times, and its speed is set by
+arithmetic and by how well the kernel reuses data; bandwidth, for once, is
+not the problem. This is also where transformers spend most of their time,
+since every linear layer is a GEMM.
 
 ## Three ops, closed under differentiation
 
-`matmul A B` = A·B, `matmulNT A B` = A·Bᵀ and `matmulTN A B` = Aᵀ·B. Each
-one's VJPs are the other two:
+`matmul A B` = A·B, `matmulNT A B` = A·Bᵀ and `matmulTN A B` = Aᵀ·B. In the
+table below, G is the gradient that arrives at the result C (∂L/∂C), and Ā and
+B̄ are the gradients each op's VJP passes back to A and B (the adjoint notation
+of chapter 5). Each op's VJPs turn out to be the other two:
 
 | forward | Ā | B̄ |
 |---|---|---|
@@ -29,17 +32,19 @@ one's VJPs are the other two:
 | C = A·Bᵀ | G·B (matmul G B) | Gᵀ·A (matmulTN G A) |
 | C = Aᵀ·B | B·Gᵀ (matmulNT B G) | A·G (matmul A G) |
 
-So the backward pass never needs a transpose op. One kernel file serves all
-three: `left` and `right` read A or B with swapped indices.
+So the backward pass never needs a transpose op, which is tidier than it has
+any right to be. One kernel file serves all three: `left` and `right` read A or
+B with swapped indices.
 
 (To see where the first row comes from, use chapter 3's rule: Ā must have A's
 shape, `[m, k]`, and be made of G, `[m, n]`, and B, `[k, n]`. Only G·Bᵀ fits.)
 
 ## From naive to tiled
 
-**Naive** (one thread per entry of C): thread (i, j) reads row i of A and
-column j of B from memory, k numbers each, for k multiply-adds. Every number is
-fetched again for every product it takes part in.
+**Naive** (one thread per entry of C): with A of shape `[m, k]` and B of shape
+`[k, n]`, thread (i, j) reads row i of A and column j of B from memory, k
+numbers each, for k multiply-adds. Every number is fetched again for every
+product it takes part in.
 
 **Tiled** (`gemm.comp`):
 
@@ -56,15 +61,17 @@ fetched again for every product it takes part in.
 
 <!-- figure: tiling | The tiled kernel. The shaded rows of A and columns of B produce the dark tile of C. At each step the workgroup copies one 64 × 16 slice of A and one 16 × 64 slice of B (dark) into shared memory, and every thread updates its 4 × 4 block of the tile. -->
 
-So every number loaded from memory is used 64 times from shared memory and
-every number in shared memory 4 times from registers.
+So every number loaded from memory is used 64 times from shared memory, and
+every number a thread reads from shared memory is used 4 times from its
+registers.
 
 ## Where the 64 comes from
 
 Count the reads. For n × n matrices the naive kernel does n³ multiply-adds and
 fetches two numbers for each: 2n³ reads. A tile of the tiled kernel needs 64
 rows of A and 64 columns of B, 128·n numbers, and there are (n/64)² tiles, so
-2n³/64 reads. For n = 1024 that is 8.6 GB against 0.13 GB:
+(n/64)² · 128·n = 2n³/64 reads. For n = 1,024, at 4 bytes per float32 number,
+that is 8.6 GB against 0.13 GB:
 
 | n = 1024 | bytes read | time at 200 GB/s | arithmetic at 14.8 TFLOP/s | measured |
 |---|---|---|---|---|
@@ -72,17 +79,18 @@ rows of A and 64 columns of B, 128·n numbers, and there are (n/64)² tiles, so
 | tiled | 0.13 GB | 0.67 ms | 0.15 ms | 0.47 ms |
 
 (Measured times from the table below, as 2n³ operations over the GFLOP/s.) Both
-are *faster* than the bytes allow. No law is broken: the caches do part of the
-tiling for us. Neighbouring threads want the same rows and columns, so many
-reads never reach memory. The count still explains the ranking, and why the
-naive kernel gets worse as n grows: larger matrices no longer fit in the
-caches, and then its 2n³ reads become real.
+kernels are *faster* than the bytes allow. Is a law being broken? No: the
+caches do part of the tiling for us. Neighbouring threads want the same rows
+and columns, so many reads never reach memory. The count still explains the
+ranking, and why the naive kernel gets worse as n grows: larger matrices no
+longer fit in the caches, and then its 2n³ reads become real.
 
 ## Build it: count the reads
 
-"The caches do part of the tiling for us" can be tested. Write the cache. This
-one is as simple as possible: it holds a fixed count of numbers, and when it is
-full, it drops the one that hasn't been used for longest. Save as
+"The caches do part of the tiling for us" is the kind of sentence that costs
+nothing to say and a little work to check, so let's check it. Write the cache yourself. This one is
+as simple as a cache can be: it holds a fixed count of numbers, and when it is
+full, it drops the one that hasn't been used for longest. Save this as
 `python/mine/misses.py`:
 
 ```python
@@ -137,22 +145,24 @@ The arithmetic is the same in every row. The reads fall as 2n³ divided by the
 tile size, 2/4 = 0.5 and 2/8 = 0.25 plus a little, and then jump back up. The
 turn comes where the tiles stop fitting: three tiles of 8 are 192 numbers and
 fit into 256; three tiles of 16 are 768 and don't. A tile that is too large is
-as bad as none, because each number is thrown out just before its next use.
+as bad as none, because each number is thrown out just before its next use,
+like a library book returned the day before you need it again.
 
 (Tile 1 needs one read per multiply-add, not two. While the cache sweeps through
 one row of A, that row stays in it. This is the naive kernel's luck in the table
 above.)
 
-So the best tile is the largest one that fits. With room for M numbers, three t
-× t tiles fit if t = √(M/3), and the reads come to
+So the best tile is the largest one that fits. With room for M numbers, three
+t × t tiles fit when 3t² ≤ M, that is, for t up to √(M/3). The reads then come
+to 2n³ / √(M/3) = 2√3 · n³ / √M:
 
     2n³ / t  ≈  3.5 · n³ / √M
 
 Could a cleverer order do better than that? Not by much. Hong and Kung proved in
 1981 that *no* order of the n³ multiply-adds needs fewer reads than some
-constant times n³/√M. Tiling is not a trick that happens to help. Up to the
-constant, it is the best there is. The √ is worth remembering too: four times
-the fast memory only halves the traffic.
+constant times n³/√M, so tiling is no lucky trick: up to the constant, it is
+the best there is. The √ is worth remembering too, if only as a warning to
+anyone shopping for cache: four times the fast memory only halves the traffic.
 
 Real machines have several levels, each with its own M, so real kernels tile
 several times: caches, shared memory, registers. The 64 and the 4 of our kernel
@@ -171,31 +181,35 @@ PyTorch runs both float32 and bfloat16:
 | 2048 | 445 | **3,920** | 3,044 | 22,609 |
 | 4096 | skipped (too slow) | **3,784** | 3,132 | 23,657 |
 
-Median of three runs. PyTorch's numbers move a lot from run to run (float32
-at n = 1024: 572 to 1,932), ours by up to 16%. The tiled kernel matches numpy
-within 4e-4 at every size.
+These are medians of three runs. PyTorch's numbers move a lot from run to run
+(float32 at n = 1,024: 572 to 1,932), ours by up to 16%. The tiled kernel
+matches numpy within 4e-4 at every size.
 
 <!-- figure: gemm-speed | Measured speed of four ways to multiply n × n matrices (median of three runs, log scale). Our tiled float32 kernel beats PyTorch's float32 from n = 512 on; PyTorch in bfloat16, on the matrix cores, is in another league. -->
 
-What to take from it:
+Tiling is worth 6 to 9 times over the naive kernel from n = 1,024 on, with the
+same arithmetic; only the data movement changed. In float32, the tiled kernel
+beats PyTorch from n = 512 on, which is less of a boast than it sounds:
+PyTorch's float32 path is not its fast path on this GPU. At n = 256
+PyTorch still wins, because 64 × 64 tiles give only 16 workgroups for 40
+compute units.
 
-- Tiling is worth 6 to 9 times over the naive kernel from n = 1024 on, with
-  the same arithmetic. Only the data movement changed.
-- In float32, the tiled kernel beats PyTorch from n = 512 on: PyTorch's
-  float32 path is not its fast path on this GPU. At n = 256 PyTorch still
-  wins: 64 × 64 tiles give only 16 workgroups for 40 compute units.
-- In bfloat16, PyTorch is 3 to 6 times faster than our float32 kernel. It
-  runs on the matrix cores: WMMA instructions, each of which multiplies small
-  blocks of 16-bit numbers at once. That, not a better float32 loop, is where
-  modern GEMM speed comes from. Production GEMMs add:
-  - matrix-core instructions (WMMA on RDNA 3.5, `VK_KHR_cooperative_matrix`
-    in Vulkan);
-  - double buffering (load the next tile while computing this one);
-  - vectorized loads;
-  - per-shape tuning of tile sizes.
-- Small matrices (the tiny transformer's 128 × 64 × 16) can't fill the GPU
-  with 64 × 64 tiles: one or two workgroups for 40 compute units. That's why
-  real engines pick kernels per shape.
+From n = 1,024 on, PyTorch in bfloat16 is 3 to 6 times faster than our float32
+kernel, and there it is playing a different game. It runs on the matrix cores: WMMA
+instructions, each of which multiplies small blocks of 16-bit numbers at once.
+That is where modern GEMM speed comes from, much more than from any better
+float32 loop. Production GEMMs add:
+
+- matrix-core instructions (WMMA on RDNA 3.5, `VK_KHR_cooperative_matrix`
+  in Vulkan);
+- double buffering (load the next tile while computing this one);
+- vectorized loads;
+- per-shape tuning of tile sizes.
+
+And small matrices (the tiny transformer's 128 × 64 × 16) can't fill the GPU
+with 64 × 64 tiles: they make one or two workgroups for 40 compute units.
+That's why real engines pick kernels per shape, and why "the fastest GEMM" is
+always a question with a size attached.
 
 ## Warm-ups
 
