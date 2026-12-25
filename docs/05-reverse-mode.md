@@ -18,6 +18,36 @@ the product of the derivatives of the parts. If z = w·x and L = z², then
 Read it as a chain of nudges: nudge w, and z moves x times as much; nudge z,
 and L moves 2z times as much; so a nudge to w moves L 2z · x times as much.
 
+The chain of nudges, with numbers: w = 3 and x = 2, so z = 6 and L = 36. The
+program nudges w by smaller and smaller amounts and measures how far z and L
+move. Save it as `python/mine/chain.py`:
+
+```python
+w, x = 3.0, 2.0
+z = lambda w: w * x                 # z = w·x
+L = lambda w: z(w) ** 2             # L = z²
+
+if __name__ == "__main__":
+    print(f"z = {z(w)}, L = {L(w)}; the chain rule says dL/dw = 2z · x = {2 * z(w) * x}")
+    print("nudge of w   z moves   L moves   L moves per unit of w")
+    for h in (1.0, 0.1, 0.001, 1e-6):
+        print(f"{h:10g}   {z(w + h) - z(w):8.6f}  {L(w + h) - L(w):9.6f}   {(L(w + h) - L(w)) / h:9.4f}")
+```
+
+```
+$ uv run mine/chain.py
+z = 6.0, L = 36.0; the chain rule says dL/dw = 2z · x = 24.0
+nudge of w   z moves   L moves   L moves per unit of w
+         1   2.000000  28.000000     28.0000
+       0.1   0.200000   2.440000     24.4000
+     0.001   0.002000   0.024004     24.0040
+     1e-06   0.000002   0.000024     24.0000
+```
+
+z always moves 2 times as much as w, which is x. L moves per unit of w by 28,
+24.4, 24.004 and 24.0000: the closer the nudge gets to nothing, the nearer the
+ratio gets to 2z · x = 24, the product of the two links.
+
 ## Forward and reverse mode
 
 A computation has its inputs at one end and the loss at the other, and the
@@ -71,6 +101,62 @@ number b into B places, so nudging b moves all B copies at once; their effects
 add up, and the gradient is the *sum* of g. In `matvec`, x₁ is multiplied by
 every entry of A's first column, one per output, so its slope is that column
 dotted with g. Do the same for each column and you have written Aᵀ·g.
+
+Each row of the table can be checked against the definition of a slope. For an
+operation y = f(x) and an adjoint g that arrives, the program nudges every
+entry of every argument and measures how Σ g ⊙ f(x) moves, which is how L would
+move if g were ∂L/∂y, then sets the result beside the table's row. Save it as
+`python/mine/vjps.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+a, b, g = rng.normal(size=4), rng.normal(size=4), rng.normal(size=4)
+A, x, s = rng.normal(size=(4, 3)), rng.normal(size=3), rng.normal()
+# name: (the operation, its arguments, the adjoint g that arrives, the contributions the table gives)
+table = {
+    "add":     (lambda a, b: a + b,           [a, b], g,   [g, g]),
+    "sub":     (lambda a, b: a - b,           [a, b], g,   [g, -g]),
+    "mul":     (lambda a, b: a * b,           [a, b], g,   [g * b, g * a]),
+    "sigmoid": (sigmoid,                      [a],    g,   [g * sigmoid(a) * (1 - sigmoid(a))]),
+    "matvec":  (lambda A, x: A @ x,           [A, x], g,   [np.outer(g, x), A.T @ g]),
+    "sum":     (np.sum,                       [a],    1.7, [1.7 * np.ones(4)]),
+    "expand":  (lambda s: np.full(4, s),      [s],    g,   [g.sum()]),
+}
+
+def nudged(f, args, g, k, h=1e-5):
+    """Slope of sum(g * f(args)) with respect to every entry of argument k."""
+    slopes = np.zeros(np.shape(args[k]))
+    for i in np.ndindex(*np.shape(args[k])):
+        up = [np.array(v, dtype=float) for v in args]
+        down = [v.copy() for v in up]
+        up[k][i] += h
+        down[k][i] -= h
+        slopes[i] = (np.sum(g * f(*up)) - np.sum(g * f(*down))) / (2 * h)
+    return slopes
+
+if __name__ == "__main__":
+    for name, (f, args, g, rows) in table.items():
+        ok = [np.allclose(row, nudged(f, args, g, k), atol=1e-8) for k, row in enumerate(rows)]
+        print(f"{name:8}", "  ".join(f"argument {k}: {'matches' if r else 'DIFFERS'}" for k, r in enumerate(ok)))
+```
+
+```
+$ uv run mine/vjps.py
+add      argument 0: matches  argument 1: matches
+sub      argument 0: matches  argument 1: matches
+mul      argument 0: matches  argument 1: matches
+sigmoid  argument 0: matches
+matvec   argument 0: matches  argument 1: matches
+sum      argument 0: matches
+expand   argument 0: matches
+```
+
+All eleven contributions match. No Jacobian was built for `matvec`: its two
+rows, an outer product and Aᵀ·g, are all the table says, and nudging says the
+same.
 
 ## The algorithm
 
@@ -185,6 +271,47 @@ pass had one, so training costs about 3× the forward FLOPs (floating-point
 operations). That matches the practical factor of about 3 in the first
 section, and the same count gives the "6N FLOPs per token" rule for an
 N-parameter LLM: 2N forward (a multiply and an add per parameter), 4N backward.
+
+The factor 3 can be counted on a real tape. The program records Y = X·W with
+LeanGrad, lets `grad` append the backward pass, and counts 2 FLOPs for each
+output entry and inner step of the matrix products in each half, twice: once
+with X a parameter, as W is, and once with X data. Save it as
+`python/mine/backward.py`:
+
+```python
+from leangrad import Tape, grad
+
+def linear(X_is_param, B=8, n=6, k=4):
+    t = Tape()
+    X = t.param("X", (B, n)) if X_is_param else t.input("X", (B, n))
+    W = t.param("W", (n, k))
+    loss = t.sum(t.matmul(X, W))
+    forward = len(t.nodes)
+    grad(t, loss, [X, W] if X_is_param else [W])
+    return t, forward
+
+def flops(t, nodes):
+    """2 multiply-adds per output entry and inner step of each matrix product."""
+    products = [n for n in nodes if n.op.startswith("matmul")]
+    return sum(2 * n.numel * t.shape(n.args[0])[0 if n.op == "matmul_tn" else 1] for n in products)
+
+if __name__ == "__main__":
+    for name, X_is_param in (("X is a parameter", True), ("X is data", False)):
+        t, forward = linear(X_is_param)
+        f, b = flops(t, t.nodes[:forward]), flops(t, t.nodes[forward:])
+        print(f"{name:17} forward {f} FLOPs, backward {b}: {(f + b) / f:.1f} times the forward pass in all")
+```
+
+```
+$ uv run mine/backward.py
+X is a parameter  forward 384 FLOPs, backward 768: 3.0 times the forward pass in all
+X is data         forward 384 FLOPs, backward 384: 2.0 times the forward pass in all
+```
+
+With both operands parameters, the backward pass holds two products where the
+forward pass held one (Ȳ·Wᵀ and Xᵀ·Ȳ), and the total is 3 times the forward.
+When X is data, `grad` doesn't build X's gradient (the pruning described in
+*The real one*), the backward pass has one product, and the total is 2 times.
 
 The memory cost comes from the forward values that VJPs read. `sigmoid_back`
 reads s, `mul` reads the other factor, and every such value has to stay alive
