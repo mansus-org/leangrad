@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="The four XOR inputs, and the same four points in the features of the hidden neurons">
+<title>The four XOR inputs, and the same four points in the features of the hidden neurons</title>
+<defs><marker id="c01-xor-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c01-xor-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c01-xor-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="60" y1="206.667" x2="280" y2="206.667" class="rule"/>
+<text x="52" y="210.667" class="small" text-anchor="end">0</text>
+<line x1="60" y1="73.3333" x2="280" y2="73.3333" class="rule"/>
+<text x="52" y="77.3333" class="small" text-anchor="end">1</text>
+<line x1="96.6667" y1="40" x2="96.6667" y2="240" class="rule"/>
+<text x="96.6667" y="258" class="small" text-anchor="middle">0</text>
+<line x1="243.333" y1="40" x2="243.333" y2="240" class="rule"/>
+<text x="243.333" y="258" class="small" text-anchor="middle">1</text>
+<line x1="60" y1="240" x2="280" y2="240" class="thin"/>
+<line x1="60" y1="40" x2="60" y2="240" class="thin"/>
+<text x="170" y="22" class="small" text-anchor="middle">the inputs</text>
+<text x="170" y="284" class="small" text-anchor="middle">x₁</text>
+<text x="20" y="140" class="small" text-anchor="middle">x₂</text>
+<circle cx="96.7" cy="206.7" r="7" class="hollow"/>
+<circle cx="96.7" cy="73.3" r="7" class="solid"/>
+<circle cx="243.3" cy="206.7" r="7" class="solid"/>
+<circle cx="243.3" cy="73.3" r="7" class="hollow"/>
+<line x1="400" y1="206.667" x2="620" y2="206.667" class="rule"/>
+<text x="392" y="210.667" class="small" text-anchor="end">0</text>
+<line x1="400" y1="73.3333" x2="620" y2="73.3333" class="rule"/>
+<text x="392" y="77.3333" class="small" text-anchor="end">1</text>
+<line x1="436.667" y1="40" x2="436.667" y2="240" class="rule"/>
+<text x="436.667" y="258" class="small" text-anchor="middle">0</text>
+<line x1="583.333" y1="40" x2="583.333" y2="240" class="rule"/>
+<text x="583.333" y="258" class="small" text-anchor="middle">1</text>
+<line x1="400" y1="240" x2="620" y2="240" class="thin"/>
+<line x1="400" y1="40" x2="400" y2="240" class="thin"/>
+<text x="510" y="22" class="small" text-anchor="middle">the hidden features</text>
+<text x="510" y="284" class="small" text-anchor="middle">either</text>
+<text x="360" y="140" class="small" text-anchor="middle">both</text>
+<circle cx="436.7" cy="206.7" r="7" class="hollow"/>
+<circle cx="583.3" cy="206.7" r="7" class="solid"/>
+<circle cx="583.3" cy="206.7" r="7" class="solid"/>
+<circle cx="583.3" cy="73.3" r="7" class="hollow"/>
+<line x1="510" y1="206.7" x2="620" y2="106.7" class="heavy"/>
+<text x="573.3" y="122.7" class="small" text-anchor="end">answer = 0.5</text>
+<text x="583.3" y="236.7" class="small" text-anchor="middle">(0, 1) and (1, 0)</text>
+<text x="446.7" y="196.7" class="small" text-anchor="start">(0, 0)</text>
+<text x="571.3" y="77.3" class="small" text-anchor="end">(1, 1)</text>
+<text x="96.7" y="206.7" class="small" text-anchor="middle"></text>
+</svg>
