@@ -43,7 +43,7 @@ e-ink language, dial ENERGY 2 / RHYTHM 1 / MOTION 1.
 14.2:1, ink on paper, in both themes. There is no other colour and no flat
 grey, no transparency, no rounded corner and no blur. Grey is only ever
 dither, made of real 2 px squares: `--sparse` (one square in four) for pixel
-rules and leaders, `--checker` (half) where a figure needs a middle tone.
+rules and leaders, and patterns of 25, 50 and 75 % inside the figures.
 The dark theme swaps the two inks, as myself's notes leave possible; the
 theme button cycles system, light and dark.
 
@@ -123,8 +123,9 @@ weight 900), and DejaVu Sans for mathematical signs Atkinson lacks.
   line a figure is about, `hollow` for "the others" next to solid ink; tones
   as per-figure `<pattern>`s of 2 px squares.
 - Text inside figures is 13 to 15 px at natural size. A figure never scales
-  above its natural size, and below 34rem it scrolls sideways in its own box
-  instead of shrinking its text further.
+  above its natural size, and never below 34rem wide (30rem on screens under
+  40rem): past that it scrolls sideways in its own box instead of shrinking
+  its text further.
 
 ## Code
 

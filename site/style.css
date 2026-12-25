@@ -9,7 +9,6 @@
   --measure: 42rem;
   --pad: clamp(16px, 3vw, 48px);
   --sparse: conic-gradient(from 90deg at 2px 2px, var(--ink) 25%, transparent 0);
-  --checker: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { --paper: #141414; --ink: #e4e2db; color-scheme: dark; }

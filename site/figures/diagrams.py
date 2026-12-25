@@ -126,7 +126,7 @@ def tape() -> str:
     f.arrow(350, 110, 350, 76)
 
     f.line(10, 166, 690, 166, "rule")
-    f.text(10, 188, "backward: appended by grad, runs from right to left", "small grad", "start")
+    f.text(10, 182, "backward: appended by grad, runs from right to left", "small grad", "start")
     f.box(632, 204, 40, 32, "1", label_cls="mono")
     f.text(652, 256, "∂L/∂L", "small grad")
     f.box(552, 204, 60, 32, "scale", label_cls="mono")
@@ -501,7 +501,7 @@ def attention_patterns() -> str:
             cells(x0, t, seen, f'fill="{f.tone(50)}"')
             total += len(seen) + len(blocks)
         f.text(x0 + n * cell / 2, top + n * cell + 18, f"{total} entries read", "small")
-    f.text(10, 236, "Row: a token's query. Column: a token it can read. Dotted: read as it is. Solid: chosen, or 4 tokens stored as one.",
+    f.text(10, 236, "Row: a token's query. Column: a token it can read. Shaded: read as it is. Solid: chosen, or 4 tokens stored as one.",
            "small", "start")
     return f.svg()
 

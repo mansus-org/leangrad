@@ -41,7 +41,7 @@
 <text x="350" y="131" class="mono" text-anchor="middle">y</text>
 <line x1="350" y1="110" x2="350" y2="76" class="ink" marker-end="url(#tape-ink)"/>
 <line x1="10" y1="166" x2="690" y2="166" class="rule"/>
-<text x="10" y="188" class="small grad" text-anchor="start">backward: appended by grad, runs from right to left</text>
+<text x="10" y="182" class="small grad" text-anchor="start">backward: appended by grad, runs from right to left</text>
 <rect x="632" y="204" width="40" height="32" class="box"/>
 <text x="652" y="225" class="mono" text-anchor="middle">1</text>
 <text x="652" y="256" class="small grad" text-anchor="middle">∂L/∂L</text>
