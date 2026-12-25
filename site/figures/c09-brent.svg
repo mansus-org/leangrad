@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 350" width="680" height="350" role="img" aria-label="Time to finish a random graph on P processors, between Brent's bounds">
+<title>Time to finish a random graph on P processors, between Brent's bounds</title>
+<defs><marker id="c09-brent-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c09-brent-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c09-brent-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="70" y1="20" x2="70" y2="300" class="rule"/>
+<text x="70" y="318" class="small" text-anchor="middle">1</text>
+<line x1="186" y1="20" x2="186" y2="300" class="rule"/>
+<text x="186" y="318" class="small" text-anchor="middle">4</text>
+<line x1="302" y1="20" x2="302" y2="300" class="rule"/>
+<text x="302" y="318" class="small" text-anchor="middle">16</text>
+<line x1="418" y1="20" x2="418" y2="300" class="rule"/>
+<text x="418" y="318" class="small" text-anchor="middle">64</text>
+<line x1="534" y1="20" x2="534" y2="300" class="rule"/>
+<text x="534" y="318" class="small" text-anchor="middle">256</text>
+<line x1="650" y1="20" x2="650" y2="300" class="rule"/>
+<text x="650" y="318" class="small" text-anchor="middle">1024</text>
+<line x1="70" y1="300" x2="650" y2="300" class="rule"/>
+<text x="62" y="304" class="small" text-anchor="end">10</text>
+<line x1="70" y1="160" x2="650" y2="160" class="rule"/>
+<text x="62" y="164" class="small" text-anchor="end">100</text>
+<line x1="70" y1="20" x2="650" y2="20" class="rule"/>
+<text x="62" y="24" class="small" text-anchor="end">1,000</text>
+<text x="360" y="340" class="small" text-anchor="middle">processors P</text>
+<text x="16" y="160" class="small" text-anchor="middle" transform="rotate(-90 16 160)">time</text>
+<polyline points="70.0,75.7 128.0,117.9 186.0,160.0 244.0,202.1 302.0,244.3 360.0,261.0 418.0,261.0 476.0,261.0 534.0,261.0 592.0,261.0 650.0,261.0" class="thin"/>
+<polyline points="70.0,72.9 128.0,112.3 186.0,149.4 244.0,182.6 302.0,209.9 360.0,230.2 418.0,243.7 476.0,251.7 534.0,256.2 592.0,258.5 650.0,259.7" class="ink"/>
+<circle cx="70.0" cy="75.7" r="4.5" class="solid"/>
+<circle cx="128.0" cy="117.6" r="4.5" class="solid"/>
+<circle cx="186.0" cy="158.8" r="4.5" class="solid"/>
+<circle cx="244.0" cy="198.6" r="4.5" class="solid"/>
+<circle cx="302.0" cy="233.2" r="4.5" class="solid"/>
+<circle cx="360.0" cy="257.9" r="4.5" class="solid"/>
+<circle cx="418.0" cy="261.0" r="4.5" class="solid"/>
+<circle cx="476.0" cy="261.0" r="4.5" class="solid"/>
+<circle cx="534.0" cy="261.0" r="4.5" class="solid"/>
+<circle cx="592.0" cy="261.0" r="4.5" class="solid"/>
+<circle cx="650.0" cy="261.0" r="4.5" class="solid"/>
+<text x="134" y="102.338" class="small" text-anchor="start">W/P + S</text>
+<text x="103.928" y="215.712" class="small" text-anchor="start">max(W/P, S)</text>
+<text x="534" y="278.974" class="small" text-anchor="middle">span 19</text>
+</svg>

@@ -71,3 +71,60 @@ def frame(f, box, x, y, xticks, yticks, xlabel, ylabel):
     f.add(f'<text x="16" y="{mid:g}" class="small" text-anchor="middle" transform="rotate(-90 16 {mid:g})">{ylabel}</text>\n')
 
 
+@figure("c09-brent")
+def brent() -> str:
+    p = programs.load("brent.py", upto=9)
+    procs = [2 ** i for i in range(11)]
+    box = (70, 20, 650, 300)
+    x = lambda P: box[0] + (box[2] - box[0]) * math.log2(P) / 10  # noqa: E731
+    y = lambda t: box[3] - (box[3] - box[1]) * (math.log10(t) - 1) / 2  # noqa: E731
+    f = Fig("c09-brent", 680, 350, "Time to finish a random graph on P processors, between Brent's bounds")
+    frame(f, box, x, y, [(P, str(P)) for P in procs[::2]], [(10, "10"), (100, "100"), (1000, "1,000")],
+          "processors P", "time")
+    polyline(f, [(x(P), y(max(p.work / P, p.span))) for P in procs], "thin")
+    polyline(f, [(x(P), y(p.work / P + p.span)) for P in procs], "ink")
+    for P in procs:
+        dot(f, x(P), y(p.finish(P)))
+    f.text(x(2) + 6, y(p.work / 2 + p.span) - 10, "W/P + S", "small", "start")
+    f.text(x(1.5), y(40), "max(W/P, S)", "small", "start")
+    f.text(x(256), y(p.span) + 18, f"span {p.span}", "small", "middle")
+    return f.svg()
+
+
+@figure("c09-amdahl")
+def amdahl() -> str:
+    p = programs.load("amdahl.py", upto=9)
+    fractions = (0.001, 0.01, 0.05, 0.2)
+    box = (70, 20, 600, 300)
+    x = lambda P: box[0] + (box[2] - box[0]) * math.log10(P) / math.log10(2560)  # noqa: E731
+    y = lambda s: box[3] - (box[3] - box[1]) * math.log10(s) / 3  # noqa: E731
+    f = Fig("c09-amdahl", 680, 350, "Amdahl's law: speedup against processors for four sequential fractions")
+    frame(f, box, x, y, [(1, "1"), (10, "10"), (100, "100"), (1000, "1,000")],
+          [(1, "1"), (10, "10"), (100, "100"), (1000, "1,000")], "processors P", "speedup")
+    grid = [10 ** (i / 20) * 1 for i in range(0, int(20 * math.log10(2560)) + 1)] + [2560]
+    for fr in fractions:
+        polyline(f, [(x(P), y(p.speedup(fr, P))) for P in grid], "heavy" if fr == 0.05 else "ink")
+        f.text(x(2560) + 8, y(p.speedup(fr, 2560)) + 4, f"{fr:.1%}".replace(".0%", "%"), "small", "start")
+    f.text(box[2] + 8, box[1] - 4, "sequential", "small", "start")
+    return f.svg()
+
+
+@figure("c09-little")
+def little() -> str:
+    p = programs.load("little.py", upto=9)
+    box = (70, 20, 650, 300)
+    x = lambda n: box[0] + (box[2] - box[0]) * math.log10(n) / 4  # noqa: E731
+    y = lambda b: box[3] - (box[3] - box[1]) * (math.log10(b) + 1) / 3.5  # noqa: E731
+    f = Fig("c09-little", 680, 350, "Bandwidth against reads in flight for a memory with 500 ns latency")
+    frame(f, box, x, y, [(1, "1"), (10, "10"), (100, "100"), (1000, "1,000"), (10000, "10,000")],
+          [(0.1, "0.1"), (1, "1"), (10, "10"), (100, "100")], "64-byte reads in flight", "GB/s")
+    grid = [10 ** (i / 20) for i in range(0, 81)]
+    polyline(f, [(x(n), y(p.bandwidth(n))) for n in grid])
+    knee = p.wanted * p.latency / p.line
+    for n in (1, 64, 1024, knee):
+        dot(f, x(n), y(p.bandwidth(n)), "hollow" if n != knee else "solid")
+    f.text(x(1) + 6, y(p.bandwidth(1)) - 28, f"{p.bandwidth(1):.1f} GB/s", "small", "start")
+    f.text(x(knee) - 10, y(p.wanted) - 12, f"{math.ceil(knee):,} reads: {p.wanted:.0f} GB/s", "small", "end")
+    return f.svg()
+
+

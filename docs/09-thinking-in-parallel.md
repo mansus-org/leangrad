@@ -38,6 +38,59 @@ When W/P is much larger than S, more processors help almost perfectly. Once S
 dominates, the extra processors sit idle while the longest chain finishes one
 step at a time, and the only cure is a different *algorithm*.
 
+The bound can be tried on a graph with nothing special about it. This program
+invents one of 400 steps, each waiting for up to two earlier ones, finds its work
+and span, and then schedules it greedily on P processors: in every unit of time
+it runs up to P of the steps that are ready. Save it as `python/mine/brent.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+needs = [sorted(set(rng.integers(0, i, 2))) if i else [] for i in range(400)]   # step i waits for up to two earlier steps
+
+level = []
+for i, deps in enumerate(needs):
+    level.append(1 + max((level[d] for d in deps), default=0))
+work, span = len(needs), max(level)
+
+def finish(processors):
+    """Greedy schedule: in every unit of time, run up to `processors` steps whose inputs are done."""
+    done, time = set(), 0
+    while len(done) < work:
+        ready = [i for i in range(work) if i not in done and all(d in done for d in needs[i])]
+        done |= set(ready[:processors])
+        time += 1
+    return time
+
+if __name__ == "__main__":
+    print(f"work {work}, span {span}, parallelism {work / span:.1f}")
+    print("processors   lower bound   time   upper bound")
+    for P in (1, 2, 4, 8, 16, 64, 1024):
+        lower, upper = max(work / P, span), work / P + span
+        print(f"{P:10d} {lower:13.1f} {finish(P):6d} {upper:13.1f}")
+```
+
+```
+$ uv run mine/brent.py
+work 400, span 19, parallelism 21.1
+processors   lower bound   time   upper bound
+         1         400.0    400         419.0
+         2         200.0    201         219.0
+         4         100.0    102         119.0
+         8          50.0     53          69.0
+        16          25.0     30          44.0
+        64          19.0     19          25.2
+      1024          19.0     19          19.4
+```
+
+<!-- figure: c09-brent | Time to finish a random graph of 400 steps (work 400, span 19) on P processors, with both bounds of the text. The measured times (dots) stay between the bounds; they follow W/P while processors are scarce and flatten at the span. -->
+
+The work is 400 and the span 19, so no number of processors can finish in fewer
+than 19 units of time or use more than about 21 of them well. Every time sits
+between the bounds. With few processors it follows W/P; 64 are already at the
+span, and 1,024 take just as long.
+
 ## Adding up numbers
 
 Add 8 numbers the obvious way, `s = s + x[i]`, and each step waits for the
@@ -56,6 +109,50 @@ were only regrouped, which is allowed because addition is associative,
 (a + b) + c = a + (b + c). In floating point it nearly is, and chapter 6 told
 you what "nearly" costs: the parallel sum differs from the sequential one in its
 last digits.
+
+Rounds are easy to see in code. Save this as `python/mine/tree.py`. Its first half
+is the figure's 8 numbers, and its second half a million:
+
+```python
+import numpy as np
+
+def halve(x):
+    """One round: entry t adds the entry half a row away."""
+    h = len(x) // 2
+    return x[:h] + x[h:]
+
+if __name__ == "__main__":
+    x = np.arange(1.0, 9.0)
+    print("round 0:", x)
+    for r in (1, 2, 3):
+        x = halve(x)
+        print(f"round {r}:", x)
+
+    data = np.random.default_rng(0).uniform(0, 1, 2**20).astype(np.float32)
+    exact, tree, rounds = data.astype(np.float64).sum(), data, 0
+    while len(tree) > 1:
+        tree, rounds = halve(tree), rounds + 1
+    in_order = np.cumsum(data)[-1]
+    print(f"{len(data):,} numbers: {len(data) - 1:,} additions in a row, or {rounds} rounds")
+    print(f"error of the sum in float32: {abs(in_order - exact) / exact:.0e} in a row, {abs(tree[0] - exact) / exact:.0e} in a tree")
+```
+
+```
+$ uv run mine/tree.py
+round 0: [1. 2. 3. 4. 5. 6. 7. 8.]
+round 1: [ 6.  8. 10. 12.]
+round 2: [16. 20.]
+round 3: [36.]
+1,048,576 numbers: 1,048,575 additions in a row, or 20 rounds
+error of the sum in float32: 1e-05 in a row, 6e-08 in a tree
+```
+
+Eight numbers take 3 rounds, and 1,048,576 take 20, against more than a million
+additions in a row. The tree is also the more accurate sum, because it adds
+numbers of similar size to each other, where the sum in a row adds each small
+number to a total that has grown large. In float32 the tree's error is 6e-08 and
+the other's 1e-05: with a million terms the two sums differ in much more than
+the last digit.
 
 The chain of 7 in the obvious loop came from the code, which updates one
 variable, `s`, in place. A loop whose steps depend on each other is often
@@ -97,6 +194,36 @@ sequential part is usually the CPU's share: preparing launches, waiting,
 copying. That's why chapter 11 works so hard to get it out of the training
 loop.
 
+The formula is one line, and its table is worth printing once. Save it as
+`python/mine/amdahl.py`:
+
+```python
+def speedup(f, P):
+    """Amdahl's law: a fraction f of the time stays sequential, the rest is shared by P processors."""
+    return 1 / (f + (1 - f) / P)
+
+if __name__ == "__main__":
+    print("sequential " + "".join(f"{P:>8}" for P in (8, 40, 2560)) + "   unlimited")
+    for f in (0.001, 0.01, 0.05, 0.2):
+        print(f"{f:10.1%} " + "".join(f"{speedup(f, P):8.1f}" for P in (8, 40, 2560)) + f"{1 / f:12.0f}")
+```
+
+```
+$ uv run mine/amdahl.py
+sequential        8      40    2560   unlimited
+      0.1%      7.9    38.5   719.3        1000
+      1.0%      7.5    28.8    96.3         100
+      5.0%      5.9    13.6    19.9          20
+     20.0%      3.3     4.5     5.0           5
+```
+
+<!-- figure: c09-amdahl | Amdahl's law: speedup against the number of processors, for four sequential fractions (both axes logarithmic). Each curve rises with the processors until it meets its ceiling of 1/f. -->
+
+The 5% row is the one in the text: 13.6 times on 40 compute units, 19.9 on all
+2,560 lanes, and never more than 20. With 0.1% sequential the lanes are still
+worth having (719 times), and at 20% nothing past 8 processors matters: 3.3
+times on 8, 5.0 on 2,560.
+
 **Gustafson's law** is the cheerful reading of the same facts. Give people a
 bigger machine and they bring a bigger problem, and the sequential part often
 stays the same size while the parallel part grows. Chapter 14 shows both laws
@@ -125,6 +252,56 @@ get 8 MB/s. The only way to use a GPU's memory is to have tens of thousands of
 reads outstanding at once (100 KB is 25,000 floats), and that is the real
 reason a GPU wants so many threads. They are there to wait in parallel, and the
 computing they do is almost incidental.
+
+The law can be checked on reads whose times are random, which is closer to a
+memory controller than the round 500 ns is. This program starts 3.125 reads of 64
+bytes per nanosecond (200 GB/s), lets each take an exponentially distributed
+time of 500 ns on average, and counts how many are under way at 10,000 moments.
+It is a simulation, not a measurement. Save it as `python/mine/little.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+line, latency, wanted = 64, 500.0, 200.0     # bytes per read, mean ns until it returns, GB/s we want
+
+rate = wanted / line                         # reads started per ns
+start = np.cumsum(rng.exponential(1 / rate, 200_000))
+end = start + rng.exponential(latency, start.size)   # every read takes a different time
+probe = np.linspace(start[5000], start[-5000], 10_000)
+in_flight = np.searchsorted(start, probe) - np.searchsorted(np.sort(end), probe)
+
+def bandwidth(reads):
+    """GB/s of a memory that has `reads` of them under way at once."""
+    return min(wanted, reads * line / latency)
+
+if __name__ == "__main__":
+    seen = (start.size - 1) / (start[-1] - start[0])
+    print(f"throughput {seen:.3f} reads/ns x latency {(end - start).mean():.0f} ns = {seen * (end - start).mean():.0f} reads in flight")
+    print(f"counted at {len(probe):,} moments: {in_flight.mean():.0f} reads, {in_flight.mean() * line / 1e3:.0f} KB")
+    print("reads in flight   GB/s")
+    for reads in (1, 64, 1024, 1563, 8192):
+        print(f"{reads:15,d} {bandwidth(reads):6.1f}")
+```
+
+```
+$ uv run mine/little.py
+throughput 3.129 reads/ns x latency 501 ns = 1567 reads in flight
+counted at 10,000 moments: 1569 reads, 100 KB
+reads in flight   GB/s
+              1    0.1
+             64    8.2
+          1,024  131.1
+          1,563  200.0
+          8,192  200.0
+```
+
+<!-- figure: c09-little | Bandwidth that a memory with 500 ns latency delivers, against the 64-byte reads in flight (both axes logarithmic). It rises in proportion to the reads in flight until the 200 GB/s of the machine, which takes 1,563 of them. -->
+
+Counting gives 1,569 reads in flight, and throughput times latency gives 1,567,
+though no read took exactly 500 ns. That is the text's 100 KB, in 64-byte
+reads. The table is what a memory delivers with fewer reads under way: one
+thread alone gets 0.1 GB/s, and 200 GB/s takes 1,563 reads in flight.
 
 ## Build it: the span of a training step
 
