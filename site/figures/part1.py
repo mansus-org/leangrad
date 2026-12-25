@@ -154,3 +154,23 @@ def c02_saddle():
     q.text(4.5, 40, "● random flat points", "small", "end")
     q.text(4.5, 33, "○ fair coins", "small", "end")
     return f.svg()
+
+
+@figure
+def c03_angle():
+    mod = programs.load("angle.py", upto=3)
+    f = Fig("c03-angle", 680, 230, "Four pairs of 2-d vectors with the angle between them and their cosine similarity")
+    unit = 25
+    for i, (name, (x, y)) in enumerate(mod.pairs.items()):
+        cx, cy = 80 + i * 165, 90
+        f.line(cx - 75, cy, cx + 75, cy, "rule")
+        f.line(cx, cy - 75, cx, cy + 75, "rule")
+        f.arrow(cx, cy, cx + unit * x[0], cy - unit * x[1], "ink")
+        f.arrow(cx, cy, cx + unit * y[0], cy - unit * y[1], "thin")
+        theta = np.degrees(abs(mod.turn(y) - mod.turn(x)))
+        similarity = np.dot(x, y) / (mod.length(x) * mod.length(y))
+        f.text(cx, 190, name, "small link")
+        f.text(cx, 208, f"θ = {theta:.0f}°, cosine {similarity:.3f}".replace("-", "−"), "small")
+        f.text(cx + unit * x[0] + (-10 if i == 0 else 8 if x[0] >= 0 else -8), cy - unit * x[1] + (4 if i == 0 else 14 if x[1] <= 0 else -6), "x", "mono", "middle")
+        f.text(cx + unit * y[0] + (8 if y[0] >= 0 else -8), cy - unit * y[1] + (14 if y[1] <= 0 else -6), "y", "mono", "middle")
+    return f.svg()
