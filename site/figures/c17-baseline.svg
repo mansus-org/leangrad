@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 320" width="680" height="320" role="img" aria-label="Two histograms of the sampled estimate of one gradient entry, with and without a baseline">
+<title>Two histograms of the sampled estimate of one gradient entry, with and without a baseline</title>
+<defs><marker id="c17-baseline-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c17-baseline-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c17-baseline-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="40" y="28" class="small" text-anchor="start">no baseline</text>
+<rect x="40.0" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="56.9" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="73.9" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="90.8" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="107.8" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="124.7" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="141.7" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="158.6" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="175.6" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="192.5" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="209.4" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="226.4" y="133.5" width="15.9" height="0.5" class="hollow"/>
+<rect x="243.3" y="131.0" width="15.9" height="3.0" class="hollow"/>
+<rect x="260.3" y="121.2" width="15.9" height="12.8" class="hollow"/>
+<rect x="277.2" y="101.0" width="15.9" height="33.0" class="hollow"/>
+<rect x="294.2" y="72.2" width="15.9" height="61.8" class="hollow"/>
+<rect x="311.1" y="62.8" width="15.9" height="71.2" class="hollow"/>
+<rect x="328.1" y="67.7" width="15.9" height="66.3" class="hollow"/>
+<rect x="345.0" y="85.8" width="15.9" height="48.2" class="hollow"/>
+<rect x="361.9" y="110.8" width="15.9" height="23.2" class="hollow"/>
+<rect x="378.9" y="124.3" width="15.9" height="9.7" class="hollow"/>
+<rect x="395.8" y="130.8" width="15.9" height="3.2" class="hollow"/>
+<rect x="412.8" y="133.5" width="15.9" height="0.5" class="hollow"/>
+<rect x="429.7" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="446.7" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="463.6" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="480.6" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="497.5" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="514.4" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="531.4" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="548.3" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="565.3" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="582.2" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="599.2" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="616.1" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<rect x="633.1" y="134.0" width="15.9" height="0.0" class="hollow"/>
+<line x1="40" y1="134" x2="650" y2="134" class="thin"/>
+<line x1="324.912" y1="34" x2="324.912" y2="138" class="heavy"/>
+<text x="40" y="168" class="small" text-anchor="start">baseline: the average reward</text>
+<rect x="40.0" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="56.9" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="73.9" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="90.8" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="107.8" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="124.7" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="141.7" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="158.6" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="175.6" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="192.5" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="209.4" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="226.4" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="243.3" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="260.3" y="273.8" width="15.9" height="0.2" class="solid"/>
+<rect x="277.2" y="269.0" width="15.9" height="5.0" class="solid"/>
+<rect x="294.2" y="225.2" width="15.9" height="48.8" class="solid"/>
+<rect x="311.1" y="133.5" width="15.9" height="140.5" class="solid"/>
+<rect x="328.1" y="159.8" width="15.9" height="114.2" class="solid"/>
+<rect x="345.0" y="250.8" width="15.9" height="23.2" class="solid"/>
+<rect x="361.9" y="272.5" width="15.9" height="1.5" class="solid"/>
+<rect x="378.9" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="395.8" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="412.8" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="429.7" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="446.7" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="463.6" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="480.6" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="497.5" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="514.4" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="531.4" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="548.3" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="565.3" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="582.2" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="599.2" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="616.1" y="274.0" width="15.9" height="0.0" class="solid"/>
+<rect x="633.1" y="274.0" width="15.9" height="0.0" class="solid"/>
+<line x1="40" y1="274" x2="650" y2="274" class="thin"/>
+<line x1="324.912" y1="174" x2="324.912" y2="278" class="heavy"/>
+<text x="324.912" y="14" class="small" text-anchor="middle">exact: -0.186</text>
+<text x="95.4545" y="294" class="small" text-anchor="middle">-0.6</text>
+<text x="206.364" y="294" class="small" text-anchor="middle">-0.4</text>
+<text x="317.273" y="294" class="small" text-anchor="middle">-0.2</text>
+<text x="428.182" y="294" class="small" text-anchor="middle">0.0</text>
+<text x="539.091" y="294" class="small" text-anchor="middle">0.2</text>
+<text x="650" y="294" class="small" text-anchor="middle">0.4</text>
+</svg>
