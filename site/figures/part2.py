@@ -128,3 +128,22 @@ def little() -> str:
     return f.svg()
 
 
+@figure("c10-occupancy")
+def occupancy() -> str:
+    p = programs.load("occupancy.py", upto=10)
+    box = (70, 20, 640, 280)
+    x = lambda r: box[0] + (box[2] - box[0]) * r / 256  # noqa: E731
+    y = lambda share: box[3] - (box[3] - box[1]) * share  # noqa: E731
+    f = Fig("c10-occupancy", 680, 350, "Share of the time a compute unit computes, against the registers a kernel needs")
+    frame(f, box, x, y, [(r, str(r)) for r in (0, 64, 128, 192, 256)],
+          [(s, f"{s:.0%}") for s in (0, 0.25, 0.5, 0.75, 1)], "vector registers a kernel needs", "busy")
+    points = []
+    for r in range(8, 257):
+        points += [(x(r), y(p.busy(r)))] if not points else [(x(r), points[-1][1]), (x(r), y(p.busy(r)))]
+    polyline(f, points)
+    for r, dx in ((32, 8), (60, 8), (130, 8)):
+        dot(f, x(r), y(p.busy(r)))
+        f.text(x(r) + dx, y(p.busy(r)) - 10, f"{r}: {p.busy(r):.0%}", "small", "start")
+    return f.svg()
+
+
