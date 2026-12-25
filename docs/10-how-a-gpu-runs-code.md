@@ -88,14 +88,25 @@ An `if` that splits a subgroup costs the sum of its two sides, and a loop is
 worse: if each lane needs a different number of rounds, the subgroup keeps
 going until its *last* lane is done, and the lanes that finished early wait
 with their results. Measuring the waste needs no GPU, because the rule is all a
-simulation has to know. Save this as `python/mine/lockstep.py`:
+simulation has to know. The loop to simulate is a famous one: the Collatz
+sequence, which halves a number if it is even, triples it and adds 1 if it is
+odd, and stops at 1. How many rounds that takes jumps around from one number to
+the next (6 takes 8 rounds, 7 takes 16, 27 takes 111), and nobody has proved
+that it always ends, though it has for every number anyone has tried. Each of
+65,536 lanes runs it for its own number. Save this as
+`python/mine/lockstep.py`:
 
 ```python
 import numpy as np
 
-rng = np.random.default_rng(0)
 lanes = 1 << 16
-steps = rng.geometric(1 / 20, lanes)             # rounds each lane's loop needs: 20 on average
+n = np.arange(1, lanes + 1)                      # lane i works on the number i + 1
+steps = np.zeros(lanes, dtype=int)               # rounds its loop needs: n -> n/2 or 3n + 1, until 1
+while (n > 1).any():
+    going = n > 1
+    n = np.where(going, np.where(n % 2 == 0, n // 2, 3 * n + 1), n)
+    steps += going
+print(f"rounds per lane: {steps.mean():.1f} on average, {steps.min()} to {steps.max()}")
 
 print("subgroup   rounds run   lanes doing useful work")
 for size in (1, 8, 32, 64):
@@ -109,23 +120,24 @@ print(f"64, sorted {groups.max(axis=1).mean():10.1f} {steps.sum() / (groups.max(
 
 ```
 $ uv run mine/lockstep.py
+rounds per lane: 103.2 on average, 0 to 339
 subgroup   rounds run   lanes doing useful work
-       1         20.0            100%
-       8         53.6             37%
-      32         79.6             25%
-      64         93.1             21%
-64, sorted       20.1             99%
+       1        103.2            100%
+       8        160.0             65%
+      32        196.7             52%
+      64        214.9             48%
+64, sorted      103.4            100%
 ```
 
-Each lane needs 20 rounds on average, and a lane on its own runs exactly that.
-In a subgroup of 64 it is nearly certain that some lane is unlucky, so the
-whole subgroup runs 93 rounds and four fifths of the arithmetic units produce
-nothing. The wider the subgroup, the bigger the waste: lanes do useful work 37%
-of the time in subgroups of 8, 25% in subgroups of 32 (the width of an NVIDIA
-warp) and 21% in subgroups of 64 (a wave on this GPU).
+Each lane needs 103 rounds on average, and a lane on its own runs exactly that.
+In a subgroup of 64 it is nearly certain that some lane has a long sequence, so
+the whole subgroup runs 215 rounds and half of the arithmetic units produce
+nothing. The wider the subgroup, the bigger the waste: lanes do useful work 65%
+of the time in subgroups of 8, 52% in subgroups of 32 (the width of an NVIDIA
+warp) and 48% in subgroups of 64 (a wave on this GPU).
 
 The last line does exactly the same work, only with similar lanes sorted next
-to each other first, and the useful share climbs from 21% to 99%. Of everything
+to each other first, and the useful share climbs from 48% to nearly 100%. Of everything
 in this chapter, this is the result I'd keep. A GPU program is rarely fixed by
 making each thread cleverer, and often by *arranging the data* so that
 neighbours want to do the same thing. (It is also why language models and GPUs
