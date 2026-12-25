@@ -134,6 +134,68 @@ result has to be *kept*, and the second difference is about memory. A buffer
 is alive from the level that writes it to the last level that reads it, and
 two buffers that are never alive at the same time could share the same memory.
 
+The orders of a small graph can be listed in full. The program below reuses
+chapter 11's `barriers.py` for the barrier rule and takes four independent
+dispatches, `y1` to `y4`, that a chain of three sums combines. For each order it
+counts the barriers and the most buffers alive at once. It ends with Kahn's
+method. Save it as `python/mine/kahn.py`:
+
+```python
+from collections import Counter
+from barriers import barriers
+
+reads = {"y1": ["a"], "y2": ["a"], "y3": ["a"], "y4": ["a"], "s1": ["y1", "y2"], "s2": ["s1", "y3"], "s3": ["s2", "y4"]}
+
+def orders(done=()):
+    """Every valid order: any step whose inputs are already done may come next."""
+    if len(done) == len(reads):
+        yield done
+    for step in reads:
+        if step not in done and all(r in done or r not in reads for r in reads[step]):
+            yield from orders(done + (step,))
+
+def peak(order):
+    """Most buffers alive at once: from the step that writes one to the last step that reads it."""
+    last = {s: max((i for i, d in enumerate(order) if s in reads[d]), default=len(order)) for s in order}
+    return max(sum(order.index(s) <= i <= last[s] for s in order) for i in range(len(order)))
+
+def kahn(needs):
+    """Run what has nothing left to wait for, cross it off the others' lists, repeat."""
+    left, order = {s: set(n) for s, n in needs.items()}, []
+    while ready := [s for s, n in left.items() if not n]:
+        order.append(ready[0])
+        del left[ready[0]]
+        for n in left.values():
+            n.discard(order[-1])
+    return order, sorted(left)
+
+if __name__ == "__main__":
+    every = list(orders())
+    print(f"{len(every)} valid orders of the {len(reads)} steps")
+    for order in (min(every, key=peak), max(every, key=peak)):
+        print(f"alive at most {peak(order)}, {len(barriers(order, reads))} barriers: {' '.join(order)}")
+    print("orders by (barriers, alive):", sorted(Counter((len(barriers(o, reads)), peak(o)) for o in every).items()))
+    print(kahn({"socks": set(), "trousers": set(), "shoes": {"socks", "trousers"}}))
+    print(kahn({"a": {"c"}, "b": {"a"}, "c": {"b"}, "d": set()}))
+```
+
+```
+$ uv run mine/kahn.py
+48 valid orders of the 7 steps
+alive at most 3, 3 barriers: y1 y2 s1 y3 s2 y4 s3
+alive at most 5, 3 barriers: y1 y2 y3 y4 s1 s2 s3
+orders by (barriers, alive): [((3, 3), 2), ((3, 4), 22), ((3, 5), 24)]
+(['socks', 'trousers', 'shoes'], [])
+(['d'], ['a', 'b', 'c'])
+```
+
+There are 48 valid orders, and all of them need 3 barriers: the chain of sums
+forces them. The memory differs: from 3 buffers alive at once, when each `y` is
+added in as soon as it exists, to 5, when all four are computed first. Kahn's
+method puts socks and trousers before shoes, and on a cycle it stops with the
+steps it could not run: `d` has nothing to wait for, `a`, `b` and `c` wait for
+each other.
+
 How much memory would sharing save? To measure it, put this in
 `python/mine/reuse.py`. It plans the tiny transformer of chapter 20, then
 walks through the levels handing out memory greedily: each new buffer gets the
