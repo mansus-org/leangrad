@@ -2,47 +2,47 @@
 <title>Compressed attention: blocks of four tokens become one entry each, and the newest tokens stay whole</title>
 <defs><marker id="compress-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="compress-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="compress-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
 <text x="10" y="16" class="small" text-anchor="start">14 tokens so far</text>
-<rect x="10" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="10" y="26" width="40" height="30" class="box"/>
 <text x="30" y="46" class="mono" text-anchor="middle">0</text>
-<rect x="58" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="58" y="26" width="40" height="30" class="box"/>
 <text x="78" y="46" class="mono" text-anchor="middle">1</text>
-<rect x="106" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="106" y="26" width="40" height="30" class="box"/>
 <text x="126" y="46" class="mono" text-anchor="middle">2</text>
-<rect x="154" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="154" y="26" width="40" height="30" class="box"/>
 <text x="174" y="46" class="mono" text-anchor="middle">3</text>
-<rect x="202" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="202" y="26" width="40" height="30" class="box"/>
 <text x="222" y="46" class="mono" text-anchor="middle">4</text>
-<rect x="250" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="250" y="26" width="40" height="30" class="box"/>
 <text x="270" y="46" class="mono" text-anchor="middle">5</text>
-<rect x="298" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="298" y="26" width="40" height="30" class="box"/>
 <text x="318" y="46" class="mono" text-anchor="middle">6</text>
-<rect x="346" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="346" y="26" width="40" height="30" class="box"/>
 <text x="366" y="46" class="mono" text-anchor="middle">7</text>
-<rect x="394" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="394" y="26" width="40" height="30" class="box"/>
 <text x="414" y="46" class="mono" text-anchor="middle">8</text>
-<rect x="442" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="442" y="26" width="40" height="30" class="box"/>
 <text x="462" y="46" class="mono" text-anchor="middle">9</text>
-<rect x="490" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="490" y="26" width="40" height="30" class="box"/>
 <text x="510" y="46" class="mono" text-anchor="middle">10</text>
-<rect x="538" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="538" y="26" width="40" height="30" class="box"/>
 <text x="558" y="46" class="mono" text-anchor="middle">11</text>
-<rect x="586" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="586" y="26" width="40" height="30" class="box"/>
 <text x="606" y="46" class="mono" text-anchor="middle">12</text>
-<rect x="634" y="26" width="40" height="30" rx="4" class="box"/>
+<rect x="634" y="26" width="40" height="30" class="box"/>
 <text x="654" y="46" class="mono" text-anchor="middle">13</text>
 <line x1="10" y1="66" x2="194" y2="66" class="ink"/>
 <line x1="102" y1="66" x2="102" y2="116" class="ink" marker-end="url(#compress-ink)"/>
-<rect x="58" y="118" width="88" height="34" rx="4" class="soft"/>
+<rect x="58" y="118" width="88" height="34" class="soft"/>
 <text x="102" y="140" class="link" text-anchor="middle">entry 0</text>
 <line x1="202" y1="66" x2="386" y2="66" class="ink"/>
 <line x1="294" y1="66" x2="294" y2="116" class="ink" marker-end="url(#compress-ink)"/>
 <line x1="102" y1="68" x2="280" y2="116" class="thin" marker-end="url(#compress-thin)"/>
-<rect x="250" y="118" width="88" height="34" rx="4" class="soft"/>
+<rect x="250" y="118" width="88" height="34" class="soft"/>
 <text x="294" y="140" class="link" text-anchor="middle">entry 1</text>
 <line x1="394" y1="66" x2="578" y2="66" class="ink"/>
 <line x1="486" y1="66" x2="486" y2="116" class="ink" marker-end="url(#compress-ink)"/>
 <line x1="294" y1="68" x2="472" y2="116" class="thin" marker-end="url(#compress-thin)"/>
-<rect x="442" y="118" width="88" height="34" rx="4" class="soft"/>
+<rect x="442" y="118" width="88" height="34" class="soft"/>
 <text x="486" y="140" class="link" text-anchor="middle">entry 2</text>
 <text x="630" y="84" class="small" text-anchor="middle">unfinished:</text>
 <text x="630" y="101" class="small" text-anchor="middle">no entry yet</text>

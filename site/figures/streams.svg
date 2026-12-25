@@ -22,7 +22,7 @@
 <circle cx="600" cy="160" r="11" class="box"/>
 <text x="600" y="165" text-anchor="middle">+</text>
 <text x="22" y="105" text-anchor="middle">X</text>
-<rect x="250" y="24" width="70" height="152" rx="4" class="soft"/>
+<rect x="250" y="24" width="70" height="152" class="soft"/>
 <text x="285" y="88" class="link" text-anchor="middle">B</text>
 <text x="285" y="105" class="link" text-anchor="middle">4 × 4</text>
 <text x="285" y="122" class="link" text-anchor="middle">mixes</text>
@@ -30,13 +30,13 @@
 <line x1="84" y1="80" x2="84" y2="206" class="thin" marker-end="url(#streams-thin)"/>
 <line x1="98" y1="120" x2="98" y2="206" class="thin" marker-end="url(#streams-thin)"/>
 <line x1="112" y1="160" x2="112" y2="206" class="thin" marker-end="url(#streams-thin)"/>
-<rect x="60" y="208" width="66" height="32" rx="4" class="box"/>
+<rect x="60" y="208" width="66" height="32" class="box"/>
 <text x="93" y="229" text-anchor="middle">A: read</text>
 <line x1="128" y1="224" x2="288" y2="224" class="ink" marker-end="url(#streams-ink)"/>
-<rect x="290" y="208" width="130" height="32" rx="4" class="box"/>
+<rect x="290" y="208" width="130" height="32" class="box"/>
 <text x="355" y="229" text-anchor="middle">attention or FFN</text>
 <line x1="422" y1="224" x2="498" y2="224" class="ink" marker-end="url(#streams-ink)"/>
-<rect x="500" y="208" width="76" height="32" rx="4" class="box"/>
+<rect x="500" y="208" width="76" height="32" class="box"/>
 <text x="538" y="229" text-anchor="middle">C: write</text>
 <path d="M524,208 L524,58 L590,46" class="thin" marker-end="url(#streams-thin)"/>
 <path d="M536,208 L536,98 L590,86" class="thin" marker-end="url(#streams-thin)"/>

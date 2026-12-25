@@ -1,25 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 236" width="700" height="236" role="img" aria-label="Bit layouts of float32, bfloat16 and float64, drawn to scale">
 <title>Bit layouts of float32, bfloat16 and float64, drawn to scale</title>
-<defs><marker id="floats-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="floats-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="floats-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<defs><marker id="floats-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="floats-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="floats-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker><pattern id="floats-tone-50" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="2" height="2" class="solid"/><rect x="2" y="2" width="2" height="2" class="solid"/></pattern></defs>
 <rect x="100" y="10" width="14" height="14" class="solid"/>
 <text x="120" y="22" class="small" text-anchor="start">sign</text>
-<rect x="172" y="10" width="14" height="14" class="solid-muted"/>
+<rect x="172" y="10" width="14" height="14" fill="url(#floats-tone-50)"/>
+<rect x="172" y="10" width="14" height="14" class="thin"/>
 <text x="192" y="22" class="small" text-anchor="start">exponent: the range</text>
 <rect x="349" y="10" width="14" height="14" class="outline"/>
 <text x="369" y="22" class="small" text-anchor="start">mantissa: the digits</text>
 <text x="10" y="65" class="mono" text-anchor="start">float32</text>
 <rect x="100" y="46" width="6" height="26" class="solid"/>
-<rect x="108" y="46" width="48" height="26" class="solid-muted"/>
+<rect x="108" y="46" width="48" height="26" fill="url(#floats-tone-50)"/>
+<rect x="108" y="46" width="48" height="26" class="thin"/>
 <rect x="158" y="46" width="138" height="26" class="outline"/>
 <text x="100" y="92" class="small" text-anchor="start">1 + 8 + 23 bits: about 7 decimal digits, numbers up to about 3·10³⁸</text>
 <text x="10" y="129" class="mono" text-anchor="start">bf16</text>
 <rect x="100" y="110" width="6" height="26" class="solid"/>
-<rect x="108" y="110" width="48" height="26" class="solid-muted"/>
+<rect x="108" y="110" width="48" height="26" fill="url(#floats-tone-50)"/>
+<rect x="108" y="110" width="48" height="26" class="thin"/>
 <rect x="158" y="110" width="42" height="26" class="outline"/>
 <text x="100" y="156" class="small" text-anchor="start">1 + 8 + 7 bits: 2 to 3 digits, but float32's range</text>
 <text x="10" y="193" class="mono" text-anchor="start">float64</text>
 <rect x="100" y="174" width="6" height="26" class="solid"/>
-<rect x="108" y="174" width="66" height="26" class="solid-muted"/>
+<rect x="108" y="174" width="66" height="26" fill="url(#floats-tone-50)"/>
+<rect x="108" y="174" width="66" height="26" class="thin"/>
 <rect x="176" y="174" width="312" height="26" class="outline"/>
 <text x="100" y="220" class="small" text-anchor="start">1 + 11 + 52 bits: about 16 digits, numbers up to about 10³⁰⁸</text>
 </svg>

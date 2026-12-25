@@ -126,7 +126,7 @@ biases have brought every real expert to between 11% and 14%, around the even
 12.5%. The real experts per token come down to the 2 that `want` asks for, while
 any single token still gets anywhere from 0 to 3.
 
-<!-- figure: expert-load | The share of tokens each of the 16 real experts receives, before and after balancing (blue), and the free ones (grey). The free ones have no bias, so nothing evens them out. -->
+<!-- figure: expert-load | The share of tokens each of the 16 real experts receives, before and after balancing (solid), and the free ones (outlined). The free ones have no bias, so nothing evens them out. -->
 
 With a step of 0.01 instead of 0.002 the load never settles, because each
 correction overshoots. Chapter 2 met the same problem with too large a learning

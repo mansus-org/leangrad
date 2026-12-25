@@ -18,9 +18,13 @@ kind of claim:
   papers) or Crossref (29 DOIs) and its title compared; every web page was
   checked by its title.
 - The programs you type (`python/mine/`) were run when the chapter was
-  written, then copied back out of the finished text and run again. All of
-  them print what the book prints, except the timings of `speed.py` and
-  `stride.py`, which vary as chapter 14 describes.
+  written, then copied back out of the finished text and run again.
+  `python/tests/test_programs.py` now does that for every run the book
+  prints, and they print what the book prints, up to rounding in the last
+  digits. It skips the runs that need the GPU, the timings of `speed.py` and
+  `stride.py` (they vary as chapter 14 describes), and three whose numbers
+  move with the CPU's rounding: the smallest steps of `mycheck.py` and the
+  training runs of `copycat.py` and `adam.py`.
 - The answers to the warm-ups (`docs/answers.md`) were worked out by hand,
   then compared with the interpreter sessions printed next to them, which
   `python/tests/test_answers.py` runs. An answer in words has no such check.

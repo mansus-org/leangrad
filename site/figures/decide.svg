@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 210" width="700" height="210" role="img" aria-label="A decision: one forward pass, then a softmax over the option letters only">
 <title>A decision: one forward pass, then a softmax over the option letters only</title>
 <defs><marker id="decide-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="decide-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="decide-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
-<rect x="10" y="22" width="190" height="150" rx="4" class="soft"/>
+<rect x="10" y="22" width="190" height="150" class="soft"/>
 <text x="22" y="46" class="small" text-anchor="start">I got a new phone and</text>
 <text x="22" y="65" class="small" text-anchor="start">my card won't work.</text>
 <text x="22" y="84" class="small" text-anchor="start"></text>
@@ -10,27 +10,27 @@
 <text x="22" y="141" class="small" text-anchor="start">B. lost phone</text>
 <text x="22" y="160" class="small" text-anchor="start">C. exchange rate</text>
 <line x1="202" y1="97" x2="238" y2="97" class="ink" marker-end="url(#decide-ink)"/>
-<rect x="240" y="62" width="120" height="70" rx="4" class="box"/>
+<rect x="240" y="62" width="120" height="70" class="box"/>
 <text x="300" y="93.5" text-anchor="middle">the model,</text>
 <text x="300" y="110.5" text-anchor="middle">once</text>
 <line x1="362" y1="97" x2="398" y2="97" class="ink" marker-end="url(#decide-ink)"/>
 <text x="465" y="14" class="small" text-anchor="middle">scores of the next token</text>
-<rect x="400" y="22" width="130" height="34" rx="4" class="box"/>
+<rect x="400" y="22" width="130" height="34" class="box"/>
 <text x="465" y="44" class="mono" text-anchor="middle">A  21.3</text>
-<rect x="400" y="60" width="130" height="34" rx="4" class="box"/>
+<rect x="400" y="60" width="130" height="34" class="box"/>
 <text x="465" y="82" class="mono" text-anchor="middle">B  19.9</text>
-<rect x="400" y="98" width="130" height="34" rx="4" class="box"/>
+<rect x="400" y="98" width="130" height="34" class="box"/>
 <text x="465" y="120" class="mono" text-anchor="middle">C  15.2</text>
-<rect x="400" y="136" width="130" height="34" rx="4" class="soft"/>
+<rect x="400" y="136" width="130" height="34" class="soft"/>
 <text x="465" y="150" class="small" text-anchor="middle">the other 151,933:</text>
 <text x="465" y="166" class="small" text-anchor="middle">not computed</text>
 <line x1="532" y1="77" x2="578" y2="77" class="ink" marker-end="url(#decide-ink)"/>
 <text x="555" y="66" class="small" text-anchor="middle">softmax</text>
-<rect x="580" y="22" width="100" height="34" rx="4" class="box"/>
+<rect x="580" y="22" width="100" height="34" class="box"/>
 <text x="630" y="44" class="mono" text-anchor="middle">0.80</text>
-<rect x="580" y="60" width="100" height="34" rx="4" class="box"/>
+<rect x="580" y="60" width="100" height="34" class="box"/>
 <text x="630" y="82" class="mono" text-anchor="middle">0.20</text>
-<rect x="580" y="98" width="100" height="34" rx="4" class="box"/>
+<rect x="580" y="98" width="100" height="34" class="box"/>
 <text x="630" y="120" class="mono" text-anchor="middle">0.00</text>
 <text x="350" y="202" class="small" text-anchor="middle">nothing is written: the probabilities are the answer</text>
 </svg>

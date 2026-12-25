@@ -64,7 +64,7 @@ The loads are also coalesced. The thread layout for each load depends on which
 index is contiguous in memory (row-major A vs Aᵀ), so neighbouring threads
 always read neighbouring addresses.
 
-<!-- figure: tiling | The tiled kernel. The shaded rows of A and columns of B produce the dark tile of C. At each step the workgroup copies one 64 × 16 slice of A and one 16 × 64 slice of B (dark) into shared memory, and every thread updates its 4 × 4 block of the tile. -->
+<!-- figure: tiling | The tiled kernel. The shaded rows of A and columns of B produce the solid tile of C. At each step the workgroup copies one 64 × 16 slice of A and one 16 × 64 slice of B (shaded more densely) into shared memory, and every thread updates its 4 × 4 block of the tile. -->
 
 ## The factor of 64
 

@@ -19,7 +19,7 @@ What `site/public/` holds:
 | `index.html` | one page, one view at a time: the contents, the 35 chapters, the answers to the warm-ups and the glossary (`#contents`, `#ch-3`, `#answers-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
 | `code/<path>.html` | every source file, highlighted, with line numbers (`#L-42`) and the chapters that explain it |
 | `leangrad.pdf`, `leangrad.epub` | the book to read offline, without the code pages |
-| `style.css`, `app.js` | the look and the little script there is |
+| `style.css`, `app.js`, `favicon.svg` | the look, the little script there is, and the sign as the tab icon |
 
 The sources here:
 
@@ -30,10 +30,12 @@ The sources here:
 | `ebook.py` | the PDF (WeasyPrint) and the EPUB, from the sections `build.py` renders |
 | `book.css`, `print.css` | the styles of both, and those of paper only |
 | `fonts/` | the fonts both embed, from google/fonts and dejavu-fonts, with their licences |
-| `style.css` | the styles; colours are tokens on `:root`, redefined for the dark theme |
+| `style.css` | the styles; the two inks are tokens on `:root`, swapped for the dark theme |
 | `app.js` | the theme switch, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
 | `figures/make.py` | draws the data figures from measurements and real outputs |
 | `figures/diagrams.py` | draws the conceptual diagrams |
+| `figures/part1.py` to `part3.py` | draw what the programs you type compute, by part |
+| `figures/programs.py` | reads those programs out of `docs/`, for the figures and for `python/tests/test_programs.py` |
 | `figures/*.svg` | the drawings, generated: don't edit them by hand |
 
 How it works, in brief:
