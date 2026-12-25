@@ -50,3 +50,54 @@ log:
 ## Results
 
 <!-- filled in by the GPU agent: one entry per run, with its real output -->
+
+Machine: `nixos`, AMD Radeon 8060S (Strix Halo, gfx1151), torch 2.15.0+rocm10.0,
+branch at 81fef44, fresh `nix-shell` (bwrap from the shell). Times are wall-clock,
+including model load. Full output in `python/llm/results/<run>/log.txt`.
+
+### 0. tests: passed, 9 s
+
+`18 passed in 8.19s` (test_judge.py 11, test_scoring.py 7; none skipped, so bwrap was found).
+
+### 1. `rlvr-smoke`: passed, 51 s
+
+`update` still trains after the refactor. The run is too small to show learning (2 steps, no `step N` line, since those print every 10):
+
+```
+before: right and stated 5.0%, right anywhere 40.0%, 280 tokens per answer (20 test problems)
+after: right and stated 5.0%, right anywhere 25.0%, 278 tokens per answer (20 test problems)
+```
+
+### 2. `code-smoke`: passed, 2 min 20 s
+
+```
+464 training problems, 20 test problems
+before: all tests pass 30.0%, only the shown test 0.0%, code block 100.0%, 235 tokens per answer (20 test problems)
+before: pass@1 21.9%, pass@4 50.0% (4 samples for each of 8 problems)
+before: GSM8K right and stated 5.0%, right anywhere 35.0% (20 problems)
+after: all tests pass 35.0%, only the shown test 0.0%, code block 100.0%, 231 tokens per answer (20 test problems)
+after: pass@1 18.8%, pass@4 25.0% (4 samples for each of 8 problems)
+after: GSM8K right and stated 5.0%, right anywhere 35.0% (20 problems)
+```
+
+### 3. `self-smoke`: passed, 1 min 5 s
+
+```
+16 training problems, 20 test problems, 3 examples in the teacher's prompt
+before: all tests pass 30.0%, only the shown test 0.0%, code block 100.0%, 235 tokens per answer (20 test problems)
+round 1:
+  kept 13 of 128 attempts; 4 of 16 problems solved at least once
+  1 steps of 16 answers
+after round 1: all tests pass 25.0%, only the shown test 5.0%, code block 90.0%, 36 tokens per answer (20 test problems)
+after round 1: pass@1 25.0%, pass@4 62.5% (4 samples for each of 8 problems)
+after round 1: GSM8K right and stated 5.0%, right anywhere 30.0% (20 problems)
+  1 min so far
+```
+
+After one optimizer step, answers drop from 235 to 36 tokens. The kept attempts come from the 3-shot prompt, whose examples are bare code blocks, so the student copies the teacher's format, not its explanations. That looks like context distillation at work. Worth watching in runs 5 and 6.
+
+The one "passes the shown test only" example is a palindrome counter given for "substrings starting and ending with same characters": a real wrong answer, not test gaming.
+
+### Speed
+
+The smoke runs took a third to a half of the guessed times. The long runs will likely need well under the 1 to 3 h guessed.
