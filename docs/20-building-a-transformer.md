@@ -38,6 +38,48 @@ instead of compositions of smaller ops, which makes each one a single kernel and
 lets it be numerically safe. (Softmax composed from exp, sum and divide would
 overflow without the max-subtraction trick.)
 
+To check three of the table's VJPs against nudging, save it as `python/mine/ops.py`:
+
+```python
+import numpy as np
+from leangrad import Tape
+from leangrad.gradcheck import numeric_grad
+
+rng = np.random.default_rng(0)
+x, g = rng.standard_normal((4, 4)), rng.standard_normal((4, 4))   # an input, and the gradient from above
+sigma = lambda x: 1 / (1 + np.exp(-x))
+
+def softmax_rows(x):
+    e = np.where(np.tril(np.ones((4, 4))) == 1, np.exp(x - x.max()), 0)
+    return e / e.sum(axis=1, keepdims=True)
+
+def rmsnorm_back(x, g):
+    r = 1 / np.sqrt((x ** 2).mean(axis=1, keepdims=True) + 1e-5)
+    return r * g - r ** 3 * x * (g * x).sum(axis=1, keepdims=True) / x.shape[1]
+
+def softmax_back(x, g):
+    s = softmax_rows(x)
+    return s * (g - (g * s).sum(axis=1, keepdims=True))
+
+table = {"silu": lambda x, g: g * sigma(x) * (1 + x * (1 - sigma(x))),
+         "rmsnorm": rmsnorm_back, "causal_softmax": softmax_back}
+for op, formula in table.items():
+    t = Tape()
+    a = t.param("a", x.shape)
+    loss = t.sum(t.mul(getattr(t, op)(a), t.input("g", x.shape)))   # so that dL/d(output) is g
+    gap = abs(formula(x, g) - numeric_grad(t, loss, {"a": x, "g": g}, "a")).max()
+    print(f"{op:15} largest gap between the table's VJP and nudging: {'below 1e-8' if gap < 1e-8 else gap}")
+```
+
+```
+$ uv run mine/ops.py
+silu            largest gap between the table's VJP and nudging: below 1e-8
+rmsnorm         largest gap between the table's VJP and nudging: below 1e-8
+causal_softmax  largest gap between the table's VJP and nudging: below 1e-8
+```
+
+Each VJP is the table's formula written in numpy, with `g` standing for the gradient from above (the loss multiplies the output by `g` and sums, so that ∂loss/∂output is `g`). All three agree with the central differences of chapter 6 to better than 1e-8.
+
 ## Build it: a model that copies
 
 Before the full model, I want the smallest one that shows what attention is
@@ -206,6 +248,41 @@ changes those numbers and nothing else. Here is every one of them:
 More than half of each block is feed-forward: 24,576 of its 40,960 numbers,
 against 16,384 for attention.
 
+To count the parameters and the tape's nodes yourself, save it as `python/mine/params.py`:
+
+```python
+from math import prod
+from leangrad import Tape, grad
+from leangrad import transformer as tf
+
+cfg = tf.Config(vocab=164)
+size = {name: prod(shape) for name, shape in tf.shapes(cfg).items()}
+count = lambda start: sum(n for name, n in size.items() if name.startswith(start))
+print(f"{'embedding':22}{size['embed']:>9,}")
+print(f"{'attention, per block':22}{count('l0.h'):>9,}")
+print(f"{'feed-forward, per block':22}{count('l0.w'):>9,}")
+print(f"{'output layer':22}{size['out']:>9,}")
+print(f"{'total':22}{sum(size.values()):>9,}")
+
+t = Tape()
+_, loss, p = tf.build(t, cfg, 128)
+forward = len(t.nodes)
+grad(t, loss, list(p.values()))
+print(f"a tape for 128 tokens: {forward} nodes forward, {len(t.nodes)} with the backward pass")
+```
+
+```
+$ uv run mine/params.py
+embedding                10,496
+attention, per block     16,384
+feed-forward, per block   24,576
+output layer             10,496
+total                   102,912
+a tape for 128 tokens: 152 nodes forward, 338 with the backward pass
+```
+
+The counts are the table's. The 338 nodes are the whole tape for 128 tokens once `grad` has added the backward pass; the forward pass alone is 152.
+
 The size of the random numbers matters. `init` draws each matrix with a spread
 of 1/√rows, so that multiplying by it neither grows nor shrinks a typical
 vector. (The embedding is looked up, not multiplied by, and gets a spread of 1.)
@@ -299,6 +376,35 @@ settings:
 | 300 | 0.0017 | halfway down the cosine |
 | 600 | 0.0003 | small steps, to settle instead of bouncing around a minimum |
 
+To get the table's rates from the formula, save it as `python/mine/schedule.py`:
+
+```python
+import math
+
+def lr_at(step, peak=0.003, steps=600, warmup=30):
+    warm = min(1.0, step / warmup)
+    return peak * warm * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps)))
+
+if __name__ == "__main__":
+    for step in (1, 30, 300, 600):
+        print(f"step {step:3d}  learning rate {lr_at(step):.4f}")
+    best = max(range(1, 601), key=lr_at)
+    print(f"the highest rate is at step {best}: {lr_at(best):.4f}")
+```
+
+```
+$ uv run mine/schedule.py
+step   1  learning rate 0.0001
+step  30  learning rate 0.0030
+step 300  learning rate 0.0017
+step 600  learning rate 0.0003
+the highest rate is at step 30: 0.0030
+```
+
+The first four lines are the table. The rate peaks at step 30, where the warmup ends and the cosine begins, and falls to 0.0003, a tenth of the peak, at step 600.
+
+<!-- figure: c20-schedule | The learning rate of chapter 20's run, step by step: a linear warmup over 30 steps, then half a cosine down to a tenth of the peak. The dots are the rows of the table. -->
+
 Then `adam.step(params, total, lr)` moves every parameter against its gradient.
 Adam runs on the CPU, in numpy, which is why the parameters are written to the
 GPU at the start of every step. Chapter 21 builds Adam and explains what it is
@@ -326,6 +432,38 @@ right character's score z_y is 0 on average. The sum has 164 terms, and for
 such scores the average of e^z is e^½, so the sum is about 164 · e^½ and its
 logarithm about ln 164 + ½.) If your own model starts far above such an estimate, look for a
 bug in the initialization before you train anything.
+
+To measure the loss of a random model before any training, save it as `python/mine/untrained.py`:
+
+```python
+import numpy as np
+from leangrad import Tape, cpu
+from leangrad import transformer as tf
+
+V, T = 164, 128
+cfg = tf.Config(vocab=V)
+rng = np.random.default_rng(0)
+params = tf.init(cfg, rng)
+t = Tape()
+_, loss, _ = tf.build(t, cfg, T)
+losses = []
+for _ in range(10):
+    seq = rng.integers(0, V, T + 1)              # the text does not matter: nothing has been learned
+    out = cpu.run(t, {**params, "ids": seq[:-1], "targets": seq[1:]})
+    losses.append(out[loss])
+print(f"uniform guess      {np.log(V):.2f} nats")
+print(f"random model       {np.mean(losses):.2f} nats")
+print(f"guess plus a half  {np.log(V) + 0.5:.2f} nats")
+```
+
+```
+$ uv run mine/untrained.py
+uniform guess      5.10 nats
+random model       5.61 nats
+guess plus a half  5.60 nats
+```
+
+The estimate holds: ten windows give 5.61 nats, half a nat above the uniform guess. Random text does as well as real text here, because the model has learned nothing about either.
 
 In the results table, the two loss columns measure different things. The
 training loss comes from the 8 windows of that step alone, before its update.
