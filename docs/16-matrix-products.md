@@ -41,6 +41,52 @@ pass gradients only among themselves. Nothing is transposed in memory either:
 one kernel file computes all three, and its functions `left` and `right` read A
 or B with swapped indices.
 
+The table can be checked by nudging, as in chapter 2. For each product the
+program below writes Ā and B̄ with the table's formulas (in numpy, `@` and `.T`),
+measures the slopes of L = sum(G · C) one entry at a time, and compares. Save it
+as `python/mine/threeops.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+m, k, n = 3, 4, 5
+G = rng.normal(size=(m, n))                  # the gradient that arrives at C
+
+#            C                       shapes of A and B       A-bar                  B-bar
+ops = {"A @ B":   (lambda A, B: A @ B,   ((m, k), (k, n)), lambda A, B: G @ B.T,   lambda A, B: A.T @ G),
+       "A @ B.T": (lambda A, B: A @ B.T, ((m, k), (n, k)), lambda A, B: G @ B,     lambda A, B: G.T @ A),
+       "A.T @ B": (lambda A, B: A.T @ B, ((k, m), (k, n)), lambda A, B: B @ G.T,   lambda A, B: A @ G)}
+
+def nudged(f, x, h=1e-6):
+    """The slope of L = sum(G * C) with respect to each entry of x, measured by nudging it."""
+    out = np.zeros_like(x)
+    for i in np.ndindex(x.shape):
+        up, down = x.copy(), x.copy()
+        up[i] += h
+        down[i] -= h
+        out[i] = ((G * f(up)).sum() - (G * f(down)).sum()) / (2 * h)
+    return out
+
+if __name__ == "__main__":
+    for name, (f, (a, b), back_a, back_b) in ops.items():
+        A, B = rng.normal(size=a), rng.normal(size=b)
+        worst = max(np.abs(back_a(A, B) - nudged(lambda x: f(x, B), A)).max(),
+                    np.abs(back_b(A, B) - nudged(lambda x: f(A, x), B)).max())
+        print(f"C = {name:8} A-bar {list(back_a(A, B).shape)}, B-bar {list(back_b(A, B).shape)}, worst difference from nudging: {'below 1e-6' if worst < 1e-6 else worst}")
+```
+
+```
+$ uv run mine/threeops.py
+C = A @ B    A-bar [3, 4], B-bar [4, 5], worst difference from nudging: below 1e-6
+C = A @ B.T  A-bar [3, 4], B-bar [5, 4], worst difference from nudging: below 1e-6
+C = A.T @ B  A-bar [4, 3], B-bar [4, 5], worst difference from nudging: below 1e-6
+```
+
+Each formula has the shape of the matrix it belongs to, and matches the nudged
+slopes. Each one is again one of the three products, which is why the backward
+pass needs no transpose op.
+
 ## From naive to tiled
 
 The naive kernel runs one thread per entry of C. With A of shape `[m, k]` and
@@ -86,6 +132,65 @@ do part of the tiling for us: neighbouring threads want the same rows and
 columns, so many reads never reach memory. The count still explains the
 ranking, and why the naive kernel gets worse as n grows: once the matrices no
 longer fit in the caches, its 2n³ reads really do reach memory.
+
+The index arithmetic of the tiled kernel fits in a short program. Each pass of
+the middle loop is one workgroup: it computes a 64 × 64 tile of C from slices of
+16, and counts what it loads into shared memory. The last lines count
+workgroups against the 40 compute units; that is a model, with every workgroup
+taking as long as any other. Save it as `python/mine/tiles.py`:
+
+```python
+import numpy as np
+
+T, S, units = 64, 16, 40                     # tile of C per workgroup, slice of the inner dimension, compute units
+
+def tiled(A, B):
+    """A @ B by workgroups: each computes a T x T tile of C, from slices of S loaded together. Returns C and the reads."""
+    (m, k), n = A.shape, B.shape[1]
+    C, reads = np.zeros((m, n)), 0
+    for i in range(0, m, T):
+        for j in range(0, n, T):             # one workgroup
+            for s in range(0, k, S):
+                a, b = A[i:i + T, s:s + S], B[s:s + S, j:j + T]   # copied into shared memory
+                reads += a.size + b.size
+                C[i:i + T, j:j + T] += a @ b
+    return C, reads
+
+def busy(m, n):
+    """Share of the compute units that have a workgroup, counting the rounds the last workgroups need."""
+    groups = -(-m // T) * -(-n // T)
+    return groups, groups / (units * -(-groups // units))
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    n = 1024
+    A, B = rng.normal(size=(n, n)), rng.normal(size=(n, n))
+    C, reads = tiled(A, B)
+    print(f"n = {n}: naive {2 * n**3:,} reads ({8 * n**3 / 1e9:.1f} GB), tiled {reads:,} ({4 * reads / 1e9:.2f} GB), {2 * n**3 // reads} times fewer")
+    print(f"the tiled product equals A @ B: {np.allclose(C, A @ B)}")
+    print("  m     n   workgroups   compute units busy")
+    for m, n in ((128, 64), (256, 256), (512, 512), (1024, 1024), (2048, 2048)):
+        groups, share = busy(m, n)
+        print(f"{m:5d} {n:5d} {groups:10d} {share:20.0%}")
+```
+
+```
+$ uv run mine/tiles.py
+n = 1024: naive 2,147,483,648 reads (8.6 GB), tiled 33,554,432 (0.13 GB), 64 times fewer
+the tiled product equals A @ B: True
+  m     n   workgroups   compute units busy
+  128    64          2                   5%
+  256   256         16                  40%
+  512   512         64                  80%
+ 1024  1024        256                  91%
+ 2048  2048       1024                  98%
+```
+
+The tiled kernel loads 64 times fewer numbers than the naive one, as 2n³/64
+predicted, and its product is the same. The table shows why small matrices
+suffer: 256 × 256 makes 16 workgroups for 40 compute units, and the tiny
+transformer's 128 × 64 product makes 2. From 1,024 on the units are nearly all
+busy.
 
 ## Build it: count the reads
 
