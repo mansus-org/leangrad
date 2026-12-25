@@ -100,4 +100,77 @@ The one "passes the shown test only" example is a palindrome counter given for "
 
 ### Speed
 
-The smoke runs took a third to a half of the guessed times. The long runs will likely need well under the 1 to 3 h guessed.
+The smoke runs took a third to a half of the guessed times. Run 4 took 1 h 43 min against a guess of 2 to 3 h.
+
+### 4. `rlvr_code`: passed, 1 h 43 min (15:50 to 17:33 CET)
+
+This run had the GPU to itself, so its s/step is clean. Default flags (200 steps, 8 problems × 8 attempts, 2 epochs, lr 2e-6, clip 0.2/0.28, seed 0).
+
+```
+464 training problems, 500 test problems
+before: all tests pass 26.4%, only the shown test 6.8%, code block 97.8%, 251 tokens per answer (500 test problems)
+before: pass@1 15.5%, pass@4 34.4%, pass@16 52.0% (16 samples for each of 200 problems)
+before: GSM8K right and stated 8.0%, right anywhere 42.6% (500 problems)
+step 10/200: reward 0.210 over the last 10 steps, 19.2 problems drawn for 8.0 useful groups per step, 42.4 s/step
+step 20/200: reward 0.277 over the last 10 steps, 19.2 problems drawn for 8.0 useful groups per step, 38.3 s/step
+step 30/200: reward 0.352 over the last 10 steps, 20.0 problems drawn for 8.0 useful groups per step, 34.8 s/step
+step 40/200: reward 0.385 over the last 10 steps, 24.8 problems drawn for 8.0 useful groups per step, 33.5 s/step
+step 50/200: reward 0.440 over the last 10 steps, 24.8 problems drawn for 8.0 useful groups per step, 32.2 s/step
+after 50 steps: all tests pass 33.4%, only the shown test 8.2%, code block 99.8%, 77 tokens per answer (500 test problems)
+step 60/200: reward 0.434 over the last 10 steps, 23.2 problems drawn for 7.9 useful groups per step, 32.6 s/step
+step 70/200: reward 0.525 over the last 10 steps, 24.0 problems drawn for 7.9 useful groups per step, 31.1 s/step
+step 80/200: reward 0.468 over the last 10 steps, 25.6 problems drawn for 8.0 useful groups per step, 30.3 s/step
+step 90/200: reward 0.587 over the last 10 steps, 26.4 problems drawn for 7.9 useful groups per step, 29.8 s/step
+step 100/200: reward 0.532 over the last 10 steps, 27.2 problems drawn for 7.2 useful groups per step, 28.9 s/step
+after 100 steps: all tests pass 37.2%, only the shown test 9.8%, code block 99.8%, 52 tokens per answer (500 test problems)
+step 110/200: reward 0.614 over the last 10 steps, 26.4 problems drawn for 8.0 useful groups per step, 29.0 s/step
+step 120/200: reward 0.588 over the last 10 steps, 30.4 problems drawn for 6.7 useful groups per step, 28.5 s/step
+step 130/200: reward 0.596 over the last 10 steps, 28.0 problems drawn for 7.0 useful groups per step, 28.2 s/step
+step 140/200: reward 0.634 over the last 10 steps, 29.6 problems drawn for 6.8 useful groups per step, 28.0 s/step
+step 150/200: reward 0.614 over the last 10 steps, 31.2 problems drawn for 6.4 useful groups per step, 27.6 s/step
+after 150 steps: all tests pass 36.2%, only the shown test 8.8%, code block 100.0%, 55 tokens per answer (500 test problems)
+step 160/200: reward 0.631 over the last 10 steps, 32.0 problems drawn for 6.3 useful groups per step, 27.6 s/step
+step 170/200: reward 0.683 over the last 10 steps, 32.0 problems drawn for 5.3 useful groups per step, 27.4 s/step
+step 180/200: reward 0.639 over the last 10 steps, 31.2 problems drawn for 5.1 useful groups per step, 27.0 s/step
+step 190/200: reward 0.626 over the last 10 steps, 30.4 problems drawn for 6.5 useful groups per step, 26.8 s/step
+step 200/200: reward 0.672 over the last 10 steps, 30.4 problems drawn for 5.3 useful groups per step, 26.6 s/step
+after: all tests pass 37.8%, only the shown test 9.2%, code block 99.8%, 58 tokens per answer (500 test problems)
+after: pass@1 33.0%, pass@4 42.8%, pass@16 52.0% (16 samples for each of 200 problems)
+after: GSM8K right and stated 1.4%, right anywhere 43.4% (500 problems)
+```
+
+The two "passes the shown test only" examples printed after training, verbatim from the log:
+
+````
+Write a function to find sequences of lowercase letters joined with an underscore.
+```python
+def text_lowercase_underscore(text):
+    sequences = []
+    for word in text.split('_'):
+        sequences.append(word)
+    return 'Found a match!' if sequences else 'No match!'
+
+```
+
+Write a function to find the first duplicate element in a given array of integers.
+```python
+def find_first_duplicate(arr):
+    seen = set()
+    for num in arr:
+        if num in seen:
+            return num
+        seen.add(num)
+    return None
+
+```
+````
+
+What stands out, for the chapter's prose. These are observations from one seed, not conclusions:
+
+- **Sharper, not broader.** pass@1 doubled (15.5% to 33.0%) and pass@4 rose (34.4% to 42.8%), but pass@16 didn't move (52.0% to 52.0%). Training made the model pick, more often, answers it could already find in 16 tries. It didn't solve new problems. This matches Yue et al. (2025), "Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?".
+- **Most of the gain came early.** Greedy all-tests went 26.4% to 33.4% by step 50 and 37.2% by step 100, then hovered at 36 to 38%. Meanwhile the training reward kept climbing, 0.21 to 0.67, so the later steps mostly fit the training problems.
+- **Shorter answers.** Answers went from 251 to 58 tokens: the explanations went and the code block stayed. Nothing in the reward asks for brevity. A likely reason: explanations earn nothing, and long answers risk the 400-token cap.
+- **GSM8K: format lost, skill kept.** "Right and stated" fell from 8.0% to 1.4%, while "right anywhere" held (42.6% to 43.4%). Training on code didn't hurt the arithmetic, but the model stopped stating its final answer in the form the checker reads, likely the same terseness as above.
+- **Copying stayed rare.** Answers that pass only the shown test rose a little, from 6.8% to 8–10%. Both printed examples are wrong attempts at the task, not test-gaming. The all-three-tests reward did its job.
+- **Dynamic sampling got expensive.** Problems drawn per step rose from 19 to 30–32, and from step 120 it often hit the cap of 32 (4 × 8) with only 5 to 7 useful groups. More and more groups came out all-pass: problems the model now always solves teach nothing.
+- **Speed.** The s/step column is a running average since step 1, and it includes the scoring every 50 steps. It fell from 42.4 to 26.6 as answers got shorter. Steps 161 to 200 had no scoring between them and averaged (200 × 26.6 − 160 × 27.6) / 40 ≈ 22.6 s.
