@@ -615,6 +615,13 @@ anywhere  stated
        1       1  '16 - 3 - 4 = 10, 10 * 2 = 20, minus 2 is 18.\nAnswer: 18'
        0       0  'Answer: 18 or 20'
        1       0  'Janet sells 16 - 3 - 4 = <<16-3-4=9>>9 duck eggs a day.\nShe '
+
+p(right)  G=2   G=8   G=8, simulated   G=32
+    0.01  0.02  0.08  0.08             0.28
+    0.10  0.18  0.57  0.57             0.97
+    0.30  0.42  0.94  0.94             1.00
+    0.50  0.50  0.99  0.99             1.00
+    0.90  0.18  0.57  0.57             0.97
 ```
 
 The first table shows what each verifier accepts. `anywhere` reads the whole

@@ -28,6 +28,7 @@ SKIP = {
     "copycat.py": "a training run: its losses move with the CPU's rounding",
     "adam.py": "training runs: their losses move with the CPU's rounding",
     "mycheck.py": "its small steps print rounding error, which moves with the CPU (chapter 6)",
+    "tests.py": "MBPP's task 123 takes 4.9 of its 5 seconds, so whether it passes depends on the machine (chapter 27)",
 }
 NUMBER = re.compile(r"-?\d[\d,]*(?:\.\d+)?(?:e[-+]?\d+)?")
 NEEDS_GPU = re.compile(r"^\s*(from leangrad\.gpu|import kp|from leangrad import .*vulkan|import torch)", re.M)
@@ -63,6 +64,7 @@ def test_program(files, name, args, printed, tmp_path):
         (tmp_path / "python" / "mine" / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / "python" / "mine" / path).write_text(code)
     (tmp_path / "docs").symlink_to(ROOT / "docs")  # programs run from python/, as in the book
+    (tmp_path / "python" / "llm").symlink_to(ROOT / "python" / "llm")  # chapter 27 imports judge.py from it
     env = {**os.environ, "PYTHONPATH": str(ROOT / "python" / "src")}
     done = subprocess.run([sys.executable, f"mine/{name}", *args], cwd=tmp_path / "python", env=env,
                           capture_output=True, text=True, timeout=300)
