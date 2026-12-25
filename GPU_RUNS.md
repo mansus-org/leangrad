@@ -174,3 +174,56 @@ What stands out, for the chapter's prose. These are observations from one seed, 
 - **Copying stayed rare.** Answers that pass only the shown test rose a little, from 6.8% to 8–10%. Both printed examples are wrong attempts at the task, not test-gaming. The all-three-tests reward did its job.
 - **Dynamic sampling got expensive.** Problems drawn per step rose from 19 to 30–32, and from step 120 it often hit the cap of 32 (4 × 8) with only 5 to 7 useful groups. More and more groups came out all-pass: problems the model now always solves teach nothing.
 - **Speed.** The s/step column is a running average since step 1, and it includes the scoring every 50 steps. It fell from 42.4 to 26.6 as answers got shorter. Steps 161 to 200 had no scoring between them and averaged (200 × 26.6 − 160 × 27.6) / 40 ≈ 22.6 s.
+
+### 5. `self_distill` and 6. `self_distill_plain`: passed, 48 min and 56 min (19:18 to 20:06 and 20:13 CET)
+
+The two runs shared the GPU from start to finish, so their minutes are inflated against a run alone. Run 4, alone, scored the same untrained model at the same pace. Default flags otherwise (2 rounds, 8 attempts per problem, at most 4 kept, 2 epochs, lr 1e-5, seed 0).
+
+Run 5, `self_distill` (3 solved examples in the teacher's prompt):
+
+```
+464 training problems, 500 test problems, 3 examples in the teacher's prompt
+before: all tests pass 26.4%, only the shown test 6.8%, code block 97.8%, 251 tokens per answer (500 test problems)
+before: pass@1 15.5%, pass@4 34.4%, pass@16 52.0% (16 samples for each of 200 problems)
+before: GSM8K right and stated 8.0%, right anywhere 42.6% (500 problems)
+round 1:
+  kept 627 of 3712 attempts; 221 of 464 problems solved at least once
+  78 steps of 16 answers
+after round 1: all tests pass 28.4%, only the shown test 8.0%, code block 99.4%, 44 tokens per answer (500 test problems)
+  17 min so far
+round 2:
+  kept 734 of 3712 attempts; 240 of 464 problems solved at least once
+  91 steps of 16 answers
+after round 2: all tests pass 26.6%, only the shown test 8.6%, code block 99.8%, 37 tokens per answer (500 test problems)
+after round 2: pass@1 19.5%, pass@4 35.8%, pass@16 49.0% (16 samples for each of 200 problems)
+after round 2: GSM8K right and stated 0.8%, right anywhere 4.8% (500 problems)
+  36 min so far
+```
+
+Run 6, `self_distill_plain` (no examples: rejection sampling alone):
+
+```
+464 training problems, 500 test problems, 0 examples in the teacher's prompt
+before: (the same four lines as run 5)
+round 1:
+  kept 541 of 3712 attempts; 224 of 464 problems solved at least once
+  67 steps of 16 answers
+after round 1: all tests pass 29.8%, only the shown test 5.6%, code block 98.4%, 252 tokens per answer (500 test problems)
+  18 min so far
+round 2:
+  kept 785 of 3712 attempts; 261 of 464 problems solved at least once
+  98 steps of 16 answers
+after round 2: all tests pass 30.8%, only the shown test 5.8%, code block 98.6%, 231 tokens per answer (500 test problems)
+after round 2: pass@1 22.5%, pass@4 41.0%, pass@16 55.5% (16 samples for each of 200 problems)
+after round 2: GSM8K right and stated 0.2%, right anywhere 40.0% (500 problems)
+  43 min so far
+```
+
+The "minutes per round" are the differences of the "min so far" lines. Each round includes its scoring: run 5 took 17 and 19 min, run 6 took 18 and 25 min. The last round's figure also includes pass@k and GSM8K.
+
+What stands out (one seed each):
+
+- **The examples taught a format, and the format cost maths.** With examples, answers shrank from 251 to 44, then 37 tokens: the bare-code style of the three examples. On GSM8K, "right anywhere" fell from 42.6% to 4.8%, so the model now answers word problems with a bare code block and no working. That is forgetting through format, and much worse than run 4's (whose "right anywhere" held).
+- **Without examples, the skill improved and maths held.** All tests went from 26.4% to 29.8% to 30.8%, and pass@1/4/16 from 15.5/34.4/52.0% to 22.5/41.0/55.5%. Unlike run 4 (GRPO), pass@16 rose too: training on its own varied correct answers widened what the model can solve a little, rather than only sharpening it. Answers kept their explanations (231 tokens). GSM8K "right anywhere" held at 40.0%, but "right and stated" fell to 0.2%: the stated-answer format eroded as in run 4.
+- **With examples, the skill barely moved.** All tests went 26.4% → 28.4% → 26.6% and pass@16 fell from 52.0% to 49.0%. It kept more attempts in round 1 (627 against 541), but they were all short code, and round 2 undid round 1's gain on the test problems.
+- **The harvest grew in both.** Problems solved at least once rose from 221 to 240 (with examples) and from 224 to 261 (without): each round's model is a better teacher for the next, as STaR and ReST-EM describe.

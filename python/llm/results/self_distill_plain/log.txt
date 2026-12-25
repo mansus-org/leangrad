@@ -1,0 +1,154 @@
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 5149.06it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+464 training problems, 500 test problems, 0 examples in the teacher's prompt
+Fetching 12 files:   0%|          | 0/12 [00:00<?, ?it/s]Fetching 12 files: 100%|██████████| 12/12 [00:00<00:00, 2644.44it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 2635.65it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 3086.10it/s]
+/home/nixos/Projects/leangrad-gpu/python/.venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+before: all tests pass 26.4%, only the shown test 6.8%, code block 97.8%, 251 tokens per answer (500 test problems)
+  passes the shown test only:
+Write a python function to find the sum of repeated elements in a given array.
+To find the sum of repeated elements in a given array, you can use the following Python function:
+
+```python
+def find_Sum(arr, target):
+    # Initialize a dictionary to count occurrences of each element
+    count = {}
+    # Initialize the sum of repeated elements
+    sum_of_repeated = 0
+    
+    # Iterate through the array
+    for num in arr:
+        # If the element is already in the dictionary, add its count to the sum
+        if num in count:
+            sum_of_repeated += count[num]
+        # Increment the count for the current element
+        count[num] = count.get(num, 0) + 1
+    
+    # Return the sum of repeated elements
+    return sum_of_repeated
+
+# Test the function with the provided test case
+assert find_Sum([1,2,3,1,1,4,5,6], 8) == 3
+```
+
+In this code:
+- We initialize a dictionary `count` to keep track of the occurrences of each element in the array.
+- We initialize a variable `sum_of_repeated` to store the sum of repeated elements.
+- We iterate through the array, checking if the current element is already in the dictionary.
+  - If it is, we add its count to `sum_of_repeated`.
+  - If it is not, we increment its count in the dictionary.
+- Finally, we return the sum of repeated elements.
+
+  passes the shown test only:
+Write a function to find sequences of lowercase letters joined with an underscore using regex.
+To solve the problem of finding sequences of lowercase letters joined with an underscore using regular expressions, you can use the `re` module in Python. Here's how you can implement the function:
+
+```python
+import re
+
+def text_match(text):
+    # Define the pattern to match sequences of lowercase letters joined with an underscore
+    pattern = r'([a-z]+)_'
+    
+    # Use the re.findall function to find all matches in the text
+    matches = re.findall(pattern, text)
+    
+    # Check if any matches were found
+    if matches:
+        return 'Found a match!'
+    else:
+        return 'No match found.'
+
+# Test the function with the provided test case
+assert text_match("aab_cbbbc") == 'Found a match!'
+```
+
+In this code:
+- The pattern `r'([a-z]+)_'` is defined to match sequences of lowercase letters followed by an underscore.
+- `re.findall` is used to find all occurrences of the pattern in the input text.
+- The function returns 'Found a match!' if any matches are found, otherwise it returns 'No match found.'
+
+before: pass@1 15.5%, pass@4 34.4%, pass@16 52.0% (16 samples for each of 200 problems)
+before: GSM8K right and stated 8.0%, right anywhere 42.6% (500 problems)
+round 1:
+  kept 541 of 3712 attempts; 224 of 464 problems solved at least once
+  67 steps of 16 answers
+after round 1: all tests pass 29.8%, only the shown test 5.6%, code block 98.4%, 252 tokens per answer (500 test problems)
+  18 min so far
+round 2:
+  kept 785 of 3712 attempts; 261 of 464 problems solved at least once
+  98 steps of 16 answers
+after round 2: all tests pass 30.8%, only the shown test 5.8%, code block 98.6%, 231 tokens per answer (500 test problems)
+  passes the shown test only:
+Write a function to find the first duplicate element in a given array of integers.
+To find the first duplicate element in a given array of integers, you can use the following Python function:
+
+```python
+def find_first_duplicate(nums):
+    # Initialize a dictionary to keep track of seen numbers
+    seen_numbers = {}
+    
+    # Iterate through the array
+    for num in nums:
+        # If the number is already in the dictionary, it's a duplicate
+        if num in seen_numbers:
+            return num
+        # Add the number to the dictionary
+        seen_numbers[num] = None
+    
+    # If no duplicates are found, return None
+    return None
+```
+
+This function works as follows:
+
+1. Initialize an empty dictionary `seen_numbers` to keep track of numbers that have already been seen.
+2. Iterate through each number in the input array `nums`.
+   - If the number is already in `seen_numbers`, it means it's a duplicate, return that number.
+   - If it's not in `seen_numbers`, add it to `seen_numbers` with `None` as the value.
+3. If no duplicates are found after checking all numbers, return `None`.
+
+The function returns `None` if no duplicates are found in the array, as per the problem statement.
+
+  passes the shown test only:
+Write a python function to find the largest prime factor of a given number.
+To find the largest prime factor of a given number in Python, you can use the Sieve of Eratosthenes algorithm, which is an efficient way to find all primes smaller than a given number by calling itself with a reduced upper limit. Here's how you can implement it:
+
+```python
+import math
+
+def max_Prime_Factors(n):
+    # Initialize the sieve with the square root of the number
+    sieve = int(math.sqrt(n)) + 1
+    factors = []
+    
+    # Iterate through odd numbers starting from 3 to the square root of n
+    for i in range(3, sieve, 2):
+        if n % i == 0:
+            factors.append(i)
+            n //= i
+            
+    # If n is a prime number, add it to the list of factors
+    if n != 1:
+        factors.append(n)
+    
+    return max(factors)
+
+# Test the function with the provided test case
+assert max_Prime_Factors(15) == 5
+```
+
+This implementation works as follows:
+1. We initialize the sieve with the square root of the number `n` plus one.
+2. We iterate through odd numbers starting from 3 up to the square root of `n`.
+3. For each odd number, we check if `n` is divisible by `i`. If it is, we add `i` to the list of factors and divide `n` by `i`.
+4. If `n` is not divisible by any number up to its square root, it is a prime factor and we add it to the list of factors.
+5. Finally, we return the maximum element in the list of factors, which will be the largest prime factor of `n`.
+
+after round 2: pass@1 22.5%, pass@4 41.0%, pass@16 55.5% (16 samples for each of 200 problems)
+after round 2: GSM8K right and stated 0.2%, right anywhere 40.0% (500 problems)
+  43 min so far
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  3.65it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  3.65it/s]
+saved /home/nixos/Projects/leangrad-gpu/python/llm/work/self_distill_plain
