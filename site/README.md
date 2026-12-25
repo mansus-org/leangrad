@@ -34,6 +34,8 @@ The sources here:
 | `app.js` | the theme switch, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
 | `figures/make.py` | draws the data figures from measurements and real outputs |
 | `figures/diagrams.py` | draws the conceptual diagrams |
+| `figures/part1.py` to `part3.py` | draw what the programs you type compute, by part |
+| `figures/programs.py` | reads those programs out of `docs/`, for the figures and for `python/tests/test_programs.py` |
 | `figures/*.svg` | the drawings, generated: don't edit them by hand |
 
 How it works, in brief:

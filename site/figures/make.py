@@ -1,6 +1,8 @@
 """Draw every figure of the book's website as SVG.
 
-    cd python && uv run ../site/figures/make.py
+    cd python && uv run ../site/figures/make.py [name ...]
+
+With names, only those figures are drawn.
 
 Data figures are drawn here from measurements and real model outputs: every
 measured number below names the program that measured it, and the rest are
@@ -24,6 +26,9 @@ sys.path.insert(0, str(ROOT / "python" / "src"))
 sys.path.insert(0, str(HERE))
 
 from diagrams import DIAGRAMS, tone_level, tone_pattern  # noqa: E402
+from part1 import FIGURES as PART1  # noqa: E402
+from part2 import FIGURES as PART2  # noqa: E402
+from part3 import FIGURES as PART3  # noqa: E402
 
 # Measured on the Radeon 8060S (the book says how to rerun each).
 PERCEPTRON_MS = {"fused": 2.61, "unfused": 5.60}  # python/bench/perceptron.py, one step
@@ -428,9 +433,11 @@ def main() -> int:
     figures = {"descent": descent, "roofline": roofline, "gemm-speed": gemm, "schedule": schedule,
                "levels": levels, "attention": attention, "read-cost": read_cost,
                "expert-load": expert_load, "gain": gain, "bands": bands, "bits": bits} | DIAGRAMS
-    for name, draw in figures.items():
-        (HERE / f"{name}.svg").write_text(draw())
-    print(f"site/figures: {len(figures)} figures")
+    figures |= PART1 | PART2 | PART3
+    chosen = sys.argv[1:] or list(figures)
+    for name in chosen:
+        (HERE / f"{name}.svg").write_text(figures[name]())
+    print(f"site/figures: {len(chosen)} figures")
     return 0
 
 
