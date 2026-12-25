@@ -147,3 +147,19 @@ def occupancy() -> str:
     return f.svg()
 
 
+@figure("c11-barriers")
+def barriers() -> str:
+    p = programs.load("barriers.py", upto=11)
+    names = ("one chain, then the other", "alternating")
+    f = Fig("c11-barriers", 680, 190, "The same dispatches in two orders, with the barriers the rule inserts")
+    for row, name in enumerate(names):
+        y = 40 + row * 76
+        order, before = p.orders[name], p.barriers(p.orders[name])
+        f.text(40, y - 14, f"{name}: {len(before)} barriers", "small", "start")
+        for i, d in enumerate(order):
+            f.box(40 + i * 80, y, 56, 30, d, "soft", "mono")
+            if i in before:
+                f.line(40 + i * 80 - 12, y - 8, 40 + i * 80 - 12, y + 38, "heavy")
+    return f.svg()
+
+

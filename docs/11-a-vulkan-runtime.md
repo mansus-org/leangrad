@@ -173,6 +173,60 @@ flagged buffer gets a barrier in front of it. Together with dependency-level
 ordering (chapter 13), the rule gives the perceptron's 18 unfused dispatches
 8 barriers. Kompute, which puts one after every dispatch, has 18.
 
+The rule takes a few lines, and since it looks only at which dispatch reads
+what, it runs without a GPU. Here are two chains that start from host data
+(`a`) and meet in a last dispatch, each dispatch named after the buffer it
+writes. Save this as `python/mine/barriers.py`:
+
+```python
+reads = {"b1": ["a"], "b2": ["b1"], "b3": ["b2"],     # two chains that start from host data a
+         "c1": ["a"], "c2": ["c1"], "c3": ["c2"],
+         "d": ["b3", "c3"]}                           # a dispatch is named after the buffer it writes
+
+def barriers(order, reads=reads):
+    """The runtime's rule: a barrier before a dispatch that reads a buffer written since the last barrier."""
+    written, before = set(), []
+    for position, d in enumerate(order):
+        if written & set(reads[d]):
+            before.append(position)
+            written = set()
+        written.add(d)
+    return before
+
+def level(d):
+    return 1 + max((level(r) for r in reads[d] if r in reads), default=0)
+
+orders = {
+    "one chain, then the other": ["b1", "b2", "b3", "c1", "c2", "c3", "d"],
+    "alternating": ["b1", "c1", "b2", "c2", "b3", "c3", "d"],
+    "by level": sorted(reads, key=level),
+}
+
+if __name__ == "__main__":
+    for name, order in orders.items():
+        print(f"{name:26} {len(barriers(order))} barriers   {' '.join(order)}")
+    print(f"{'Kompute: after every one':26} {len(reads)} barriers")
+    print(f"{max(map(level, reads))} levels, so a barrier before each one after the first: {max(map(level, reads)) - 1}")
+```
+
+```
+$ uv run mine/barriers.py
+one chain, then the other  5 barriers   b1 b2 b3 c1 c2 c3 d
+alternating                3 barriers   b1 c1 b2 c2 b3 c3 d
+by level                   3 barriers   b1 c1 b2 c2 b3 c3 d
+Kompute: after every one   7 barriers
+4 levels, so a barrier before each one after the first: 3
+```
+
+<!-- figure: c11-barriers | The same seven dispatches in three orders, with the barriers the runtime's rule puts in (heavy lines). Finishing one chain and then the other needs 5; alternating, which is also the order by level, needs 3. -->
+
+The order decides how many barriers there are. Finishing one chain and then the
+other takes 5, because the second chain's reads wait on writes that no barrier
+has flushed yet. Alternating takes 3: one barrier flushes both chains. That is
+the order by level, and it reaches the least that the 4 levels allow, a barrier
+before each level but the first. A barrier after every dispatch, which is what
+Kompute does, costs 7.
+
 ## The two halves of a barrier
 
 "Wait until the first kernel is done" sounds like all anyone could ask of a
