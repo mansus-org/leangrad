@@ -111,6 +111,41 @@ text. Top-k cuts them off, and with k = 2 the last three tokens are never drawn.
 Once it works, move the two new lines into `infer.py`, and give `generate` a
 `top_k` to pass on.
 
+To see what greedy decoding does, have chapter 17's bigram table write 60 characters once greedily and three times by sampling; save it as `python/mine/greedy.py`:
+
+```python
+import numpy as np
+
+text = "the tape is data and the data is on the tape and the tape is read in reverse "
+alphabet = sorted(set(text))
+ids = np.array([alphabet.index(c) for c in text])
+counts = np.zeros((len(alphabet), len(alphabet)))
+for a, b in zip(ids, ids[1:]):
+    counts[a, b] += 1
+p = counts / np.maximum(counts.sum(axis=1, keepdims=True), 1)   # the bigram table of chapter 17
+
+def write(pick, length=60):
+    out = [alphabet.index("t")]
+    while len(out) < length:
+        out.append(pick(p[out[-1]]))
+    return "".join(alphabet[i] for i in out)
+
+rng = np.random.default_rng(0)
+print("greedy: ", repr(write(np.argmax)))
+for _ in range(3):
+    print("sampled:", repr(write(lambda row: rng.choice(len(row), p=row))))
+```
+
+```
+$ uv run mine/greedy.py
+greedy:  'tape tape tape tape tape tape tape tape tape tape tape tape '
+sampled: 'the atheapea tapere in the the ta tan the is is rers tan is '
+sampled: 'tan ape dan rs tandatape tapeveatherse the datapeveape apeve'
+sampled: 'the is ind d reape the rere tatatan tape tan ond ise is dath'
+```
+
+The likeliest character after `t` is `a`, after `a` it is `p`, and so on round to `t` again, so greedy decoding writes `tape` for as long as you let it. Sampling doesn't loop, but this is a bigram model sampling, and it wanders (`tan ape dan rs`). Temperature and top-k decide where between the two a decoder sits.
+
 ## The cost of a token
 
 Decoding does little arithmetic per token and is slow all the same, because by
@@ -144,6 +179,44 @@ until the arithmetic becomes the limit: in this example, 20 TFLOP/s divided by
 16 GFLOP per token is 1,250 tokens per second, or 28 requests at full speed.
 (Each request also reads its own cache, so in practice the number is smaller.)
 
+To work out this section's numbers, and what batching does to them, save it as `python/mine/decodecost.py`:
+
+```python
+params, bits = 8e9, 4.5
+weights = params * bits / 8                      # bytes to read for every token
+bandwidth, flops = 200e9, 20e12                  # bytes per second, FLOP per second
+per_token = 2 * params                           # one multiply and one add per weight
+
+def rate(batch):
+    """Tokens per second in all, for this many requests decoded together."""
+    return min(batch * bandwidth / weights, flops / per_token)
+
+if __name__ == "__main__":
+    print(f"weights: {weights / 1e9:.1f} GB; one request writes at most {bandwidth / weights:.0f} tokens/s")
+    print(f"1,000 tokens read as a prompt: {1000 * per_token / 1e12:.0f} TFLOP, {1000 * per_token / flops:.1f} s")
+    print(f"1,000 tokens written:          {1000 * weights / bandwidth:.1f} s")
+    print("requests decoded together   tokens/s in all   tokens/s for each")
+    for batch in (1, 4, 16, 28, 64):
+        print(f"{batch:25}{rate(batch):16.0f}{rate(batch) / batch:19.1f}")
+```
+
+```
+$ uv run mine/decodecost.py
+weights: 4.5 GB; one request writes at most 44 tokens/s
+1,000 tokens read as a prompt: 16 TFLOP, 0.8 s
+1,000 tokens written:          22.5 s
+requests decoded together   tokens/s in all   tokens/s for each
+                        1              44               44.4
+                        4             178               44.4
+                       16             711               44.4
+                       28            1244               44.4
+                       64            1250               19.5
+```
+
+The first three lines are the numbers above: 44 tokens per second, 0.8 s to read the prompt, 22.5 s to write the answer. In the table, the speed of each request holds at 44.4 up to 28 requests, because they share every read of the weights, so the total grows in proportion. Past 28 the arithmetic is the limit, and 64 requests share 1,250 tokens per second, 19.5 each.
+
+<!-- figure: c22-batching | Tokens per second for a batch of requests, in all and for each, with the 8B model of the text. The total rises with the batch until the arithmetic is the limit; each request keeps its speed until then. -->
+
 Requests don't start and end together, though. Suppose fifteen requests in a
 batch of sixteen finish after 50 tokens and the last one runs to 1,000: a server
 that waits for the whole batch to finish keeps fifteen places empty for 950
@@ -154,6 +227,42 @@ pieces that run along with the others' decoding (chunked prefill). And because
 nobody knows how long an answer will get, the cache is handed out in pages as
 the answer grows, the way an operating system hands out memory, instead of
 being reserved in advance.
+
+To count what the two schedules cost, serve 200 requests, nine in ten of them 50 tokens long and the rest 1,000, in 16 places; save it as `python/mine/batching.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+lengths = np.where(rng.random(200) < 0.9, 50, 1000)   # most answers are short, some are long
+SLOTS = 16
+
+def static():
+    """Wait for the whole batch of 16 to finish before starting the next."""
+    return sum(lengths[i:i + SLOTS].max() for i in range(0, len(lengths), SLOTS))
+
+def continuous():
+    """After every token, finished requests leave and waiting ones take their places."""
+    waiting, running, steps = list(lengths), [], 0
+    while waiting or running:
+        while waiting and len(running) < SLOTS:
+            running.append(waiting.pop(0))
+        running = [left - 1 for left in running if left > 1]
+        steps += 1
+    return steps
+
+work = lengths.sum()
+for name, steps in (("static", static()), ("continuous", continuous())):
+    print(f"{name:10} {steps:6,} steps, {work / (steps * SLOTS):4.0%} of the places used")
+```
+
+```
+$ uv run mine/batching.py
+static     12,050 steps,  20% of the places used
+continuous  2,850 steps,  84% of the places used
+```
+
+Both schedules produce the same tokens, and this counts steps, not seconds. Waiting for the slowest request of every batch takes 12,050 steps and fills a fifth of the places; refilling after every token takes 2,850 and fills 84%.
 
 A model as small as ours hits neither limit. It is held up by dispatches, and
 by the waits between dependent steps.
