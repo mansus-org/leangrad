@@ -189,7 +189,7 @@ N-parameter LLM: 2N forward (a multiply and an add per parameter), 4N backward.
 The memory cost comes from the forward values that VJPs read. `sigmoid_back`
 reads s, `mul` reads the other factor, and every such value has to stay alive
 until the backward pass gets round to it. In LLM training these
-**activations** dominate memory, which is why chapter 27 trades them for
+**activations** dominate memory, which is why chapter 26 trades them for
 recomputation (activation checkpointing).
 
 ## Warm-ups

@@ -4,7 +4,7 @@
 
 Writes site/public/, which the Dockerfile serves as it is:
 
-  index.html          one page with a view per part: the contents, 34 chapters,
+  index.html          one page with a view per part: the contents, 35 chapters,
                       the glossary, the code index, and how the book was
                       checked. CSS shows the view whose id is in the address
                       (#ch-3, #glossary, #code)

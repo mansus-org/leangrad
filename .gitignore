@@ -4,7 +4,7 @@ python/.venv/
 __pycache__/
 .pytest_cache/
 
-# Written by the examples: the tiny model, and chapter 27's data, teacher
+# Written by the examples: the tiny model, and chapter 26's data, teacher
 # logits and fine-tuned student (gigabytes). Rerun the steps to recreate them.
 python/examples/work/
 python/llm/work/

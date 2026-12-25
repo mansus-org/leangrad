@@ -1,4 +1,4 @@
-# 33. A map of the repository
+# 34. A map of the repository
 
 The chapters so far opened the repository one part at a time: the tape in
 chapter 4, the GPU planner in chapter 13, fusion in chapter 15, and so on.
@@ -49,7 +49,7 @@ Most names differ only in style: `matTvec` is `mattvec`, `lowerGroup` is
 `lower_group`, `numericGrad` is `numeric_grad`. `group?` and `Plan.ofTape`
 change more than their spelling and become plain `group` and `plan` (Python
 doesn't allow a `?` in a name). Past the names, the real differences are few:
-Lean's builders run in a monad that carries the tape (chapter 31), where
+Lean's builders run in a monad that carries the tape (chapter 32), where
 Python's are methods of a `Tape` object, and Lean's `Op` is a type with one
 case per operation, where Python's is a string with arguments.
 
@@ -80,7 +80,7 @@ at the root has the same map, in case you lose this page.
 | `nix/` | the Nix recipe for Kompute and its patch; everything else in the environment comes straight from nixpkgs | 11, 32 |
 
 At the root, `lakefile.lean` builds the Lean library, the kernels and the C
-runtime (chapter 31), and `shell.nix` describes the environment (chapter 32).
+runtime (chapter 32), and `shell.nix` describes the environment (chapter 33).
 `python/pyproject.toml` lists the Python packages, and `python/uv.lock` pins
 their versions. Your own programs go in `python/mine/`, which git ignores, so
 your experiments can be as untidy as they need to be.

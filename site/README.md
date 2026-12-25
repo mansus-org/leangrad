@@ -16,7 +16,7 @@ What `site/public/` holds:
 
 | path | what |
 |---|---|
-| `index.html` | one page, one view at a time: the contents, the 34 chapters, the answers to the warm-ups and the glossary (`#contents`, `#ch-3`, `#answers-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
+| `index.html` | one page, one view at a time: the contents, the 35 chapters, the answers to the warm-ups and the glossary (`#contents`, `#ch-3`, `#answers-3`, `#glossary`), the code index (`#code`), and how the book was checked (`#checked`) |
 | `code/<path>.html` | every source file, highlighted, with line numbers (`#L-42`) and the chapters that explain it |
 | `leangrad.pdf`, `leangrad.epub` | the book to read offline, without the code pages |
 | `style.css`, `app.js` | the look and the little script there is |

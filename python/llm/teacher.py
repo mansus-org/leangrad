@@ -1,4 +1,4 @@
-"""Chapter 27 (docs/27-distilling-a-real-model.md), step 2: the teacher's next-token distributions on the distillation data, via llama.cpp.
+"""Chapter 26 (docs/26-distilling-a-real-model.md), step 2: the teacher's next-token distributions on the distillation data, via llama.cpp.
 
 The teacher is a GGUF file: Qwen3.6-35B-A3B quantized to about 4.5 bits per
 weight (Unsloth's UD-Q4_K_M, one of the sizes PolyStrata offers for this model),

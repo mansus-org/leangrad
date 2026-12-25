@@ -397,7 +397,7 @@ faster than anything else in the book):
 | model | attention | experts: chosen of total | streams | drafts |
 |---|---|---|---|---|
 | Llama 3.1 8B | GQA | none | 1 | none |
-| Qwen3.5-0.8B (chapter 27) | gated delta, full every 4th layer | none | 1 | 1 |
+| Qwen3.5-0.8B (chapter 26) | gated delta, full every 4th layer | none | 1 | 1 |
 | DeepSeek-V3 | MLA | 8 of 256, + 1 shared | 1 | 1 |
 | Kimi K2 | MLA | 8 of 384, + 1 shared | 1 | none |
 | DeepSeek-V3.2 | MLA + DSA | 8 of 256, + 1 shared | 1 | 1 |
