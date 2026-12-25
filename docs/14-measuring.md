@@ -181,6 +181,50 @@ Before you believe that B is faster than A:
 3. Report the spread along with the middle, so that whoever reads your numbers
    can see whether a difference is bigger than the noise.
 
+The second rule can be tried on a kernel that cannot differ from itself. This
+program times two identical kernels while the clock slows by 20% over the whole
+experiment, once with all of A's runs before B's and once alternating, and counts
+how often the medians seem to differ by more than 5%. Save it as
+`python/mine/drift.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+
+def timings(n, alternate):
+    """Times of two identical kernels, A and B, while the clock slows by 20% over the whole experiment."""
+    k = np.arange(2 * n)
+    t = 2.0 * (1 + 0.2 * k / (2 * n)) + rng.exponential(0.05, 2 * n)
+    first = k % 2 == 0 if alternate else k < n      # which runs are A's
+    return t[first], t[~first]
+
+if __name__ == "__main__":
+    print("how often two identical versions seem to differ by more than 5%, by the median")
+    print("runs   all A, then all B   A, B, A, B")
+    for n in (5, 25, 100):
+        wrong = []
+        for alternate in (False, True):
+            ab = [timings(n, alternate) for _ in range(2000)]
+            wrong.append(np.mean([abs(np.median(a) / np.median(b) - 1) > 0.05 for a, b in ab]))
+        print(f"{n:4} {wrong[0]:19.1%} {wrong[1]:12.1%}")
+```
+
+```
+$ uv run mine/drift.py
+how often two identical versions seem to differ by more than 5%, by the median
+runs   all A, then all B   A, B, A, B
+   5               98.0%         9.8%
+  25              100.0%         0.0%
+ 100              100.0%         0.0%
+```
+
+<!-- figure: c14-drift | Fifty timings of two identical kernels while the clock slows, with A hollow and B solid. All A then all B: B ran later, so it looks 10% slower. Alternating: the drift hits both alike. -->
+
+Run in blocks, identical kernels differ by more than 5% in 98% of the experiments
+with 5 runs and in every one with more. Alternating, they do so in 9.8% with 5
+runs (that is the noise of the median, as in `noisy.py`) and never with more.
+
 All of this assumes you already know which kernel is worth a second version.
 Before you start optimizing at all, find out where the time goes: a kernel
 that takes 5% of the step can't give you more than 5%, however clever the

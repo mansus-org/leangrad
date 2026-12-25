@@ -163,3 +163,26 @@ def barriers() -> str:
     return f.svg()
 
 
+@figure("c14-drift")
+def drift() -> str:
+    p = programs.load("drift.py", upto=14)
+    n = 25
+    f = Fig("c14-drift", 680, 360, "Timings of two identical kernels while the clock slows, in two orders")
+    left, right = 70, 650
+    for panel, (alternate, name) in enumerate(((False, "all A, then all B"), (True, "A, B, A, B"))):
+        top, bottom = 30 + panel * 180, 30 + panel * 180 + 130
+        a, b = p.timings(n, alternate)
+        x = lambda k: left + (right - left) * k / (2 * n - 1)  # noqa: E731
+        y = lambda t: bottom - (bottom - top) * (t - 1.9) / 0.8  # noqa: E731
+        f.text(left, top - 12, name, "small", "start")
+        for t in (2.0, 2.25, 2.5):
+            f.line(left, y(t), right, y(t), "rule")
+            f.text(left - 8, y(t) + 4, f"{t:.2f}", "small", "end")
+        ks = np.arange(2 * n)
+        first = ks % 2 == 0 if alternate else ks < n
+        for k, t in zip(ks[first], a):
+            dot(f, x(k), y(min(t, 2.7)), "hollow", 3.5)
+        for k, t in zip(ks[~first], b):
+            dot(f, x(k), y(min(t, 2.7)), "solid", 3.5)
+        f.text(right, top - 12, "hollow A, solid B; time in ms, by run", "small", "end")
+    return f.svg()
