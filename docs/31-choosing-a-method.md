@@ -19,12 +19,10 @@ outside this book where it was. The second half is about what nobody knows yet.
 | RL from a reward model | comparisons by people, a reward model trained on them | style and helpfulness, as people judge them | a sampling loop, and a reward model to be gamed | chapter 27: a reward model that agrees with people 61% of the time |
 | DPO | the same comparisons | the same, without sampling | two forward passes per pair | chapter 27 |
 | RL from a verifier | a program that checks, and problems the model solves sometimes | how often the first try is right | sampling, most of the time | chapter 27: Python 26.4% to 37.8%, pass@16 unchanged |
-| self-distillation | a checker, or a prompt that makes the model better | makes what the model does with help, or now and then, routine | sampling once per round, then fine-tuning | chapter 28 |
+| self-distillation | a checker, or a prompt that makes the model better | makes what the model does with help, or now and then, routine | sampling once per round, then fine-tuning | chapter 28: Python 26.4% to 30.8% without examples; with them, 26.6% and maths lost |
 | a decision from option tokens | labelled examples of a closed question | answers become probabilities over the options | as fine-tuning; one pass to answer | chapter 29: yes/no 65.9% to 79.1%, calibrated |
 | LoRA | any of the above | trains a small correction beside frozen weights | less memory for gradients and optimizer | chapter 30: unseen task 65.4% (full) against 79.6% |
 | quantization | a trained model | size and speed, with damage to measure | nothing at training time | chapter 30: trained tasks flat at 4 bits, unseen task −9 points |
-
-<!-- GPU: chapter 28's row, "in this book" column: self_distill MBPP before -> after -->
 
 Two columns of that table decide most choices: what you have (answers, a bigger
 model, comparisons, a checker, labels, or only the model itself) and what you

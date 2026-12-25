@@ -7,7 +7,8 @@ in `python/llm/rlvr_code.py`.
     uv run --group llm llm/self_distill.py                                      # with examples in the teacher's prompt
     uv run --group llm llm/self_distill.py --shots 0 --out self_distill_plain   # without them
 
-<!-- GPU: self_distill run times, next to the two commands -->
+On the Radeon 8060S the first took 48 minutes and the second 56, run side by
+side on the one GPU; either alone would take less.
 
 Qwen2.5-0.5B-Instruct answers questions about history, writes poems, adds up
 prices and writes Python, all of it a little. A product usually needs one of
@@ -261,7 +262,80 @@ moves everything the context does, the format included.
 
 ## Results
 
-<!-- GPU: self_distill and self_distill_plain results. Per round: attempts kept, problems solved at least once (of 464), MBPP greedy scores; before and after: pass@1/4/16, GSM8K stated and anywhere; minutes per round. Compare with chapter 27's rlvr_code run on the same model and test problems: all tests 26.4% -> 37.8%, pass@1 15.5% -> 33.0%, pass@16 52.0% -> 52.0%, GSM8K stated 8.0% -> 1.4%, anywhere 42.6% -> 43.4%, 1 h 43 min. -->
+Both runs, side by side on the Radeon 8060S. Greedy answers to the 500 test
+problems, after each round:
+
+| | attempts kept (of 3,712) | problems solved at least once (of 464) | all tests pass | only the shown test | a code block | tokens per answer |
+|---|---:|---:|---:|---:|---:|---:|
+| before | | | 26.4% | 6.8% | 97.8% | 251 |
+| with examples, round 1 | 627 | 221 | 28.4% | 8.0% | 99.4% | 44 |
+| with examples, round 2 | 734 | 240 | 26.6% | 8.6% | 99.8% | 37 |
+| without, round 1 | 541 | 224 | 29.8% | 5.6% | 98.4% | 252 |
+| without, round 2 | 785 | 261 | 30.8% | 5.8% | 98.6% | 231 |
+
+Sampled answers (16 per problem, 200 problems) and GSM8K (500 problems), before
+and after the second round, with chapter 27's RL run on the same model and the
+same test problems:
+
+| | pass@1 | pass@4 | pass@16 | GSM8K, on an `Answer:` line | GSM8K, in any form |
+|---|---:|---:|---:|---:|---:|
+| before | 15.5% | 34.4% | 52.0% | 8.0% | 42.6% |
+| with examples | 19.5% | 35.8% | 49.0% | 0.8% | 4.8% |
+| without | 22.5% | 41.0% | 55.5% | 0.2% | 40.0% |
+| chapter 27, RL | 33.0% | 42.8% | 52.0% | 1.4% | 43.4% |
+
+A round took 17 to 25 minutes, scoring included, with the two runs sharing the
+GPU.
+
+The examples, which were meant to make the teacher better, made the result
+worse. With them, the answers went from 251 tokens to 44 in the first round and
+37 in the second: the teacher wrote bare code blocks because its examples were
+bare code blocks, and the student learned that form, as the small test run
+predicted. The skill barely moved. All tests rose to 28.4% after the first round
+and fell back to 26.6% after the second, both within two standard errors (about
+2 points for 500 problems) of where it started, and pass@16 went from 52.0% to
+49.0%. The cost was large. On GSM8K, the share right in any form fell from 42.6%
+to 4.8%, because the model now answers a word problem the way it answers a
+programming task, with a Python function and no number:
+
+```python
+def calculate_daily_sales():
+    total = 0
+    for i in range(7):
+        if i % 3 == 0:
+            total += 3
+        else:
+            total += 4
+    return total * 2
+```
+
+That was its whole answer to GSM8K's first test question, about how much Janet
+makes each day from her ducks' eggs. Context distillation moved everything the examples
+did, and the most visible thing they did was the format.
+
+Without the examples, rejection sampling alone helped a little and cost little.
+All tests rose from 26.4% to 29.8% and then 30.8%, about two standard errors, so
+probably real but small. pass@1 rose from 15.5% to 22.5%. The answers kept their
+explanations (231 tokens), and GSM8K in any form held at 40.0%, against 42.6%
+before, about one standard error lower. The `Answer:` line went the way it went
+in chapter 27, from 8.0% to 0.2%: nothing in either training asks for it. pass@16
+rose from 52.0% to 55.5%, but with 200 problems a share near one half has a
+standard error of about 3.5 points, so this run can't say whether training on
+its own correct answers widened what the model can solve or only kept it.
+
+Both runs grew their harvest from round to round: problems solved at least once
+went from 221 to 240 with examples and from 224 to 261 without. Each round's
+model was a better teacher for the next, which is the loop STaR and ReST-EM rely
+on. Two rounds were too few to see where it stops.
+
+Against chapter 27's RL, which ran for 1 hour 43 minutes alone, rejection
+sampling got about two fifths of the gain, in all tests (4.4 points against
+11.4) and in pass@1 (7.0 against 17.5), in about half the time. One run of each, with one seed,
+can't rank the methods, and RL here had a longer budget. What the comparison does
+show is that both kept the maths (43.4% and 40.0% in any form), and that a
+prompt for the teacher is a stronger lever than it looks, in either direction.
+Had the examples explained their code, the student would have learned to
+explain; these didn't, and it learned not to.
 
 ## What specializing costs
 
