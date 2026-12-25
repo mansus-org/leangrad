@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="Distance from a saddle along its two axes during descent, and the chance that a random flat point is a minimum">
+<title>Distance from a saddle along its two axes during descent, and the chance that a random flat point is a minimum</title>
+<defs><marker id="c02-saddle-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c02-saddle-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c02-saddle-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="60" y1="240" x2="330" y2="240" class="rule"/>
+<text x="52" y="244" class="small" text-anchor="end">1e-10</text>
+<line x1="60" y1="156.667" x2="330" y2="156.667" class="rule"/>
+<text x="52" y="160.667" class="small" text-anchor="end">1e-5</text>
+<line x1="60" y1="73.3333" x2="330" y2="73.3333" class="rule"/>
+<text x="52" y="77.3333" class="small" text-anchor="end">1e0</text>
+<line x1="60" y1="40" x2="60" y2="240" class="rule"/>
+<text x="60" y="258" class="small" text-anchor="middle">0</text>
+<line x1="127.5" y1="40" x2="127.5" y2="240" class="rule"/>
+<text x="127.5" y="258" class="small" text-anchor="middle">25</text>
+<line x1="195" y1="40" x2="195" y2="240" class="rule"/>
+<text x="195" y="258" class="small" text-anchor="middle">50</text>
+<line x1="262.5" y1="40" x2="262.5" y2="240" class="rule"/>
+<text x="262.5" y="258" class="small" text-anchor="middle">75</text>
+<line x1="330" y1="40" x2="330" y2="240" class="rule"/>
+<text x="330" y="258" class="small" text-anchor="middle">100</text>
+<line x1="60" y1="240" x2="330" y2="240" class="thin"/>
+<line x1="60" y1="40" x2="60" y2="240" class="thin"/>
+<text x="195" y="22" class="small" text-anchor="middle">distance from the saddle</text>
+<text x="195" y="284" class="small" text-anchor="middle">step</text>
+<polyline points="60.0,73.3 62.7,74.9 65.4,76.6 68.1,78.2 70.8,79.8 73.5,81.4 76.2,83.0 78.9,84.6 81.6,86.3 84.3,87.9 87.0,89.5 89.7,91.1 92.4,92.7 95.1,94.3 97.8,95.9 100.5,97.6 103.2,99.2 105.9,100.8 108.6,102.4 111.3,104.0 114.0,105.6 116.7,107.3 119.4,108.9 122.1,110.5 124.8,112.1 127.5,113.7 130.2,115.3 132.9,116.9 135.6,118.6 138.3,120.2 141.0,121.8 143.7,123.4 146.4,125.0 149.1,126.6 151.8,128.2 154.5,129.9 157.2,131.5 159.9,133.1 162.6,134.7 165.3,136.3 168.0,137.9 170.7,139.6 173.4,141.2 176.1,142.8 178.8,144.4 181.5,146.0 184.2,147.6 186.9,149.2 189.6,150.9 192.3,152.5 195.0,154.1 197.7,155.7 200.4,157.3 203.1,158.9 205.8,160.6 208.5,162.2 211.2,163.8 213.9,165.4 216.6,167.0 219.3,168.6 222.0,170.2 224.7,171.9 227.4,173.5 230.1,175.1 232.8,176.7 235.5,178.3 238.2,179.9 240.9,181.5 243.6,183.2 246.3,184.8 249.0,186.4 251.7,188.0 254.4,189.6 257.1,191.2 259.8,192.9 262.5,194.5 265.2,196.1 267.9,197.7 270.6,199.3 273.3,200.9 276.0,202.5 278.7,204.2 281.4,205.8 284.1,207.4 286.8,209.0 289.5,210.6 292.2,212.2 294.9,213.9 297.6,215.5 300.3,217.1 303.0,218.7 305.7,220.3 308.4,221.9 311.1,223.5 313.8,225.2 316.5,226.8 319.2,228.4 321.9,230.0 324.6,231.6 327.3,233.2 330.0,234.9" class="heavy"/>
+<polyline points="60.0,173.3 62.7,172.0 65.4,170.7 68.1,169.4 70.8,168.1 73.5,166.7 76.2,165.4 78.9,164.1 81.6,162.8 84.3,161.5 87.0,160.1 89.7,158.8 92.4,157.5 95.1,156.2 97.8,154.9 100.5,153.5 103.2,152.2 105.9,150.9 108.6,149.6 111.3,148.3 114.0,146.9 116.7,145.6 119.4,144.3 122.1,143.0 124.8,141.7 127.5,140.3 130.2,139.0 132.9,137.7 135.6,136.4 138.3,135.1 141.0,133.7 143.7,132.4 146.4,131.1 149.1,129.8 151.8,128.5 154.5,127.1 157.2,125.8 159.9,124.5 162.6,123.2 165.3,121.9 168.0,120.5 170.7,119.2 173.4,117.9 176.1,116.6 178.8,115.3 181.5,113.9 184.2,112.6 186.9,111.3 189.6,110.0 192.3,108.7 195.0,107.3 197.7,106.0 200.4,104.7 203.1,103.4 205.8,102.1 208.5,100.8 211.2,99.4 213.9,98.1 216.6,96.8 219.3,95.5 222.0,94.2 224.7,92.8 227.4,91.5 230.1,90.2 232.8,88.9 235.5,87.6 238.2,86.2 240.9,84.9 243.6,83.6 246.3,82.3 249.0,81.0 251.7,79.6 254.4,78.3 257.1,77.0 259.8,75.7 262.5,74.4 265.2,73.0 267.9,71.7 270.6,70.4 273.3,69.1 276.0,67.8 278.7,66.4 281.4,65.1 284.1,63.8 286.8,62.5 289.5,61.2 292.2,59.8 294.9,58.5 297.6,57.2 300.3,55.9 303.0,54.6 305.7,53.2 308.4,51.9 311.1,50.6 313.8,49.3 316.5,48.0 319.2,46.6 321.9,45.3 324.6,44.0 327.3,42.7 330.0,41.4" class="ink"/>
+<text x="236" y="162.2" class="small link" text-anchor="middle">|x|</text>
+<text x="252.5" y="78.4" class="small link" text-anchor="end">|y|</text>
+<line x1="410" y1="240" x2="660" y2="240" class="rule"/>
+<text x="402" y="244" class="small" text-anchor="end">0%</text>
+<line x1="410" y1="149.091" x2="660" y2="149.091" class="rule"/>
+<text x="402" y="153.091" class="small" text-anchor="end">25%</text>
+<line x1="410" y1="58.1818" x2="660" y2="58.1818" class="rule"/>
+<text x="402" y="62.1818" class="small" text-anchor="end">50%</text>
+<line x1="441.25" y1="40" x2="441.25" y2="240" class="rule"/>
+<text x="441.25" y="258" class="small" text-anchor="middle">1</text>
+<line x1="503.75" y1="40" x2="503.75" y2="240" class="rule"/>
+<text x="503.75" y="258" class="small" text-anchor="middle">2</text>
+<line x1="566.25" y1="40" x2="566.25" y2="240" class="rule"/>
+<text x="566.25" y="258" class="small" text-anchor="middle">3</text>
+<line x1="628.75" y1="40" x2="628.75" y2="240" class="rule"/>
+<text x="628.75" y="258" class="small" text-anchor="middle">4</text>
+<line x1="410" y1="240" x2="660" y2="240" class="thin"/>
+<line x1="410" y1="40" x2="410" y2="240" class="thin"/>
+<text x="535" y="22" class="small" text-anchor="middle">chance that all n directions go up</text>
+<text x="535" y="284" class="small" text-anchor="middle">n directions</text>
+<rect x="427.2" y="58.8" width="28" height="181.2" class="solid"/>
+<circle cx="467.5" cy="58.2" r="5" class="hollow"/>
+<text x="441.2" y="52.8" class="small" text-anchor="middle">49.8%</text>
+<rect x="489.8" y="186.0" width="28" height="54.0" class="solid"/>
+<circle cx="530.0" cy="149.1" r="5" class="hollow"/>
+<text x="503.8" y="180" class="small" text-anchor="middle">14.9%</text>
+<rect x="552.2" y="231.0" width="28" height="9.0" class="solid"/>
+<circle cx="592.5" cy="194.5" r="5" class="hollow"/>
+<text x="566.2" y="225" class="small" text-anchor="middle">2.5%</text>
+<rect x="614.8" y="239.1" width="28" height="0.9" class="solid"/>
+<circle cx="655.0" cy="217.3" r="5" class="hollow"/>
+<text x="628.8" y="233.1" class="small" text-anchor="middle">0.3%</text>
+<text x="660" y="94.5" class="small" text-anchor="end">● random flat points</text>
+<text x="660" y="120" class="small" text-anchor="end">○ fair coins</text>
+</svg>

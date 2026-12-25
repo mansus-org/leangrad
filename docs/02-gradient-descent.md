@@ -58,6 +58,43 @@ Every step multiplies the distance to the minimum by the same factor,
 | 0.9 | −0.8 | 2.678: jumps across the minimum each time, still converges |
 | 1.1 | −1.2 | −15.58: each jump lands further away |
 
+The table takes a few lines to reproduce, with the first steps of each path,
+and one more row: lr = 1.0, which sits on the boundary that the next paragraph
+names. Save it as `python/mine/stepsize.py`:
+
+```python
+import numpy as np
+
+def descend(lr, steps=10):
+    w, path = 0.0, [0.0]
+    for _ in range(steps):
+        w = w - lr * 2 * (w - 3)                 # the slope of (w - 3)**2 + 1
+        path.append(w)
+    return np.array(path)
+
+if __name__ == "__main__":
+    print("lr    factor per step   w after 1, 2, 3 and 10 steps")
+    for lr in (0.1, 0.5, 0.9, 1.0, 1.1):
+        p = descend(lr)
+        print(f"{lr:3.1f}   {1 - 2 * lr:15.1f}   {p[1]:7.2f} {p[2]:7.2f} {p[3]:7.2f} {p[10]:8.2f}")
+```
+
+```
+$ uv run mine/stepsize.py
+lr    factor per step   w after 1, 2, 3 and 10 steps
+0.1               0.8      0.60    1.08    1.46     2.68
+0.5               0.0      3.00    3.00    3.00     3.00
+0.9              -0.8      5.40    1.08    4.54     2.68
+1.0              -1.0      6.00    0.00    6.00     0.00
+1.1              -1.2      6.60   -1.32    8.18   -15.58
+```
+
+<!-- figure: c02-stepsize | The ten steps of the program, from w = 0 toward the minimum at w = 3. Left: learning rates below the edge, where the distance shrinks by a fixed factor each step (0.9 overshoots and comes back). Right: at 1.0 the path never closes in, and above it each jump is longer than the last. -->
+
+The rows for 0.1, 0.5, 0.9 and 1.1 are the table's. At lr = 1.0 the factor is
+−1: w jumps between 6 and 0 for ever, always 3 away from the minimum, so for
+this parabola 1.0 is the edge, and anything above it moves away.
+
 For a parabola with curvature c (its second derivative, the slope of the slope:
 here 2), descent converges when lr < 2/c. A real loss has a different curvature
 in every direction, and a single learning rate has to suit them all: the most
@@ -86,6 +123,64 @@ directions were a coin toss, that would happen about as often as a million
 coins all landing heads. Dauphin et al. (2014) argue that most of the flat
 points you meet at a high loss are saddles instead. Gradient descent slows down
 near a saddle, but any small push toward a downhill direction grows.
+
+Both claims in numbers. The first part runs gradient descent on x² − y², a
+saddle (up along x, down along y), from a point a hair off the ridge, at y =
+10⁻⁶. The second makes up flat points: the curvatures of a flat point in n
+directions are the eigenvalues of a symmetric n × n matrix, and here the
+matrices are random. It counts how often all n are positive. Save it as
+`python/mine/saddle.py`:
+
+```python
+import numpy as np
+
+def descend(start, lr=0.1, steps=100):
+    p, path = np.array(start, dtype=float), []
+    for _ in range(steps + 1):
+        path.append(p.copy())
+        p = p - lr * np.array([2 * p[0], -2 * p[1]])   # the gradient of x**2 - y**2
+    return np.array(path)
+
+def chance_all_up(n, rng, samples=100_000):
+    A = rng.normal(size=(samples, n, n))
+    return (np.linalg.eigvalsh(A + A.transpose(0, 2, 1)) > 0).all(axis=1).mean()
+
+if __name__ == "__main__":
+    path = descend([1.0, 1e-6])
+    print("a saddle, x² − y²: up along x, down along y")
+    for step in (0, 25, 50, 75, 100):
+        x, y = path[step]
+        print(f"step {step:3d}   x {x:9.2e}   y {y:9.2e}   height {x * x - y * y:10.2e}")
+
+    rng = np.random.default_rng(0)
+    print("\nrandom curvatures at a flat point: chance that all go up")
+    for n in (1, 2, 3, 4):
+        print(f"{n} directions: {chance_all_up(n, rng):6.1%}   (coin tosses: {0.5 ** n:6.1%})")
+```
+
+```
+$ uv run mine/saddle.py
+a saddle, x² − y²: up along x, down along y
+step   0   x  1.00e+00   y  1.00e-06   height   1.00e+00
+step  25   x  3.78e-03   y  9.54e-05   height   1.43e-05
+step  50   x  1.43e-05   y  9.10e-03   height  -8.28e-05
+step  75   x  5.39e-08   y  8.68e-01   height  -7.54e-01
+step 100   x  2.04e-10   y  8.28e+01   height  -6.86e+03
+
+random curvatures at a flat point: chance that all go up
+1 directions:  49.8%   (coin tosses:  50.0%)
+2 directions:  14.9%   (coin tosses:  25.0%)
+3 directions:   2.5%   (coin tosses:  12.5%)
+4 directions:   0.3%   (coin tosses:   6.2%)
+```
+
+<!-- figure: c02-saddle | Left: the distances |x| and |y| from the saddle on a log scale. |x| shrinks by 0.8 per step; |y| starts at 10⁻⁶ and grows by 1.2 per step, and the two cross at about step 35. Right: the chance that a random flat point is a minimum (solid) against n fair coins all landing heads (hollow). -->
+
+Descent crawls while y is tiny, since the slope along y is 2y: after 25 steps y
+is still 10⁻⁴. Then y grows 1.2 times per step and the point leaves the saddle
+in a rush, with a height of −6.9·10³ at step 100. Random flat points are minima
+less often than coin tosses would make them, and the chance falls fast with
+every direction added (0.3% against 6.2% at four).
 
 What training finds in practice is a point that is low enough, and not
 necessarily *the* lowest one. Which point it finds depends on where it starts:
@@ -159,6 +254,40 @@ parameters. `gradient` costs about as much as one or two evaluations, however
 many parameters there are. Closing that gap for any model is the job of
 chapters 4 and 5, which build a program that computes what `gradient` computes,
 working from the code of the loss instead of from a formula on paper.
+
+The claim at the top of the chapter was that a small step changes L by about
+−lr·|∇L|². Here it is checked on chapter 1's neuron, for one step from the
+untrained point at five learning rates. Save it as `python/mine/firstorder.py`:
+
+```python
+import numpy as np
+import neuron as n
+from descend import gradient
+
+gw, gb = gradient(n.w, n.b)
+g2 = gw @ gw + gb * gb
+
+if __name__ == "__main__":
+    print("lr      change of L    predicted by the slope   ratio")
+    for lr in (0.01, 0.1, 1, 4, 40):
+        change = n.loss(n.w - lr * gw, n.b - lr * gb) - n.loss(n.w, n.b)
+        print(f"{lr:5g}   {change:12.6f}   {-lr * g2:20.6f}   {change / (-lr * g2):5.2f}")
+```
+
+```
+$ uv run mine/firstorder.py
+lr      change of L    predicted by the slope   ratio
+ 0.01      -0.000096              -0.000096    1.00
+  0.1      -0.000962              -0.000965    1.00
+    1      -0.009355              -0.009648    0.97
+    4      -0.033684              -0.038591    0.87
+   40      -0.074578              -0.385907    0.19
+```
+
+At 0.01 and 0.1 the change of L and the straight line's prediction agree to
+within half a percent. At 1 the line is 3% off, at 4 (the rate of the training
+above) 13% too hopeful, and at 40 the step gains a fifth of what the slope
+promised: the line is a good picture only near the point.
 
 ## A gradient from a few examples
 

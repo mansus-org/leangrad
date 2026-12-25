@@ -105,3 +105,52 @@ def c01_xor():
     right.text(1, 1, "(1, 1)", "small", "end", dx=-12, dy=4)
     left.text(0, 0, "", "small")
     return f.svg()
+
+
+@figure
+def c02_stepsize():
+    mod = programs.load("stepsize.py", upto=2)
+    f = Fig("c02-stepsize", 680, 300, "The first ten steps of gradient descent at five learning rates, on a parabola with its minimum at 3")
+    for left, ys, rates, title in ((60, (-0.5, 6.5), (0.1, 0.5, 0.9), "below the edge"), (390, (-17, 20), (1.0, 1.1), "at the edge and above it")):
+        p = Plot(f, left, 40, 230, 200, (0, 10), ys)
+        p.axes((0, 2, 4, 6, 8, 10), (0, 3, 6) if ys[1] < 7 else (-15, 0, 15))
+        f.text(left + 125, 22, title, "small")
+        f.text(left + 125, 284, "step", "small")
+        p.segment(0, 3, 10, 3, "thin")
+        for lr in rates:
+            path = mod.descend(lr)
+            p.curve(range(11), path, "heavy" if lr in (0.5, 1.1) else "ink")
+            for k, w in enumerate(path):
+                p.dot(k, w, "solid" if lr in (0.5, 1.1) else "hollow", 3)
+            at = {0.1: (10, path[10], 4 + 14), 0.5: (1, 3, 4 - 10), 0.9: (1, path[1], 4 - 10)}.get(lr, (10, path[10], 4))
+            p.text(at[0], at[1], f"lr {lr:g}", "small link", "start" if at[0] == 10 else "middle", dx=8 if at[0] == 10 else 24, dy=at[2])
+    return f.svg()
+
+
+@figure
+def c02_saddle():
+    mod = programs.load("saddle.py", upto=2)
+    f = Fig("c02-saddle", 680, 300, "Distance from a saddle along its two axes during descent, and the chance that a random flat point is a minimum")
+    path = mod.descend([1.0, 1e-6])
+    p = Plot(f, 60, 40, 270, 200, (0, 100), (-10, 2))
+    p.axes((0, 25, 50, 75, 100), (-10, -5, 0), "{:g}", "1e{:g}")
+    f.text(195, 22, "distance from the saddle", "small")
+    f.text(195, 284, "step", "small")
+    steps = range(len(path))
+    p.curve(steps, np.log10(np.abs(path[:, 0])), "heavy")
+    p.curve(steps, np.log10(np.abs(path[:, 1])), "ink")
+    p.text(60, np.log10(abs(path[60, 0])), "|x|", "small link", dx=14, dy=-8)
+    p.text(75, np.log10(abs(path[75, 1])), "|y|", "small link", "end", dx=-10, dy=4)
+    rng = np.random.default_rng(0)
+    q = Plot(f, 410, 40, 250, 200, (0.5, 4.5), (0, 55))
+    q.axes((1, 2, 3, 4), (0, 25, 50), "{:g}", "{:g}%")
+    f.text(535, 22, "chance that all n directions go up", "small")
+    f.text(535, 284, "n directions", "small")
+    for n in (1, 2, 3, 4):
+        chance, coins = 100 * mod.chance_all_up(n, rng), 100 * 0.5 ** n
+        f.add(f'<rect x="{q.x(n) - 14:.1f}" y="{q.y(chance):.1f}" width="28" height="{q.y(0) - q.y(chance):.1f}" class="solid"/>\n')
+        q.dot(n + 0.42, coins, "hollow", 5)
+        q.text(n, chance, f"{chance:.1f}%", "small", dy=-6)
+    q.text(4.5, 40, "● random flat points", "small", "end")
+    q.text(4.5, 33, "○ fair coins", "small", "end")
+    return f.svg()
