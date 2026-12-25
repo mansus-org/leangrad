@@ -52,7 +52,7 @@ products near unit size (a section below shows why that matters). A **causal
 mask** sets the weights for j > t to zero, so a token can only look at itself
 and the past; a model trained to predict the future must not see it.
 
-<!-- figure: attention | Real attention weights of the trained tiny model (last layer, first head) on the text "the tape is data". Row t shows how the character at position t spreads its attention over positions 0 to t: the stronger the colour, the more weight. The empty triangle above the diagonal is the causal mask. -->
+<!-- figure: attention | Real attention weights of the trained tiny model (last layer, first head) on the text "the tape is data". Row t shows how the character at position t spreads its attention over positions 0 to t: the denser the shading, the more weight. The empty triangle above the diagonal is the causal mask. -->
 
 One attention gives each token one set of weights, one opinion about where to
 look. **Multi-head** attention runs several smaller attentions side by side,

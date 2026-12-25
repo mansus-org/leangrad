@@ -5,9 +5,9 @@
 Data figures are drawn here from measurements and real model outputs: every
 measured number below names the program that measured it, and the rest are
 computed (a real plan, a real trained model, the real schedule formula).
-Conceptual diagrams are drawn in diagrams.py. Colours come from CSS classes
-that the site's style.css defines, so every figure follows the light and dark
-themes.
+Conceptual diagrams are drawn in diagrams.py. Everything is drawn in two inks
+through CSS classes that the site's style.css defines, so every figure follows
+the light and dark themes; tones are dither patterns defined inside the figure.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "python" / "src"))
 sys.path.insert(0, str(HERE))
 
-from diagrams import DIAGRAMS  # noqa: E402
+from diagrams import DIAGRAMS, tone_level, tone_pattern  # noqa: E402
 
 # Measured on the Radeon 8060S (the book says how to rerun each).
 PERCEPTRON_MS = {"fused": 2.61, "unfused": 5.60}  # python/bench/perceptron.py, one step
@@ -39,10 +39,11 @@ GEMM = {  # python/bench/gemm.py, GFLOP/s for n x n times n x n, median of three
 BANDWIDTH = 256  # GB/s: 256-bit LPDDR5X-8000, the figure on paper
 
 
-def svg(width: int, height: int, title: str, body: str) -> str:
+def svg(width: int, height: int, title: str, body: str, defs: str = "") -> str:
+    defs = f"<defs>{defs}</defs>\n" if defs else ""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
             f'width="{width}" height="{height}" role="img" aria-label="{title}">\n'
-            f"<title>{title}</title>\n{body}</svg>\n")
+            f"<title>{title}</title>\n{defs}{body}</svg>\n")
 
 
 def text(x, y, s, cls="", anchor="start", rotate=None):
@@ -118,11 +119,11 @@ def roofline():
     unfused = PERCEPTRON_FLOP / PERCEPTRON_MS["unfused"] / 1e6  # X read twice
     gemm_ai = 1024 / 6  # 2n³ FLOP on 3n² floats of 4 bytes, n = 1024
     k = GEMM["n"].index(1024)
-    points = [(PERCEPTRON_FLOP / X_BYTES, fused, "solid-link", "perceptron step, fused", 10, 18),
-              (PERCEPTRON_FLOP / (2 * X_BYTES), unfused, "solid-muted", "perceptron step, unfused", 10, 20),
-              (gemm_ai, GEMM["tiled"][k], "solid-link", "tiled GEMM, n = 1024", -10, 22),
-              (gemm_ai, GEMM["naive"][k], "solid-muted", "naive GEMM, n = 1024", -10, 5),
-              (2 * gemm_ai, GEMM["torch bfloat16"][k], "solid-muted", "PyTorch bf16, n = 1024", 0, -12)]
+    points = [(PERCEPTRON_FLOP / X_BYTES, fused, "solid", "perceptron step, fused", 10, 18),
+              (PERCEPTRON_FLOP / (2 * X_BYTES), unfused, "hollow", "perceptron step, unfused", 10, 20),
+              (gemm_ai, GEMM["tiled"][k], "solid", "tiled GEMM, n = 1024", -10, 22),
+              (gemm_ai, GEMM["naive"][k], "hollow", "naive GEMM, n = 1024", -10, 5),
+              (2 * gemm_ai, GEMM["torch bfloat16"][k], "hollow", "PyTorch bf16, n = 1024", 0, -12)]
     for ai, perf, cls, label, dx, dy in points:
         out.append(dot(lx(ai), ly(perf), cls, 5))
         anchor = "start" if dx > 0 else "end" if dx < 0 else "middle"
@@ -151,12 +152,12 @@ def gemm():
     ends = []
     for key in series:
         pts = [(x(n), y(v)) for n, v in zip(GEMM["n"], GEMM[key]) if v is not None]
-        style = {"tiled": ' style="stroke: var(--link); stroke-width: 2.5"', "naive": ' stroke-dasharray="5 4"',
+        style = {"naive": ' stroke-dasharray="5 4"',
                  "torch bfloat16": ' stroke-dasharray="1 3" stroke-linecap="round"'}.get(key, "")
-        cls = "ink" if key == "tiled" else "thin"
+        cls = "heavy" if key == "tiled" else "thin"
         out.append(f'<polyline points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in pts)}" class="{cls}"{style}/>\n')
         for a, b in pts:
-            out.append(dot(a, b, "solid-link" if key == "tiled" else "solid-muted", 3.5))
+            out.append(dot(a, b, "solid" if key == "tiled" else "hollow", 3.5))
         ends.append([pts[-1][0] + 10, pts[-1][1] + 5, key])
     ends.sort(key=lambda e: e[1])  # keep end labels at least 18 px apart
     for a, b in zip(ends, ends[1:]):
@@ -190,7 +191,7 @@ def schedule():
         out.append(text(x(f * total), top + ph + 20, f"{f:.0%}", "small", "middle"))
     out.append(text(left + pw / 2, height - 6, "progress through training (steps)", "small", "middle"))
     pts = " ".join(f"{x(s):.1f},{y(lr_at(s)):.1f}" for s in range(0, total, 4))
-    out.append(f'<polyline points="{pts}" class="ink" style="stroke: var(--link); stroke-width: 2.5"/>\n')
+    out.append(f'<polyline points="{pts}" class="heavy"/>\n')
     out.append(text(x(warmup) + 10, y(0.5 * peak), "← warmup: the first 5%", "small"))
     out.append(text(x(0.55 * total), y(lr_at(int(0.55 * total))) - 12, "cosine decay", "small"))
     out.append(text(x(total) - 4, y(0.1 * peak) - 10, "ends at 10%", "small", "end"))
@@ -224,7 +225,7 @@ def levels():
         out.append(text(cx + (col_w - 10) / 2, 18, f"level {L}", "small", "middle"))
         for i, kernel in enumerate(kernels):
             yy = top + i * (box_h + gap)
-            out.append(f'<rect x="{cx}" y="{yy}" width="{col_w - 10}" height="{box_h}" rx="3" class="box"/>\n')
+            out.append(f'<rect x="{cx}" y="{yy}" width="{col_w - 10}" height="{box_h}" class="box"/>\n')
             out.append(text(cx + (col_w - 10) / 2, yy + 19, names.get(kernel, kernel), "mono", "middle")
                        .replace('class="mono"', 'class="mono" style="font-size: 12px"'))
         if L:
@@ -255,6 +256,7 @@ def attention():
     cell, left, top = 30, 40, 40
     width, height = left + T * cell + 10, top + T * cell + 10
     out = []
+    tones = set()
     for j, ch in enumerate(phrase):
         label = "␣" if ch == " " else ch
         out.append(text(left + j * cell + cell / 2 - 1, top - 10, label, "mono", "middle"))
@@ -264,9 +266,12 @@ def attention():
             x0, y0 = left + j * cell, top + i * cell
             if j <= i:  # j > i is masked: left empty
                 a = max(0.1, float(weights[i, j]) ** 0.6)  # a gentle curve so small weights stay visible
-                out.append(f'<rect x="{x0}" y="{y0}" width="{cell - 2}" height="{cell - 2}" class="solid-link" '
-                           f'fill-opacity="{a:.2f}"/>\n')
-    return svg(width, height, "Attention weights of the trained tiny model on the text 'the tape is data'", "".join(out))
+                level = tone_level(float(f"{a:.2f}"))  # none (an outline), 25, 50, 75 % dither, or solid
+                tones.add(level)
+                paint = {0: 'class="thin"', 100: 'class="solid"'}.get(level, f'fill="url(#attention-tone-{level})"')
+                out.append(f'<rect x="{x0}" y="{y0}" width="{cell - 2}" height="{cell - 2}" {paint}/>\n')
+    defs = "".join(tone_pattern("attention", level) for level in sorted(tones - {0, 100}))
+    return svg(width, height, "Attention weights of the trained tiny model on the text 'the tape is data'", "".join(out), defs)
 
 
 def read_cost():
@@ -319,7 +324,7 @@ def expert_load():
         left, base, scale = 20 + k * 345, 200, 180
         out.append(text(left, 16, title, "small"))
         for i, v in enumerate(share):
-            cls = "solid-link" if i < N else "solid-muted"
+            cls = "solid" if i < N else "hollow"
             out.append(f'<rect x="{left + i * 13.2:.1f}" y="{base - v * scale:.1f}" width="10.5" height="{v * scale:.1f}" class="{cls}"/>\n')
         out.append(line(left, base, left + 24 * 13.2, base, "rule"))
         out.append(line(left, base - scale * 2 / N, left + N * 13.2 - 3, base - scale * 2 / N, "ink"))
@@ -382,7 +387,7 @@ def bands():
     out.append(text(x(0.7) + 8, y(0.42), "from here on, a copy", "small"))
     curve = " ".join(f"{x(s):.1f},{y(1 - (1 - s**4) ** 16):.1f}" for s in np.linspace(0, 1, 101))
     out.append(f'<polyline points="{curve}" class="ink"/>\n')
-    out += [dot(x(s), y(p), "solid-link") for s, p in MINHASH_FOUND]
+    out += [dot(x(s), y(p), "solid") for s, p in MINHASH_FOUND]
     out.append(text(x(0.47), y(0.72), "1 − (1 − s⁴)¹⁶", "", "end"))
     out.append(text(x(0.33), y(0.30), "measured", "link", "end"))
     out.append(text(left + pw / 2, height - 10, "similarity s of two texts", "small", "middle"))
@@ -408,15 +413,13 @@ def bits():
     out += [text(left - 8, y(v) + 4, f"{v}%", "small", "end") for v in (0, 25, 50, 75, 100)]
     out += [text(x(i), y(0) + 20, str(b), "small", "middle") for i, b in enumerate(n)]
     for name in ("yes/no", "choice", "score", "unseen task"):
-        cls = "link" if name == "unseen task" else "ink"
+        own = name == "unseen task"
         points = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(QUANTIZED[name]))
-        dash = ' stroke-dasharray="5 4"' if name == "unseen task" else ""
-        out.append(f'<polyline points="{points}" class="ink"{dash}/>\n')
-        solid = "solid-link" if name == "unseen task" else "solid"
-        out += [dot(x(i), y(v), solid, 3.5) for i, v in enumerate(QUANTIZED[name])]
+        out.append(f'<polyline points="{points}" class="{"heavy" if own else "thin"}"/>\n')
+        out += [dot(x(i), y(v), "solid" if own else "hollow", 3.5) for i, v in enumerate(QUANTIZED[name])]
         # "score" and "unseen task" end at almost the same height: move their labels apart.
         offset = {"score": -4, "unseen task": 14}.get(name, 4)
-        out.append(text(left + pw - 8, y(QUANTIZED[name][-1]) + offset, name, "small link" if cls == "link" else "small"))
+        out.append(text(left + pw - 8, y(QUANTIZED[name][-1]) + offset, name, "small link" if own else "small"))
     out.append(text(left + pw / 2, height - 10, "bits per weight (plus half a bit for the scales)", "small", "middle"))
     return svg(width, height, "Accuracy against bits per weight for three trained tasks and an unseen one", "".join(out))
 

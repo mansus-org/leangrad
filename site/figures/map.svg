@@ -1,34 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 408" width="680" height="408" role="img" aria-label="One training step of the perceptron, through the files that handle it">
 <title>One training step of the perceptron, through the files that handle it</title>
 <defs><marker id="map-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="map-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="map-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
-<rect x="10" y="14" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="14" width="250" height="32" class="box"/>
 <text x="135" y="35" class="mono" text-anchor="middle">Examples/Perceptron.lean</text>
 <text x="276" y="35" class="small" text-anchor="start">builds the tape; grad appends the backward pass</text>
-<rect x="10" y="60" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="60" width="250" height="32" class="box"/>
 <text x="135" y="81" class="mono" text-anchor="middle">LeanGrad/Tape.lean</text>
 <text x="276" y="81" class="small" text-anchor="start">the builders: one function per op</text>
 <line x1="135" y1="47" x2="135" y2="59" class="ink" marker-end="url(#map-ink)"/>
-<rect x="10" y="106" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="106" width="250" height="32" class="box"/>
 <text x="135" y="127" class="mono" text-anchor="middle">LeanGrad/Autodiff.lean</text>
 <text x="276" y="127" class="small" text-anchor="start">grad: one VJP rule per op</text>
 <line x1="135" y1="93" x2="135" y2="105" class="ink" marker-end="url(#map-ink)"/>
-<rect x="10" y="152" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="152" width="250" height="32" class="box"/>
 <text x="135" y="173" class="mono" text-anchor="middle">LeanGrad/Gpu/Plan.lean</text>
 <text x="276" y="173" class="small" text-anchor="start">buffers, dispatches, levels, fusion</text>
 <line x1="135" y1="139" x2="135" y2="151" class="ink" marker-end="url(#map-ink)"/>
-<rect x="10" y="198" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="198" width="250" height="32" class="box"/>
 <text x="135" y="219" class="mono" text-anchor="middle">LeanGrad/Gpu/Backend.lean</text>
 <text x="276" y="219" class="small" text-anchor="start">compiles the plan once, replays it</text>
 <line x1="135" y1="185" x2="135" y2="197" class="ink" marker-end="url(#map-ink)"/>
-<rect x="10" y="244" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="244" width="250" height="32" class="box"/>
 <text x="135" y="265" class="mono" text-anchor="middle">gpu/lean_vk.c</text>
 <text x="276" y="265" class="small" text-anchor="start">from Lean values to C</text>
 <line x1="135" y1="231" x2="135" y2="243" class="ink" marker-end="url(#map-ink)"/>
-<rect x="10" y="290" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="290" width="250" height="32" class="box"/>
 <text x="135" y="311" class="mono" text-anchor="middle">gpu/tape_vk.c</text>
 <text x="276" y="311" class="small" text-anchor="start">the Vulkan runtime</text>
 <line x1="135" y1="277" x2="135" y2="289" class="ink" marker-end="url(#map-ink)"/>
-<rect x="10" y="336" width="250" height="32" rx="4" class="box"/>
+<rect x="10" y="336" width="250" height="32" class="box"/>
 <text x="135" y="357" class="mono" text-anchor="middle">gpu/kernels/*.comp</text>
 <text x="276" y="357" class="small" text-anchor="start">the kernels, compiled to SPIR-V</text>
 <line x1="135" y1="323" x2="135" y2="335" class="ink" marker-end="url(#map-ink)"/>

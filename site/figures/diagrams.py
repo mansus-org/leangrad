@@ -1,10 +1,12 @@
 """The book's conceptual diagrams, laid out by hand with a few drawing helpers.
 
-Run through make.py. Visual grammar (site/DESIGN.md): computation flows
-forward in ink; gradients flow backward in the accent colour (class "grad");
-the link colour highlights the data a figure is about. Coordinates are in
-pixels of the figure's own canvas (its viewBox); the page scales it to fit.
-Each figure gets its own arrow-marker ids, because all figures share one page.
+Run through make.py. Visual grammar (site/DESIGN.md): two inks. Computation
+flows forward in solid ink; gradients flow backward pixel-dotted (class "grad");
+the data a figure is about is solid or heavy, and the rest is hollow, thin or
+dithered. Tones are only ever dither: a pattern of 2 px ink squares. Coordinates
+are in pixels of the figure's own canvas (its viewBox); the page scales it to fit.
+Each figure gets its own arrow-marker and pattern ids, because all figures
+share one page.
 """
 
 from __future__ import annotations
@@ -12,13 +14,33 @@ from __future__ import annotations
 import math
 
 
+TONES = {25: [(0, 0)], 50: [(0, 0), (2, 2)], 75: [(0, 0), (2, 0), (0, 2)]}
+
+
+def tone_pattern(name: str, level: int) -> str:
+    """A dither of 2 px ink squares, 25, 50 or 75 % dense, in a 4 x 4 tile."""
+    squares = "".join(f'<rect x="{x}" y="{y}" width="2" height="2" class="solid"/>' for x, y in TONES[level])
+    return f'<pattern id="{name}-tone-{level}" width="4" height="4" patternUnits="userSpaceOnUse">{squares}</pattern>'
+
+
+def tone_level(a: float) -> int:
+    """An opacity from 0 to 1 as 0 (none), 25, 50, 75 or 100 (solid)."""
+    return 0 if a < 0.15 else 25 if a < 0.35 else 50 if a < 0.6 else 75 if a < 0.85 else 100
+
+
 class Fig:
     def __init__(self, name: str, width: int, height: int, title: str) -> None:
         self.name, self.width, self.height, self.title = name, width, height, title
         self.parts: list[str] = []
+        self.tones: set[int] = set()
 
     def add(self, s: str) -> None:
         self.parts.append(s)
+
+    def tone(self, level: int) -> str:
+        """The fill attribute value for a dither of this level; the pattern is defined with the figure."""
+        self.tones.add(level)
+        return f"url(#{self.name}-tone-{level})"
 
     def text(self, x, y, s, cls="", anchor="middle") -> None:
         c = f' class="{cls}"' if cls else ""
@@ -26,7 +48,7 @@ class Fig:
 
     def box(self, x, y, w, h, label="", cls="box", label_cls="") -> None:
         """A rectangle with a centred label; "\\n" in the label starts a new line."""
-        self.add(f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" rx="4" class="{cls}"/>\n')
+        self.add(f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" class="{cls}"/>\n')
         lines = label.split("\n") if label else []
         for i, line in enumerate(lines):
             self.text(x + w / 2, y + h / 2 + 5 + (i - (len(lines) - 1) / 2) * 17, line, label_cls)
@@ -48,6 +70,7 @@ class Fig:
             f'<marker id="{self.name}-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
             f'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="{fill}"/></marker>'
             for k, fill in (("ink", "solid"), ("grad", "solid-grad"), ("thin", "solid-muted")))
+        defs += "".join(tone_pattern(self.name, level) for level in sorted(self.tones))
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.width} {self.height}" '
                 f'width="{self.width}" height="{self.height}" role="img" aria-label="{self.title}">\n'
                 f"<title>{self.title}</title>\n<defs>{defs}</defs>\n{''.join(self.parts)}</svg>\n")
@@ -128,8 +151,16 @@ def tape() -> str:
 def floats() -> str:
     f = Fig("floats", 700, 236, "Bit layouts of float32, bfloat16 and float64, drawn to scale")
     x = 100
-    for cls, label in (("solid", "sign"), ("solid-muted", "exponent: the range"), ("outline", "mantissa: the digits")):
-        f.add(f'<rect x="{x}" y="10" width="14" height="14" class="{cls}"/>\n')
+
+    def part(x, y, w, h, kind):
+        if kind == "exponent":  # a 50 % dither with a thin outline
+            f.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{f.tone(50)}"/>\n')
+            f.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" class="thin"/>\n')
+        else:
+            f.add(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" class="{"solid" if kind == "sign" else "outline"}"/>\n')
+
+    for kind, label in (("sign", "sign"), ("exponent", "exponent: the range"), ("mantissa", "mantissa: the digits")):
+        part(x, 10, 14, 14, kind)
         f.text(x + 20, 22, label, "small", "start")
         x += 20 + len(label) * 7 + 24
     rows = [("float32", 8, 23, "1 + 8 + 23 bits: about 7 decimal digits, numbers up to about 3·10³⁸"),
@@ -139,8 +170,8 @@ def floats() -> str:
         y = 46 + i * 64
         f.text(10, y + 19, name, "mono", "start")
         x = 100
-        for bits, cls in ((1, "solid"), (e, "solid-muted"), (m, "outline")):
-            f.add(f'<rect x="{x}" y="{y}" width="{bits * 6}" height="26" class="{cls}"/>\n')
+        for bits, kind in ((1, "sign"), (e, "exponent"), (m, "mantissa")):
+            part(x, y, bits * 6, 26, kind)
             x += bits * 6 + 2
         f.text(100, y + 46, note, "small", "start")
     return f.svg()
@@ -246,15 +277,15 @@ def fusion() -> str:
 def tiling() -> str:
     f = Fig("tiling", 700, 306, "Tiled matrix product: one workgroup computes one 64 × 64 tile of C")
     f.box(190, 20, 160, 120, cls="soft")  # B: k rows, n columns
-    f.add('<rect x="240" y="20" width="40" height="120" class="solid-link" fill-opacity="0.3"/>\n')
-    f.add('<rect x="240" y="60" width="40" height="22" class="solid-link" fill-opacity="0.85"/>\n')
+    for y, h, level in ((20, 40, 25), (60, 22, 75), (82, 58, 25)):  # the column, and its 16-row slice
+        f.add(f'<rect x="240" y="{y}" width="40" height="{h}" fill="{f.tone(level)}"/>\n')
     f.text(270, 13, "B (k × n)", "small")
     f.box(20, 160, 120, 120, cls="soft")  # A: m rows, k columns
-    f.add('<rect x="20" y="180" width="120" height="40" class="solid-link" fill-opacity="0.3"/>\n')
-    f.add('<rect x="60" y="180" width="22" height="40" class="solid-link" fill-opacity="0.85"/>\n')
+    for x, w, level in ((20, 40, 25), (60, 22, 75), (82, 58, 25)):  # the row, and its 16-column slice
+        f.add(f'<rect x="{x}" y="180" width="{w}" height="40" fill="{f.tone(level)}"/>\n')
     f.text(80, 298, "A (m × k)", "small")
     f.box(190, 160, 160, 120, cls="soft")  # C: m rows, n columns
-    f.add('<rect x="240" y="180" width="40" height="40" class="solid-link"/>\n')
+    f.add('<rect x="240" y="180" width="40" height="40" class="solid"/>\n')
     f.text(270, 298, "C (m × n)", "small")
     f.arrow(142, 200, 236, 200)
     f.arrow(260, 142, 260, 176)
@@ -283,15 +314,15 @@ def lm() -> str:
     exps = [math.exp(z) for z in logits]
     probs = [e / sum(exps) for e in exps]  # the real softmax of the bars above
     for i, z in enumerate(logits):
-        f.add(f'<rect x="{450 + i * 18}" y="{74 - z * 10:g}" width="13" height="{z * 10:g}" class="solid-muted"/>\n')
+        f.add(f'<rect x="{450 + i * 18}" y="{74 - z * 10:g}" width="13" height="{z * 10:g}" class="hollow"/>\n')
     f.text(512, 92, "logits: one per entry", "small")
     f.arrow(512, 100, 512, 124)
     for i, p in enumerate(probs):
-        cls = "solid-link" if i == 2 else "solid-muted"
+        cls = "solid" if i == 2 else "hollow"
         f.add(f'<rect x="{450 + i * 18}" y="{190 - p * 70:.1f}" width="13" height="{p * 70:.1f}" class="{cls}"/>\n')
     f.text(512, 208, "softmax: probabilities", "small")
     f.text(250, 160, "loss = −log p(right next token)", "mono")
-    f.text(250, 184, "small when the highlighted bar is tall", "small")
+    f.text(250, 184, "small when the solid bar is tall", "small")
     return f.svg()
 
 
@@ -322,8 +353,7 @@ def kvcache() -> str:
         for i in range(rows):
             y = 40 + i * 30
             new = i == rows - 1
-            f.add(f'<rect x="{x0}" y="{y}" width="150" height="24" rx="3" '
-                  f'class="{"solid-link" if new else "soft"}"{" fill-opacity=\"0.7\"" if new else ""}/>\n')
+            f.add(f'<rect x="{x0}" y="{y}" width="150" height="24" class="{"solid" if new else "soft"}"/>\n')
     f.text(140, 57, "0", "small", "end")
     f.text(140, 207, "t", "small", "end")
     for i in range(rows):  # q is compared with every key
@@ -411,15 +441,15 @@ def latent() -> str:
     f.text(10, 16, "one token's cache, drawn to scale (DeepSeek-V3, one layer)", "small", "start")
     f.box(10, 26, 680, 22, cls="outline")
     f.text(350, 42, "128 heads with a key and a value each: 32,768 numbers", "small")
-    f.box(10, 56, 12, 22, cls="solid-link")
+    f.box(10, 56, 12, 22, cls="solid")
     f.text(30, 72, "latent + rotary key: 576 numbers", "small link", "start")
     f.line(10, 98, 690, 98, "rule")
     f.box(10, 180, 90, 40, "token h")
     f.arrow(102, 192, 158, 160)
     f.text(124, 166, "W↓", "small")
     f.arrow(102, 208, 158, 250)
-    f.box(160, 136, 100, 44, "latent c\n512", cls="soft", label_cls="link")
-    f.box(160, 232, 100, 44, "rotary key\n64", cls="soft", label_cls="link")
+    f.box(160, 136, 100, 44, "latent c\n512", cls="heavy", label_cls="link")
+    f.box(160, 232, 100, 44, "rotary key\n64", cls="heavy", label_cls="link")
     f.text(210, 206, "cached", "small link")
     f.arrow(262, 150, 338, 130)
     f.text(290, 124, "W↑ key", "small")
@@ -445,10 +475,10 @@ def attention_patterns() -> str:
     f = Fig("attention-patterns", 700, 246, "Four attention patterns over 24 tokens: all earlier tokens, a window with the first tokens, a chosen few, and compressed blocks")
     worth = [rng.random() for _ in range(n)]
 
-    def cells(x0, t, columns, cls="solid-link", width=1, extra=""):
+    def cells(x0, t, columns, fill, width=1):
         for c in columns:
             f.add(f'<rect x="{x0 + c * cell:.1f}" y="{top + t * cell:.1f}" width="{width * cell - 1:.1f}" '
-                  f'height="{cell - 1:.1f}" class="{cls}"{extra}/>\n')
+                  f'height="{cell - 1:.1f}" {fill}/>\n')
 
     titles = [("full", "300 entries read"), ("window + first tokens", ""), ("+ a chosen few", ""), ("+ compressed blocks", "")]
     for k, (title, _) in enumerate(titles):
@@ -464,14 +494,14 @@ def attention_patterns() -> str:
                 base = recent | set(range(min(2, t + 1)))
                 rest = sorted((c for c in range(t + 1) if c not in base), key=lambda c: -worth[c] - 0.5 * math.sin(c * t))
                 seen, blocks = base, rest[:3]
-                cells(x0, t, blocks, "solid")
+                cells(x0, t, blocks, 'class="solid"')
             else:
                 seen, blocks = recent, [4 * b for b in range((t + 1) // 4)]
-                cells(x0, t, blocks, "solid", 4)
-            cells(x0, t, seen, extra=' fill-opacity="0.75"' if k == 3 else "")
+                cells(x0, t, blocks, 'class="solid"', 4)
+            cells(x0, t, seen, f'fill="{f.tone(50)}"')
             total += len(seen) + len(blocks)
         f.text(x0 + n * cell / 2, top + n * cell + 18, f"{total} entries read", "small")
-    f.text(10, 236, "Row: a token's query. Column: a token it can read. Black: chosen, or 4 tokens stored as one.",
+    f.text(10, 236, "Row: a token's query. Column: a token it can read. Dotted: read as it is. Solid: chosen, or 4 tokens stored as one.",
            "small", "start")
     return f.svg()
 
@@ -531,7 +561,7 @@ def speculate() -> str:
     f.line(10, base, 420, base, "rule")
     for i, (a, b) in enumerate(zip(p, q)):
         x = 24 + i * 80
-        f.add(f'<rect x="{x}" y="{base - min(a, b) * scale:.1f}" width="56" height="{min(a, b) * scale:.1f}" class="solid-link" fill-opacity="0.35"/>\n')
+        f.add(f'<rect x="{x}" y="{base - min(a, b) * scale:.1f}" width="56" height="{min(a, b) * scale:.1f}" fill="{f.tone(50)}"/>\n')
         f.line(x, base - a * scale, x + 56, base - a * scale, "ink")
         f.add(f'<line x1="{x}" y1="{base - b * scale:.1f}" x2="{x + 56}" y2="{base - b * scale:.1f}" class="ink" stroke-dasharray="5 4"/>\n')
         f.text(x + 28, base + 18, f"token {i}", "small")

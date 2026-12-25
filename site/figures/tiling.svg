@@ -1,24 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 306" width="700" height="306" role="img" aria-label="Tiled matrix product: one workgroup computes one 64 × 64 tile of C">
 <title>Tiled matrix product: one workgroup computes one 64 × 64 tile of C</title>
-<defs><marker id="tiling-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="tiling-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="tiling-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
-<rect x="190" y="20" width="160" height="120" rx="4" class="soft"/>
-<rect x="240" y="20" width="40" height="120" class="solid-link" fill-opacity="0.3"/>
-<rect x="240" y="60" width="40" height="22" class="solid-link" fill-opacity="0.85"/>
+<defs><marker id="tiling-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="tiling-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="tiling-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker><pattern id="tiling-tone-25" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="2" height="2" class="solid"/></pattern><pattern id="tiling-tone-75" width="4" height="4" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="2" height="2" class="solid"/><rect x="2" y="0" width="2" height="2" class="solid"/><rect x="0" y="2" width="2" height="2" class="solid"/></pattern></defs>
+<rect x="190" y="20" width="160" height="120" class="soft"/>
+<rect x="240" y="20" width="40" height="40" fill="url(#tiling-tone-25)"/>
+<rect x="240" y="60" width="40" height="22" fill="url(#tiling-tone-75)"/>
+<rect x="240" y="82" width="40" height="58" fill="url(#tiling-tone-25)"/>
 <text x="270" y="13" class="small" text-anchor="middle">B (k × n)</text>
-<rect x="20" y="160" width="120" height="120" rx="4" class="soft"/>
-<rect x="20" y="180" width="120" height="40" class="solid-link" fill-opacity="0.3"/>
-<rect x="60" y="180" width="22" height="40" class="solid-link" fill-opacity="0.85"/>
+<rect x="20" y="160" width="120" height="120" class="soft"/>
+<rect x="20" y="180" width="40" height="40" fill="url(#tiling-tone-25)"/>
+<rect x="60" y="180" width="22" height="40" fill="url(#tiling-tone-75)"/>
+<rect x="82" y="180" width="58" height="40" fill="url(#tiling-tone-25)"/>
 <text x="80" y="298" class="small" text-anchor="middle">A (m × k)</text>
-<rect x="190" y="160" width="160" height="120" rx="4" class="soft"/>
-<rect x="240" y="180" width="40" height="40" class="solid-link"/>
+<rect x="190" y="160" width="160" height="120" class="soft"/>
+<rect x="240" y="180" width="40" height="40" class="solid"/>
 <text x="270" y="298" class="small" text-anchor="middle">C (m × n)</text>
 <line x1="142" y1="200" x2="236" y2="200" class="ink" marker-end="url(#tiling-ink)"/>
 <line x1="260" y1="142" x2="260" y2="176" class="ink" marker-end="url(#tiling-ink)"/>
-<rect x="400" y="40" width="290" height="96" rx="4" class="box"/>
+<rect x="400" y="40" width="290" height="96" class="box"/>
 <text x="545" y="64" class="small" text-anchor="middle">each step, into shared memory:</text>
 <text x="545" y="90" class="mono" text-anchor="middle">a 64 × 16 slice of A and</text>
 <text x="545" y="110" class="mono" text-anchor="middle">a 16 × 64 slice of B</text>
-<rect x="400" y="166" width="290" height="96" rx="4" class="box"/>
+<rect x="400" y="166" width="290" height="96" class="box"/>
 <text x="545" y="190" class="small" text-anchor="middle">then each of the 256 threads:</text>
 <text x="545" y="216" class="mono" text-anchor="middle">updates a 4 × 4 block</text>
 <text x="545" y="236" class="mono" text-anchor="middle">of the tile, in registers</text>

@@ -2,25 +2,25 @@
 <title>The perceptron's tape: the forward nodes, and the backward nodes that grad appends</title>
 <defs><marker id="tape-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="tape-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="tape-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
 <text x="10" y="14" class="small" text-anchor="start">forward: recorded by the example</text>
-<rect x="10" y="24" width="44" height="26" rx="4" class="soft"/>
+<rect x="10" y="24" width="44" height="26" class="soft"/>
 <text x="32" y="42" class="mono" text-anchor="middle">X</text>
-<rect x="10" y="62" width="44" height="26" rx="4" class="soft"/>
+<rect x="10" y="62" width="44" height="26" class="soft"/>
 <text x="32" y="80" class="mono" text-anchor="middle">w</text>
 <line x1="56" y1="37" x2="78" y2="50" class="ink" marker-end="url(#tape-ink)"/>
 <line x1="56" y1="75" x2="78" y2="64" class="ink" marker-end="url(#tape-ink)"/>
-<rect x="80" y="40" width="70" height="34" rx="4" class="box"/>
+<rect x="80" y="40" width="70" height="34" class="box"/>
 <text x="115" y="62" class="mono" text-anchor="middle">matvec</text>
-<rect x="170" y="40" width="62" height="34" rx="4" class="box"/>
+<rect x="170" y="40" width="62" height="34" class="box"/>
 <text x="201" y="62" class="mono" text-anchor="middle">add</text>
-<rect x="252" y="40" width="50" height="34" rx="4" class="box"/>
+<rect x="252" y="40" width="50" height="34" class="box"/>
 <text x="277" y="62" class="mono" text-anchor="middle">σ</text>
-<rect x="322" y="40" width="56" height="34" rx="4" class="box"/>
+<rect x="322" y="40" width="56" height="34" class="box"/>
 <text x="350" y="62" class="mono" text-anchor="middle">sub</text>
-<rect x="412" y="40" width="56" height="34" rx="4" class="box"/>
+<rect x="412" y="40" width="56" height="34" class="box"/>
 <text x="440" y="62" class="mono" text-anchor="middle">mul</text>
-<rect x="488" y="40" width="56" height="34" rx="4" class="box"/>
+<rect x="488" y="40" width="56" height="34" class="box"/>
 <text x="516" y="62" class="mono" text-anchor="middle">sum</text>
-<rect x="564" y="40" width="62" height="34" rx="4" class="box"/>
+<rect x="564" y="40" width="62" height="34" class="box"/>
 <text x="595" y="62" class="mono" text-anchor="middle">scale</text>
 <line x1="152" y1="57" x2="168" y2="57" class="ink" marker-end="url(#tape-ink)"/>
 <line x1="234" y1="57" x2="250" y2="57" class="ink" marker-end="url(#tape-ink)"/>
@@ -31,35 +31,35 @@
 <line x1="546" y1="57" x2="562" y2="57" class="ink" marker-end="url(#tape-ink)"/>
 <line x1="628" y1="57" x2="650" y2="57" class="ink" marker-end="url(#tape-ink)"/>
 <text x="664" y="62" class="mono" text-anchor="middle">L</text>
-<rect x="110" y="112" width="40" height="28" rx="4" class="soft"/>
+<rect x="110" y="112" width="40" height="28" class="soft"/>
 <text x="130" y="131" class="mono" text-anchor="middle">b</text>
 <line x1="152" y1="126" x2="168" y2="126" class="ink" marker-end="url(#tape-ink)"/>
-<rect x="170" y="110" width="62" height="32" rx="4" class="box"/>
+<rect x="170" y="110" width="62" height="32" class="box"/>
 <text x="201" y="131" class="mono" text-anchor="middle">expand</text>
 <line x1="201" y1="108" x2="201" y2="76" class="ink" marker-end="url(#tape-ink)"/>
-<rect x="329" y="112" width="42" height="28" rx="4" class="soft"/>
+<rect x="329" y="112" width="42" height="28" class="soft"/>
 <text x="350" y="131" class="mono" text-anchor="middle">y</text>
 <line x1="350" y1="110" x2="350" y2="76" class="ink" marker-end="url(#tape-ink)"/>
 <line x1="10" y1="166" x2="690" y2="166" class="rule"/>
 <text x="10" y="188" class="small grad" text-anchor="start">backward: appended by grad, runs from right to left</text>
-<rect x="632" y="204" width="40" height="32" rx="4" class="box"/>
+<rect x="632" y="204" width="40" height="32" class="box"/>
 <text x="652" y="225" class="mono" text-anchor="middle">1</text>
 <text x="652" y="256" class="small grad" text-anchor="middle">∂L/∂L</text>
-<rect x="552" y="204" width="60" height="32" rx="4" class="box"/>
+<rect x="552" y="204" width="60" height="32" class="box"/>
 <text x="582" y="225" class="mono" text-anchor="middle">scale</text>
-<rect x="466" y="204" width="66" height="32" rx="4" class="box"/>
+<rect x="466" y="204" width="66" height="32" class="box"/>
 <text x="499" y="225" class="mono" text-anchor="middle">expand</text>
-<rect x="388" y="190" width="58" height="28" rx="4" class="box"/>
+<rect x="388" y="190" width="58" height="28" class="box"/>
 <text x="417" y="209" class="mono" text-anchor="middle">mul</text>
-<rect x="388" y="236" width="58" height="28" rx="4" class="box"/>
+<rect x="388" y="236" width="58" height="28" class="box"/>
 <text x="417" y="255" class="mono" text-anchor="middle">mul</text>
-<rect x="314" y="204" width="54" height="32" rx="4" class="box"/>
+<rect x="314" y="204" width="54" height="32" class="box"/>
 <text x="341" y="225" class="mono" text-anchor="middle">add</text>
-<rect x="222" y="204" width="72" height="32" rx="4" class="box"/>
+<rect x="222" y="204" width="72" height="32" class="box"/>
 <text x="258" y="225" class="mono" text-anchor="middle">σ back</text>
-<rect x="150" y="190" width="52" height="28" rx="4" class="box"/>
+<rect x="150" y="190" width="52" height="28" class="box"/>
 <text x="176" y="209" class="mono" text-anchor="middle">sum</text>
-<rect x="132" y="236" width="74" height="28" rx="4" class="box"/>
+<rect x="132" y="236" width="74" height="28" class="box"/>
 <text x="169" y="255" class="mono" text-anchor="middle">mattvec</text>
 <text x="144" y="209" class="mono grad" text-anchor="end">∂L/∂b =</text>
 <text x="126" y="255" class="mono grad" text-anchor="end">∂L/∂w =</text>

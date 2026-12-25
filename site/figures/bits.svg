@@ -17,41 +17,41 @@
 <text x="382.7" y="300.0" class="small" text-anchor="middle">6</text>
 <text x="459.3" y="300.0" class="small" text-anchor="middle">8</text>
 <text x="536.0" y="300.0" class="small" text-anchor="middle">16</text>
-<polyline points="76.0,157.5 152.7,80.1 229.3,72.3 306.0,72.8 382.7,73.0 459.3,73.0 536.0,73.8" class="ink"/>
-<circle cx="76.0" cy="157.5" r="3.5" class="solid"/>
-<circle cx="152.7" cy="80.1" r="3.5" class="solid"/>
-<circle cx="229.3" cy="72.3" r="3.5" class="solid"/>
-<circle cx="306.0" cy="72.8" r="3.5" class="solid"/>
-<circle cx="382.7" cy="73.0" r="3.5" class="solid"/>
-<circle cx="459.3" cy="73.0" r="3.5" class="solid"/>
-<circle cx="536.0" cy="73.8" r="3.5" class="solid"/>
+<polyline points="76.0,157.5 152.7,80.1 229.3,72.3 306.0,72.8 382.7,73.0 459.3,73.0 536.0,73.8" class="thin"/>
+<circle cx="76.0" cy="157.5" r="3.5" class="hollow"/>
+<circle cx="152.7" cy="80.1" r="3.5" class="hollow"/>
+<circle cx="229.3" cy="72.3" r="3.5" class="hollow"/>
+<circle cx="306.0" cy="72.8" r="3.5" class="hollow"/>
+<circle cx="382.7" cy="73.0" r="3.5" class="hollow"/>
+<circle cx="459.3" cy="73.0" r="3.5" class="hollow"/>
+<circle cx="536.0" cy="73.8" r="3.5" class="hollow"/>
 <text x="548.0" y="77.8" class="small" text-anchor="start">yes/no</text>
-<polyline points="76.0,245.4 152.7,26.8 229.3,23.1 306.0,22.9 382.7,22.9 459.3,22.9 536.0,22.9" class="ink"/>
-<circle cx="76.0" cy="245.4" r="3.5" class="solid"/>
-<circle cx="152.7" cy="26.8" r="3.5" class="solid"/>
-<circle cx="229.3" cy="23.1" r="3.5" class="solid"/>
-<circle cx="306.0" cy="22.9" r="3.5" class="solid"/>
-<circle cx="382.7" cy="22.9" r="3.5" class="solid"/>
-<circle cx="459.3" cy="22.9" r="3.5" class="solid"/>
-<circle cx="536.0" cy="22.9" r="3.5" class="solid"/>
+<polyline points="76.0,245.4 152.7,26.8 229.3,23.1 306.0,22.9 382.7,22.9 459.3,22.9 536.0,22.9" class="thin"/>
+<circle cx="76.0" cy="245.4" r="3.5" class="hollow"/>
+<circle cx="152.7" cy="26.8" r="3.5" class="hollow"/>
+<circle cx="229.3" cy="23.1" r="3.5" class="hollow"/>
+<circle cx="306.0" cy="22.9" r="3.5" class="hollow"/>
+<circle cx="382.7" cy="22.9" r="3.5" class="hollow"/>
+<circle cx="459.3" cy="22.9" r="3.5" class="hollow"/>
+<circle cx="536.0" cy="22.9" r="3.5" class="hollow"/>
 <text x="548.0" y="26.9" class="small" text-anchor="start">choice</text>
-<polyline points="76.0,132.3 152.7,109.7 229.3,108.7 306.0,108.7 382.7,109.7 459.3,109.7 536.0,108.7" class="ink"/>
-<circle cx="76.0" cy="132.3" r="3.5" class="solid"/>
-<circle cx="152.7" cy="109.7" r="3.5" class="solid"/>
-<circle cx="229.3" cy="108.7" r="3.5" class="solid"/>
-<circle cx="306.0" cy="108.7" r="3.5" class="solid"/>
-<circle cx="382.7" cy="109.7" r="3.5" class="solid"/>
-<circle cx="459.3" cy="109.7" r="3.5" class="solid"/>
-<circle cx="536.0" cy="108.7" r="3.5" class="solid"/>
+<polyline points="76.0,132.3 152.7,109.7 229.3,108.7 306.0,108.7 382.7,109.7 459.3,109.7 536.0,108.7" class="thin"/>
+<circle cx="76.0" cy="132.3" r="3.5" class="hollow"/>
+<circle cx="152.7" cy="109.7" r="3.5" class="hollow"/>
+<circle cx="229.3" cy="108.7" r="3.5" class="hollow"/>
+<circle cx="306.0" cy="108.7" r="3.5" class="hollow"/>
+<circle cx="382.7" cy="109.7" r="3.5" class="hollow"/>
+<circle cx="459.3" cy="109.7" r="3.5" class="hollow"/>
+<circle cx="536.0" cy="108.7" r="3.5" class="hollow"/>
 <text x="548.0" y="104.7" class="small" text-anchor="start">score</text>
-<polyline points="76.0,244.4 152.7,186.4 229.3,134.4 306.0,121.9 382.7,102.9 459.3,108.9 536.0,110.0" class="ink" stroke-dasharray="5 4"/>
-<circle cx="76.0" cy="244.4" r="3.5" class="solid-link"/>
-<circle cx="152.7" cy="186.4" r="3.5" class="solid-link"/>
-<circle cx="229.3" cy="134.4" r="3.5" class="solid-link"/>
-<circle cx="306.0" cy="121.9" r="3.5" class="solid-link"/>
-<circle cx="382.7" cy="102.9" r="3.5" class="solid-link"/>
-<circle cx="459.3" cy="108.9" r="3.5" class="solid-link"/>
-<circle cx="536.0" cy="110.0" r="3.5" class="solid-link"/>
+<polyline points="76.0,244.4 152.7,186.4 229.3,134.4 306.0,121.9 382.7,102.9 459.3,108.9 536.0,110.0" class="heavy"/>
+<circle cx="76.0" cy="244.4" r="3.5" class="solid"/>
+<circle cx="152.7" cy="186.4" r="3.5" class="solid"/>
+<circle cx="229.3" cy="134.4" r="3.5" class="solid"/>
+<circle cx="306.0" cy="121.9" r="3.5" class="solid"/>
+<circle cx="382.7" cy="102.9" r="3.5" class="solid"/>
+<circle cx="459.3" cy="108.9" r="3.5" class="solid"/>
+<circle cx="536.0" cy="110.0" r="3.5" class="solid"/>
 <text x="548.0" y="124.0" class="small link" text-anchor="start">unseen task</text>
 <text x="306.0" y="330.0" class="small" text-anchor="middle">bits per weight (plus half a bit for the scales)</text>
 </svg>

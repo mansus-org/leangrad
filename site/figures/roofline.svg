@@ -26,14 +26,14 @@
 <text x="239.1" y="197.9" class="small" text-anchor="start" transform="rotate(-27.3 239.1 197.9)">memory roof: 256 GB/s</text>
 <line x1="70.0" y1="122.1" x2="660.0" y2="122.1" class="thin" stroke-dasharray="5 4"/>
 <text x="78.0" y="114.1" class="small" text-anchor="start">our fastest kernel: 4.5 TFLOP/s</text>
-<circle cx="217.5" cy="224.2" r="5" class="solid-link"/>
+<circle cx="217.5" cy="224.2" r="5" class="solid"/>
 <text x="227.5" y="242.2" class="small" text-anchor="start">perceptron step, fused</text>
-<circle cx="173.1" cy="249.4" r="5" class="solid-muted"/>
+<circle cx="173.1" cy="249.4" r="5" class="hollow"/>
 <text x="183.1" y="269.4" class="small" text-anchor="start">perceptron step, unfused</text>
-<circle cx="546.7" cy="122.1" r="5" class="solid-link"/>
+<circle cx="546.7" cy="122.1" r="5" class="solid"/>
 <text x="536.7" y="144.1" class="small" text-anchor="end">tiled GEMM, n = 1024</text>
-<circle cx="546.7" cy="182.4" r="5" class="solid-muted"/>
+<circle cx="546.7" cy="182.4" r="5" class="hollow"/>
 <text x="536.7" y="187.4" class="small" text-anchor="end">naive GEMM, n = 1024</text>
-<circle cx="591.1" cy="83.2" r="5" class="solid-muted"/>
+<circle cx="591.1" cy="83.2" r="5" class="hollow"/>
 <text x="591.1" y="71.2" class="small" text-anchor="middle">PyTorch bf16, n = 1024</text>
 </svg>
