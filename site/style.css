@@ -201,6 +201,7 @@ main > h1.title { margin-top: 40px; }
 .fig text.link { fill: var(--ink); font-weight: 700; }
 .fig .ink { stroke: var(--ink); fill: none; stroke-width: 1.5; }
 .fig .thin { stroke: var(--ink); fill: none; stroke-width: 1; }
+.fig .heavy { stroke: var(--ink); fill: none; stroke-width: 3; }
 .fig .rule { stroke: var(--ink); fill: none; stroke-width: 1; stroke-dasharray: 1 3; }
 .fig .grad { stroke: var(--ink); fill: none; stroke-width: 2; stroke-dasharray: 2 2.5; }
 .fig .box { stroke: var(--ink); fill: var(--paper); stroke-width: 2; }
