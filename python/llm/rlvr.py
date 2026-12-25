@@ -89,23 +89,35 @@ def policy_loss(h: torch.Tensor, head: torch.Tensor, target: torch.Tensor, weigh
     return (weight * torch.nn.functional.cross_entropy(logits, target, reduction="none")).sum()
 
 
+def parts(prompts, answers, weights: np.ndarray, micro: int) -> list[list[int]]:
+    """The attempts that carry any weight, in micro-batches of similar lengths."""
+    keep = sorted((i for i in range(len(answers)) if weights[i] != 0), key=lambda i: len(prompts[i]) + len(answers[i]))
+    return [keep[s:s + micro] for s in range(0, len(keep), micro)]
+
+
+def rows(model, prompts, answers, part: list[int]) -> tuple[torch.Tensor, torch.Tensor]:
+    """For attempts `part`: the hidden states at the positions that predict their
+    answer tokens, and those tokens. Call it under autocast."""
+    seqs = [prompts[i] + answers[i] for i in part]
+    width = max(map(len, seqs))
+    # Padded on the right this time: a causal model's real tokens never see it.
+    ids = torch.tensor([q + [0] * (width - len(q)) for q in seqs], device="cuda")
+    where = np.concatenate([b * width + np.arange(len(prompts[i]) - 1, len(q) - 1)  # position p predicts p + 1
+                            for b, (i, q) in enumerate(zip(part, seqs))])
+    target = torch.tensor([t for i in part for t in answers[i]], device="cuda")
+    h = model.model(input_ids=ids).last_hidden_state.flatten(0, 1)[torch.as_tensor(where, device="cuda")]
+    return h, target
+
+
 def update(model, prompts, answers, weights: np.ndarray, micro: int = 16) -> None:
     """Add up the policy gradient over all attempts that carry any weight."""
-    keep = sorted((i for i in range(len(answers)) if weights[i] != 0), key=lambda i: len(prompts[i]) + len(answers[i]))
-    tokens = sum(len(answers[i]) for i in keep)
-    for s in range(0, len(keep), micro):
-        part = keep[s:s + micro]
-        seqs = [prompts[i] + answers[i] for i in part]
-        width = max(map(len, seqs))
-        # Padded on the right this time: a causal model's real tokens never see it.
-        ids = torch.tensor([q + [0] * (width - len(q)) for q in seqs], device="cuda")
-        where = np.concatenate([b * width + np.arange(len(prompts[i]) - 1, len(q) - 1)  # position p predicts p + 1
-                                for b, (i, q) in enumerate(zip(part, seqs))])
-        target = torch.tensor([t for i in part for t in answers[i]], device="cuda")
+    batches = parts(prompts, answers, weights, micro)
+    tokens = sum(len(answers[i]) for part in batches for i in part)
+    for part in batches:
         weight = torch.tensor(np.repeat(weights[part], [len(answers[i]) for i in part]),
                               device="cuda", dtype=torch.float32)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            h = model.model(input_ids=ids).last_hidden_state.flatten(0, 1)[torch.as_tensor(where, device="cuda")]
+            h, target = rows(model, prompts, answers, part)
             loss = checkpoint(policy_loss, h, model.lm_head.weight, target, weight, use_reentrant=False)
         (loss / tokens).backward()
 

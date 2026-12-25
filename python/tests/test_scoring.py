@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "llm"))
-from scoring import advantages, ece, expected_level, fit_temperature, reward, softmax, stated_answer, to_number  # noqa: E402
+from scoring import advantages, ece, expected_level, fit_temperature, pass_at_k, reward, softmax, stated_answer, to_number  # noqa: E402
 
 
 def test_numbers():
@@ -28,6 +28,13 @@ def test_advantages():
     a = advantages(np.array([[1.0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0]]))
     assert np.allclose(a[0], [np.sqrt(3), *[-1 / np.sqrt(3)] * 3])
     assert (a[1:] == 0).all()
+
+
+def test_pass_at_k():
+    assert pass_at_k(2, 1, 1) == 0.5
+    assert pass_at_k(4, 1, 2) == 0.5  # 1 - C(3, 2) / C(4, 2)
+    assert pass_at_k(16, 0, 16) == 0 and pass_at_k(16, 1, 16) == 1
+    assert abs(pass_at_k(16, 4, 1) - 0.25) < 1e-12
 
 
 def test_expected_level():
