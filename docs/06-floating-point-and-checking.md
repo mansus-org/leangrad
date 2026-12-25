@@ -119,8 +119,11 @@ definition of the derivative alone.
 Smaller h is better for the approximation and worse for the rounding, and the
 theory above puts the balance near 5e-6 in float64. The program below tests
 that prediction. It sweeps h from 10⁻¹ down to 10⁻¹¹, first in float64 and
-then in float32, and prints the largest error in the gradient of `w`. Save it
-as `python/mine/mycheck.py`:
+then in float32, and prints the largest error in the gradient of `w`. It
+checks the gradient at w = (2, 2, 2) and b = −3, chapter 2's rule with a gentle
+slope, rather than at w = 0, where every prediction is exactly ½ and the
+rounding errors of the two nudges happen to cancel. Save it as
+`python/mine/mycheck.py`:
 
 ```python
 import numpy as np
@@ -143,7 +146,7 @@ if __name__ == "__main__":
     dw, db = grad(t, loss, [w, b])
     for dtype in (np.float64, np.float32):
         env = {"X": n.X.astype(dtype), "y": n.y.astype(dtype),
-               "w": np.zeros(3, dtype), "b": np.array(0.0, dtype)}
+               "w": np.full(3, 2.0, dtype), "b": np.array(-3.0, dtype)}
         exact = run(t, env)[dw]
         print(dtype.__name__)
         for h in (1e-1, 1e-3, 1e-5, 1e-7, 1e-9, 1e-11):
@@ -154,30 +157,30 @@ if __name__ == "__main__":
 ```
 $ uv run mine/mycheck.py
 float64
-  h = 1e-01   error 3.6e-05
-  h = 1e-03   error 3.6e-09
-  h = 1e-05   error 5.9e-13
-  h = 1e-07   error 9.4e-11
-  h = 1e-09   error 8.0e-09
-  h = 1e-11   error 1.0e-06
+  h = 1e-01   error 2.1e-05
+  h = 1e-03   error 2.1e-09
+  h = 1e-05   error 8.7e-13
+  h = 1e-07   error 1.2e-10
+  h = 1e-09   error 1.9e-09
+  h = 1e-11   error 4.1e-07
 float32
-  h = 1e-01   error 3.6e-05
-  h = 1e-03   error 1.6e-06
-  h = 1e-05   error 5.4e-04
-  h = 1e-07   error 6.9e-02
-  h = 1e-09   error 6.9e-02
-  h = 1e-11   error 6.9e-02
+  h = 1e-01   error 2.1e-05
+  h = 1e-03   error 3.0e-06
+  h = 1e-05   error 3.4e-04
+  h = 1e-07   error 1.4e-02
+  h = 1e-09   error 1.4e-02
+  h = 1e-11   error 1.4e-02
 ```
 
 The float64 half of the output shows both terms of the theory. Going from
-h = 0.1 to 0.001 divides the error by 10,000 (3.6e-05 down to 3.6e-09), which
-is the h² term at work. Past 10⁻⁵ the error grows by about 100 each time h
-shrinks by 100: that is rounding, ε/h. The best h lies in between, near
-ε^(1/3).
+h = 0.1 to 0.001 divides the error by 10,000 (2.1e-05 down to 2.1e-09), which
+is the h² term at work. Past 10⁻⁵ the error grows as h shrinks, by about 100
+for each factor of 100 on average, unevenly from step to step: that is
+rounding, ε/h. The best h lies in between, near ε^(1/3).
 
-In float32 the best this sweep reaches is about 10⁻⁶, at h = 10⁻³. From
-h = 10⁻⁷ on, the error is 0.069, which is the largest entry of the gradient
-itself: the nudge is too small to change the loss at all (it falls into the gap
+In float32 the best this sweep reaches is about 3·10⁻⁶, at h = 10⁻³. From
+h = 10⁻⁷ on, the error is 0.014, which is the size of the gradient's entries
+themselves (each is −0.0138): the nudge is too small to change the loss at all (it falls into the gap
 between two neighbouring floats), and the estimate is 0. That is why gradient
 checks run in float64, even when training won't.
 

@@ -138,8 +138,8 @@ deliberately).
 ```
 $ uv run mine/mygrad.py
 12 nodes forward, 11 more for the gradient
-tape:    [-0.06875512  0.06177932 -0.01131214] -0.031237005225505227
-formula: [-0.06875512  0.06177932 -0.01131214] -0.031237005225505227
+tape:    [-0.0625 -0.0625 -0.0625] 0.0
+formula: [-0.0625 -0.0625 -0.0625] 0.0
 ```
 
 The first output line is the design from the previous section at work: `grad`
