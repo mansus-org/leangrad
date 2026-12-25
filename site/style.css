@@ -173,15 +173,14 @@ main > h1.title { margin-top: 40px; }
   grid-template-columns: minmax(0, auto) minmax(24px, 1fr) 3ch;
   align-items: baseline;
   gap: 14px;
-  padding: 12px 0 10px;
-  background: var(--sparse) 0 100% / 4px 4px repeat-x;
+  padding: 8px 0;
   font-weight: 700;
   text-decoration: none;
 }
 .toc a:hover .t { text-decoration: underline; text-decoration-thickness: 2px; }
 .toc .num { order: 3; text-align: right; font-family: var(--display); font-stretch: 50%; font-weight: 900; font-size: 2rem; line-height: 0.8; font-variant-numeric: tabular-nums; }
 .toc .leader { order: 2; height: 4px; background: var(--sparse) 0 -2px / 4px 4px repeat-x; }
-.toc.plain a { grid-template-columns: minmax(0, 1fr); font-weight: 420; }
+.toc.plain a { grid-template-columns: minmax(0, 1fr); padding: 12px 0 10px; background: var(--sparse) 0 100% / 4px 4px repeat-x; font-weight: 420; }
 .toc.plain a .t { font-weight: 700; }
 .toc li:last-child a { background: none; }
 
@@ -250,7 +249,7 @@ footer.site {
 .dirs a { display: inline-flex; min-height: 36px; align-items: center; }
 .dir { border-top: 3px solid var(--ink); margin-top: 2.6rem; padding-top: 4px; }
 .dir h3 { margin-top: 0.6rem; font-family: var(--mono); }
-.readme h2 { font-size: 1.25rem; margin-block: 1.6rem 0.5rem; padding-top: 0; border-top: 0; font-family: var(--text); font-stretch: normal; letter-spacing: 0; line-height: 1.2; }
+.view .readme h2, .readme h2 { font-size: 1.25rem; margin-block: 1.6rem 0.5rem; padding-top: 0; border-top: 0; font-family: var(--text); font-stretch: normal; letter-spacing: 0; line-height: 1.2; }
 .readme h3 { font-size: 1.1rem; margin-block: 1.2rem 0.4rem; }
 .files { list-style: none; padding-left: 0; }
 .files li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin: 0; background: var(--sparse) 0 100% / 4px 4px repeat-x; }

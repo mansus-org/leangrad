@@ -13,6 +13,7 @@ Writes site/public/, which the Dockerfile serves as it is:
                       it
   leangrad.pdf, .epub the book to read offline (site/ebook.py)
   style.css, app.js   the look (site/DESIGN.md) and the little script there is
+  favicon.svg         the sign, for the browser's tab
 
 The text comes from docs/ (README.md for the introduction and the parts,
 NN-*.md for the chapters, answers.md, glossary.md, verification.md) and the code from the
@@ -341,7 +342,8 @@ def view_html(v: View, body_html: str, prev: View | None, next_: View | None, up
         pager.append(f'<a class="next" href="#{next_.id}"><span>Next</span> {html.escape(next_.title)}</a>')
     return (f'<section class="view" id="{v.id}" aria-labelledby="{v.id}-title">\n'
             f'<header class="chapter-head"><p class="part">{html.escape(v.part)}</p>\n'
-            f'<h2 id="{v.id}-title" class="title" tabindex="-1"><span class="num">{v.number}</span><span class="sr">. </span>'
+            f'<h2 id="{v.id}-title" class="title" tabindex="-1">'
+            f'<span class="num">{v.number}</span><span class="sr">. </span>'
             f'<span class="t">{html.escape(v.title.split(". ", 1)[1])}</span></h2></header>\n' + body_html +
             f'<nav class="pager" aria-label="Previous and next">{"".join(pager)}</nav>\n</section>\n')
 
@@ -356,7 +358,8 @@ def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> s
     out = ['<div class="hero">\n<h2 id="contents-title" class="title" tabindex="-1">The LeanGrad Book</h2>\n'
            '<p class="lede">Machine learning and GPU computing, from first principles.</p>\n'
            '<p class="actions"><a class="btn btn--primary" href="#ch-1">Start with chapter 1</a>'
-           '<a class="btn" href="leangrad.pdf">Read the PDF</a><a class="btn" href="leangrad.epub">EPUB for e-readers</a></p>\n'
+           '<a class="btn" href="leangrad.pdf">Read the PDF</a>'
+           '<a class="btn" href="leangrad.epub">EPUB for e-readers</a></p>\n'
            f'<div class="sign">{sign()}</div>\n</div>',
            render(intro, site, None)]
     part = None
@@ -366,10 +369,11 @@ def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> s
                 out.append("</ol>")
             part = ch.part
             number, _, name = part.partition(": ")
-            out.append(f'<h3 class="part-head"><span class="kicker">{html.escape(number)}</span><span class="sr">: </span>'
-                       f'{html.escape(name)}</h3>\n<ol class="toc">')
+            out.append(f'<h3 class="part-head"><span class="kicker">{html.escape(number)}</span>'
+                       f'<span class="sr">: </span>{html.escape(name)}</h3>\n<ol class="toc">')
         out.append(f'<li><a href="#{ch.id}"><span class="num">{ch.number}</span> '
-                   f'<span class="t">{html.escape(ch.title.split(". ", 1)[1])}</span><span class="leader"></span></a></li>')
+                   f'<span class="t">{html.escape(ch.title.split(". ", 1)[1])}</span>'
+                   '<span class="leader"></span></a></li>')
     out.append("</ol>")
     out.append('<h3 class="part-head">Also on this site</h3>\n<ul class="toc plain">'
                '<li><a href="#code"><span class="t">The code</span>: every source file, with links to where the text '
@@ -437,20 +441,25 @@ NABLA = ["##############", "##############", ".##........##.", ".##........##.",
          "...##....##...", "...##....##...", "....##..##....", "....##..##....", ".....####.....", ".....####....."]
 
 
+def cells(rows: list[str], dx: float = 0, dy: float = 0, size: float = 1) -> str:
+    """A path that fills the inked cells of a bitmap, each a square of `size`."""
+    return "".join(f"M{x + dx} {y + dy}h{size}v{size}h-{size}z"
+                   for y, row in enumerate(rows) for x, c in enumerate(row) if c == "#")
+
+
 def sign() -> str:
-    """The sign as SVG in currentColor: the ink drawn whole, the ghost one
-    square in four, three cells right of and two above the ink."""
-    ink = "".join(f"M{x} {y + 2}h1v1h-1z" for y, row in enumerate(NABLA) for x, c in enumerate(row) if c == "#")
-    ghost = "".join(f"M{x + 3 + i / 2} {y + j / 2}h.25v.25h-.25z" for y, row in enumerate(NABLA[::-1])
-                    for x, c in enumerate(row) if c == "#" for i in (0, 1) for j in (0, 1))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 14" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'
-            f'<path d="{ghost}" fill="currentColor"/><path d="{ink}" fill="currentColor"/></svg>')
+    """The sign as SVG in currentColor: the ink drawn whole, and the ghost,
+    four cells right and two down, as one square in four."""
+    ghost = "".join(cells(NABLA[::-1], 4 + i, 2 + j, 0.25) for i in (0, 0.5) for j in (0, 0.5))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 14" shape-rendering="crispEdges" '
+            f'aria-hidden="true" focusable="false">'
+            f'<path d="{ghost}" fill="currentColor"/><path d="{cells(NABLA)}" fill="currentColor"/></svg>')
 
 
 def favicon() -> str:
-    ink = "".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(NABLA) for x, c in enumerate(row) if c == "#")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 16 16" shape-rendering="crispEdges">'
-            f'<rect x="-1" y="-2" width="16" height="16" fill="#e4e2db"/><path d="{ink}" fill="#141414"/></svg>\n')
+            f'<rect x="-1" y="-2" width="16" height="16" fill="#e4e2db"/>'
+            f'<path d="{cells(NABLA)}" fill="#141414"/></svg>\n')
 
 
 def header(depth: int) -> str:

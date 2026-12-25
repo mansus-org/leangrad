@@ -1,14 +1,17 @@
 # DESIGN.md: The LeanGrad Book website
 
-Direction chosen by the project owner: **calm textbook**. Maximum readability,
-like a well-made public-service site: one column of text, simple static
-diagrams, no motion beyond hover states, fast to read on a phone.
+Direction chosen by the project owner: **a calm textbook in the Mansus
+language.** The reading stays what it was (one column of text, simple static
+diagrams, no motion beyond hover states, fast to read on a phone); the look
+is the one the other mansus-org sites share, (R)Evolution
+(`mansus-org/revolution`) and myself (`mansus-org/myself`): 1-bit e-ink, two
+inks, Anybody for titles, Atkinson Hyperlegible for everything people read.
 
-Dial: ENERGY 1 / RHYTHM 1 / MOTION 1
+Dial: ENERGY 2 / RHYTHM 1 / MOTION 1
 
 Design Read: a calm technical textbook for junior developers learning machine
-learning and GPU computing from first principles, in a plain public-service
-style, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
+learning and GPU computing from first principles, in the Mansus group's 1-bit
+e-ink language, dial ENERGY 2 / RHYTHM 1 / MOTION 1.
 
 ## Identity
 
@@ -17,64 +20,108 @@ style, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
   so the site never disagrees with either.
 - **Personality:** patient, exact and personal: one author talking, with
   asides and a dry sense of humour. It explains; it never sells.
+- **The sign:** a nabla, ∇, the gradient, drawn cell by cell like the other
+  Mansus bitmaps (revolution's R, myself's m), over the dithered ghost of the
+  delta, Δ, it was before it turned around. Forward difference, read
+  backwards, is the gradient: the whole of Part I in one letter. It stands on
+  the contents and on the cover of the PDF and the EPUB; the favicon is the
+  nabla alone. `sign()` in `build.py` draws it, at build time, so it needs no
+  script.
 - **Identity motif:** the book's visual grammar for computation. In every
-  diagram about a computation, the forward direction is drawn in ink and the
-  backward direction (gradients) in the accent colour, and nothing else is.
-  It recurs in chapters 2, 5, 25 and 27 (gradient descent, the tape, GRPO
-  and distillation).
+  diagram about a computation, the forward direction is drawn in solid ink
+  and the backward direction (gradients) pixel-dotted, and nothing else is
+  dotted that way. It recurs in chapters 2, 5, 25 and 27 (gradient descent,
+  the tape, GRPO and distillation).
 
-## Palette (two core colours and one accent; neutrals don't count)
+## Palette: two inks
 
-| token | light | dark | used for | reason |
-|---|---|---|---|---|
-| `--paper` | #FCFCFD | #14171C | background | a neutral with a slight cool bias, chosen to recede behind text |
-| `--ink` | #1B1F27 | #E6E9EE | text, forward arrows | near-black with the same cool bias, for long reading |
-| `--muted` | #4A5262 | #A9B1BF | secondary text, captions | secondary but still above 7:1 contrast on paper |
-| `--rule` | #D8DCE3 | #2C323C | hairlines, table borders | separates without competing |
-| `--code-bg` | #F1F3F6 | #1C2027 | code blocks | marks code as a different register of text |
-| `--link` | #1F55A6 | #8CB4F0 | links; in figures, the data a figure is about (LeanGrad's own results, the current tile, the new cache row) | links that look like links, the convention readers already know; one highlight colour keeps figures calm |
-| `--grad` | #B0233C | #F07A8C | gradients and backward arrows in diagrams only | the accent has one meaning: "the backward pass" |
+| token | light | dark | used for |
+|---|---|---|---|
+| `--paper` | #E4E2DB | #141414 | background, the fill of boxes in figures |
+| `--ink` | #141414 | #E4E2DB | everything else: text, rules, frames, figures |
 
-Every pair is checked by script (see the delivery check below): text pairs are
-at least 6.5:1 in both themes, body text at least 14.7:1, and every line or
-border that carries meaning at least 6.5:1 against the page.
+14.2:1, ink on paper, in both themes. There is no other colour and no flat
+grey, no transparency, no rounded corner and no blur. Grey is only ever
+dither, made of real 2 px squares: `--sparse` (one square in four) for pixel
+rules and leaders, `--checker` (half) where a figure needs a middle tone.
+The dark theme swaps the two inks, as myself's notes leave possible; the
+theme button cycles system, light and dark.
+
+Where the old palette carried meaning, weight and texture carry it now:
+links are underlined ink, secondary text is smaller rather than greyer, the
+data a figure is about is solid or heavy and the rest hollow, thin or
+dithered.
 
 ## Typography
 
-- **Atkinson Hyperlegible Next** for text and headings. The Braille Institute
-  designed it so that similar letters stay distinct for low-vision readers.
-  That serves "maximum readability" directly.
+- **Anybody** (width 50, weight 900) for titles only: the book's title, a
+  chapter's title and number, section heads, part names. Short big strings,
+  28 px and up. The wordmark `leangrad` is Anybody width 150, weight 860,
+  the cut of revolution's `mansus` and myself's `myself`.
+- **Atkinson Hyperlegible Next** for everything people read: text, captions,
+  tables, navigation, buttons, stamps. The Braille Institute designed it so
+  that similar letters stay distinct for low-vision readers, which serves
+  "maximum readability" directly.
 - **Atkinson Hyperlegible Mono** for code and tape notation. It is from the
   same family, so code sits in the text without a jarring change, and it
-  distinguishes 0/O and 1/l/I, which matters in code.
-- Scale: body 1.125rem with 1.6 line height; h2 1.75rem; h3 1.3rem; small
-  0.9rem. Measure about 65 characters.
+  distinguishes 0/O and 1/l/I. Inline code has no box: the face is the
+  difference.
+- Scale: body 1.125rem with 1.6 line height, weight 420; section heads
+  1.75 to 2.25rem; chapter titles up to 3.5rem with the number up to 7.5rem;
+  small 0.9375rem. Measure about 65 characters, left-aligned (no justifying:
+  inline code would open gaps).
 
-The PDF and the EPUB embed the same two families, and DejaVu Sans for
-mathematical signs they lack. The website leaves those signs to the system.
+The website loads the three families from Google Fonts, as revolution does.
+The PDF and the EPUB embed them from `fonts/` (Anybody pinned at width 50,
+weight 900), and DejaVu Sans for mathematical signs Atkinson lacks.
 
 ## Layout
 
+- The chrome: the wordmark left, Book, Code and Glossary and the theme
+  button right, a 1 px rule under it, the width of the window.
 - One column, about 42rem wide, with 16px gutters on phones. Rhythm 1: every
   chapter has the same structure, on purpose, because a textbook should be
   predictable.
+- A chapter opens with its part as a stamp (an ink label), its title, and its
+  number set large at the right like revolution's issue numbers, closed by a
+  pixel rule. Section heads hang under a 3 px rule, as in revolution's
+  articles.
+- The contents: the title, one line, the actions (chapter 1, PDF, EPUB) and
+  the sign; then each part under a 3 px rule, its chapters as strips, title
+  running into a pixel leader and the number at the right.
 - Views: Contents (the default), one chapter at a time (`#ch-1` to
   `#ch-34`), Glossary, the code index, and how the book was checked. Chapters
-  end with previous/next links.
-- Code pages: one per source file, the same header and column, the file
-  name in the code font, a breadcrumb back to the code index, and the views
-  that explain the file. The source scrolls sideways in its own box.
+  end with previous/next links under a 3 px rule.
+- Code pages: one per source file, wider (64rem), since code lines are; the
+  file name in the code font, a breadcrumb back to the code index, and the
+  views that explain the file. The source scrolls sideways in its own frame.
 - Wide tables and diagrams scroll inside their own containers; the page never
   scrolls sideways.
+
+## Components
+
+- **Stamp:** 14 px weight 700, paper on ink. The part of a chapter, "Previous"
+  and "Next", a part's number on the contents.
+- **Button:** a 2 px ink frame, 44 px tall, weight 700; hover inverts it. The
+  primary one is inverted from the start.
+- **Frame:** 1 px ink around code blocks, figures and source files. A code
+  block that names its language (Python, Lean, GLSL…) carries the name as a
+  label inside the frame.
+- **Rules:** 1 px solid under the chrome and above the footer, 3 px above
+  section heads and parts, pixel-dotted (`--sparse`) between glossary entries
+  and file lists, above captions and under a chapter's opening; 1 px dotted
+  between rows of tables.
+- **Bullets** are single square pixels; nested ones are hollow.
 
 ## Figures
 
 - Drawn as SVG by `figures/make.py` (data) and `figures/diagrams.py`
   (concepts), inlined into the page, and coloured through CSS classes so they
-  follow the theme.
-- Three box styles: `box` (ink outline: an operation or a step), `soft` (grey
-  fill, muted outline: data, inputs, things at rest), `outline` (muted outline,
-  no fill: a part of a whole, such as the mantissa).
+  follow the theme. Framed, with the caption under a pixel rule.
+- Two inks there too: `box` (2 px ink, an operation or a step), `soft` (1 px
+  ink, data at rest), `outline` (dotted, a part of a whole); `heavy` for the
+  line a figure is about, `hollow` for "the others" next to solid ink; tones
+  as per-figure `<pattern>`s of 2 px squares.
 - Text inside figures is 13 to 15 px at natural size. A figure never scales
   above its natural size, and below 34rem it scrolls sideways in its own box
   instead of shrinking its text further.
@@ -82,20 +129,30 @@ mathematical signs they lack. The website leaves those signs to the system.
 ## Code
 
 - Highlighted at build time (Pygments), so pages need no script to read.
-- Syntax colours come from the palette, nothing new: comments in `--muted`
-  italic, keywords bold, strings in `--link`. The accent stays reserved for
-  gradients. Line numbers are muted, unselectable, and link to their line
-  (`#L-42`).
+- Syntax is weight and slant only, nothing new: comments italic, keywords
+  bold. Line numbers are light, unselectable, behind a pixel rule, and link
+  to their line (`#L-42`).
+
+## The PDF and the EPUB
+
+A lighter hand, because readers restyle them and paper wants white: ink on
+white pages, Anybody for titles (a chapter's number large above its title),
+the part in an outlined label, section heads under a 2 px rule, code and
+figures in 1 px frames, tables with dotted rows, links underlined in dots.
+The PDF's cover is the one page on paper colour, with the sign. Nothing in
+either changes the size or face of the running text.
 
 ## Motion
 
-None beyond colour changes on hover and focus (MOTION 1). There is nothing to
-pause, and `prefers-reduced-motion` has nothing to remove.
+None beyond colour changes on hover and focus (MOTION 1). No e-ink flash, no
+painting in: the sign is drawn once, still. There is nothing to pause, and
+`prefers-reduced-motion` has nothing to remove.
 
 ## Content rules
 
 - Every number shown was measured in this repository on the machine described
   in the book (Radeon 8060S). Unmeasured values are not shown.
-- No logo, no people, no testimonials. The product name is set as text.
+- No logo beyond the sign, no people, no testimonials. The product name is
+  set as text.
 - File names in the text link to their code pages; the site holds every
   source file, so the reader never needs the repository open.
