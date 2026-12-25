@@ -46,18 +46,20 @@ REPO = SITE.parent
 DOCS = REPO / "docs"
 OUT = SITE / "public"
 REPO_URL = "https://github.com/mansus-org/leangrad"
-FONTS = ("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400"
-         "&family=Atkinson+Hyperlegible+Mono:wght@400;700&display=swap")
+FONTS = ("https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,300..900"
+         "&family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800"
+         "&family=Atkinson+Hyperlegible+Mono:ital,wght@0,200..800;1,200..800&display=swap")
 FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
 
 
 def highlight_block(code: str, language: str, _attrs: str) -> str:
     """Colour a ``` block that names its language; "" leaves it plain."""
-    lexer = {"python": "python", "pycon": "pycon", "lean": "lean4", "glsl": "glsl", "nix": "nix", "c": "c"}.get(language)
+    lexer, label = {"python": ("python", "Python"), "pycon": ("pycon", "Python session"), "lean": ("lean4", "Lean"),
+                    "glsl": ("glsl", "GLSL"), "nix": ("nix", "Nix"), "c": ("c", "C")}.get(language, (None, ""))
     if lexer is None:
         return ""
     spans = highlight(code, get_lexer_by_name(lexer, stripnl=False), HtmlFormatter(nowrap=True))
-    return f'<pre class="hl"><code>{spans}</code></pre>\n'
+    return f'<pre class="hl" data-lang="{label}"><code>{spans}</code></pre>\n'
 
 
 md = MarkdownIt("commonmark", {"highlight": highlight_block}).enable("table")
@@ -338,39 +340,46 @@ def view_html(v: View, body_html: str, prev: View | None, next_: View | None, up
     if next_:
         pager.append(f'<a class="next" href="#{next_.id}"><span>Next</span> {html.escape(next_.title)}</a>')
     return (f'<section class="view" id="{v.id}" aria-labelledby="{v.id}-title">\n'
-            f'<p class="part">{html.escape(v.part)}</p>\n'
-            f'<h2 id="{v.id}-title" tabindex="-1">{html.escape(v.title)}</h2>\n' + body_html +
+            f'<header class="chapter-head"><p class="part">{html.escape(v.part)}</p>\n'
+            f'<h2 id="{v.id}-title" class="title" tabindex="-1"><span class="num">{v.number}</span><span class="sr">. </span>'
+            f'<span class="t">{html.escape(v.title.split(". ", 1)[1])}</span></h2></header>\n' + body_html +
             f'<nav class="pager" aria-label="Previous and next">{"".join(pager)}</nav>\n</section>\n')
 
 
 def simple_view(id_: str, title: str, body_html: str, back: tuple[str, str] = ("contents", "Contents")) -> str:
     return (f'<section class="view" id="{id_}" aria-labelledby="{id_}-title">\n'
-            f'<h2 id="{id_}-title" tabindex="-1">{html.escape(title)}</h2>\n{body_html}'
+            f'<h2 id="{id_}-title" class="title" tabindex="-1">{html.escape(title)}</h2>\n{body_html}'
             f'<nav class="pager" aria-label="Back"><a class="up" href="#{back[0]}">{back[1]}</a></nav>\n</section>\n')
 
 
 def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> str:
-    out = [render(intro, site, None)]
+    out = ['<div class="hero">\n<h2 id="contents-title" class="title" tabindex="-1">The LeanGrad Book</h2>\n'
+           '<p class="lede">Machine learning and GPU computing, from first principles.</p>\n'
+           '<p class="actions"><a class="btn btn--primary" href="#ch-1">Start with chapter 1</a>'
+           '<a class="btn" href="leangrad.pdf">Read the PDF</a><a class="btn" href="leangrad.epub">EPUB for e-readers</a></p>\n'
+           f'<div class="sign">{sign()}</div>\n</div>',
+           render(intro, site, None)]
     part = None
     for ch in chapters:
         if ch.part != part:
             if part is not None:
                 out.append("</ol>")
             part = ch.part
-            out.append(f'<h3>{html.escape(part)}</h3>\n<ol class="toc" start="{ch.number}">')
-        out.append(f'<li><a href="#{ch.id}">{html.escape(ch.title.split(". ", 1)[1])}</a></li>')
+            number, _, name = part.partition(": ")
+            out.append(f'<h3 class="part-head"><span class="kicker">{html.escape(number)}</span><span class="sr">: </span>'
+                       f'{html.escape(name)}</h3>\n<ol class="toc">')
+        out.append(f'<li><a href="#{ch.id}"><span class="num">{ch.number}</span> '
+                   f'<span class="t">{html.escape(ch.title.split(". ", 1)[1])}</span><span class="leader"></span></a></li>')
     out.append("</ol>")
-    out.append('<h3>Also on this site</h3>\n<ul class="toc">'
-               '<li><a href="#code">The code</a>: every source file, with links to where the text explains it</li>'
-               '<li><a href="#answers">Answers to the warm-ups</a></li>'
-               '<li><a href="#glossary">Glossary</a></li>'
-               '<li><a href="#checked">Checking this book</a></li></ul>')
-    out.append('<h3>Read it offline</h3>\n<ul class="toc">'
-               '<li><a href="leangrad.pdf">The book as a PDF</a></li>'
-               '<li><a href="leangrad.epub">The book as an EPUB</a>, for e-readers</li></ul>')
+    out.append('<h3 class="part-head">Also on this site</h3>\n<ul class="toc plain">'
+               '<li><a href="#code"><span class="t">The code</span>: every source file, with links to where the text '
+               'explains it</a></li>'
+               '<li><a href="#answers"><span class="t">Answers to the warm-ups</span></a></li>'
+               '<li><a href="#glossary"><span class="t">Glossary</span></a></li>'
+               '<li><a href="#checked"><span class="t">Checking this book</span></a></li></ul>')
     out.append(render(after, site, None))
-    return ('<section class="view" id="contents" aria-labelledby="contents-title">\n'
-            '<h2 id="contents-title" tabindex="-1">Contents</h2>\n' + "\n".join(out) + "\n</section>\n")
+    return ('<section class="view" id="contents" aria-labelledby="contents-title">\n' + "\n".join(out) +
+            "\n</section>\n")
 
 
 def glossary_html(glossary: str) -> str:
@@ -422,20 +431,39 @@ def code_index_html(site: Site) -> str:
 
 # ---------------------------------------------------------------- pages
 
+# The sign, drawn cell by cell like the other Mansus bitmaps: a nabla, the
+# gradient, over the dithered ghost of the delta it was before it turned around.
+NABLA = ["##############", "##############", ".##........##.", ".##........##.", "..##......##..", "..##......##..",
+         "...##....##...", "...##....##...", "....##..##....", "....##..##....", ".....####.....", ".....####....."]
+
+
+def sign() -> str:
+    """The sign as SVG in currentColor: the ink drawn whole, the ghost one
+    square in four, three cells right of and two above the ink."""
+    ink = "".join(f"M{x} {y + 2}h1v1h-1z" for y, row in enumerate(NABLA) for x, c in enumerate(row) if c == "#")
+    ghost = "".join(f"M{x + 3 + i / 2} {y + j / 2}h.25v.25h-.25z" for y, row in enumerate(NABLA[::-1])
+                    for x, c in enumerate(row) if c == "#" for i in (0, 1) for j in (0, 1))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 14" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'
+            f'<path d="{ghost}" fill="currentColor"/><path d="{ink}" fill="currentColor"/></svg>')
+
+
+def favicon() -> str:
+    ink = "".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(NABLA) for x, c in enumerate(row) if c == "#")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 16 16" shape-rendering="crispEdges">'
+            f'<rect x="-1" y="-2" width="16" height="16" fill="#e4e2db"/><path d="{ink}" fill="#141414"/></svg>\n')
+
+
 def header(depth: int) -> str:
     home = "../" * depth + "index.html" if depth else ""
     return f"""<a class="skip" href="#main">Skip to the text</a>
-<header class="site">
-<div class="bar">
-<p class="title"><a href="{home}#contents">The LeanGrad Book</a></p>
+<header class="chrome">
+<a class="wordmark" href="{home}#contents">leangrad</a>
 <nav aria-label="Site">
 <a href="{home}#contents">Book</a>
 <a href="{home}#code">Code</a>
 <a href="{home}#glossary">Glossary</a>
-<button type="button" id="theme">Theme: system</button>
 </nav>
-</div>
-<p class="tagline">Machine learning and GPU computing, from first principles.</p>
+<button type="button" id="theme">Theme: system</button>
 </header>
 """
 
@@ -452,6 +480,7 @@ def document(title: str, body: str, depth: int) -> str:
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{FONTS}">
 <link rel="stylesheet" href="{up}style.css">
+<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
 </head>
 <body>
 {header(depth)}{body}<footer class="site">
@@ -502,7 +531,7 @@ def code_page(path: str, site: Site) -> str:
         parts = directory.split("/")
         crumbs += [f'<a href="{site.href("/".join(parts[:i + 1]), depth)}">{html.escape(p)}</a>'
                    for i, p in enumerate(parts)]
-    body = (f'<main id="main" tabindex="-1" class="code-page">\n<p class="part">{" / ".join(crumbs)}</p>\n'
+    body = (f'<main id="main" tabindex="-1" class="code-page">\n<p class="crumbs">{" / ".join(crumbs)}</p>\n'
             f'<h1 class="file">{html.escape(name)}</h1>\n'
             f'<p class="meta">{text.count(chr(10)):,} lines · <a href="{REPO_URL}/blob/main/{path}">on GitHub</a></p>\n'
             f'{refs}\n{content}\n</main>\n')
@@ -537,24 +566,26 @@ def main() -> int:
     (OUT / "code").mkdir(parents=True)
     shutil.copy(SITE / "style.css", OUT / "style.css")
     shutil.copy(SITE / "app.js", OUT / "app.js")
+    (OUT / "favicon.svg").write_text(favicon())
     main_html = ('<main id="main" tabindex="-1">\n<p class="missing" id="missing" hidden>'
                  'There is no page at that address. Here are the contents.</p>\n' + "".join(views) + "</main>\n")
     (OUT / "index.html").write_text(document("The LeanGrad Book", main_html, 0))
     # The server's page for an unknown address (Dockerfile: E404 in httpd.conf).
     # Its links are absolute, because it answers at any depth.
     missing = document("Not found · The LeanGrad Book",
-                       '<main id="main" tabindex="-1">\n<h1 class="file">No page here</h1>\n'
+                       '<main id="main" tabindex="-1">\n<h1 class="title">No page here</h1>\n'
                        '<p>There is no page at this address. The book starts at the '
                        '<a href="/index.html#contents">contents</a>; every source file is listed in '
                        '<a href="/index.html#code">the code</a>.</p>\n</main>\n', 0)
     missing = missing.replace('href="style.css"', 'href="/style.css"').replace('src="app.js"', 'src="/app.js"')
+    missing = missing.replace('href="favicon.svg"', 'href="/favicon.svg"')
     missing = missing.replace('href="#', 'href="/index.html#').replace('href="/index.html#main"', 'href="#main"')
     (OUT / "404.html").write_text(missing)
     for path in site.files:
         target = OUT / page_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(code_page(path, site))
-    books = ebook.write(book, OUT)
+    books = ebook.write(book, OUT, sign())
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     figures = sum(len(FIGURE.findall(c.body)) for c in chapters)
     print(f"site/public: {len(chapters)} chapters, {figures} figures, "
