@@ -1,4 +1,4 @@
-# 27. Fine-tuning and distilling a real model
+# 26. Fine-tuning and distilling a real model
 
 **Read:** `python/llm/` in pipeline order: `common.py`, `data.py`, `teacher.c`
 + `teacher.py`, `distill.py`, `chat.py`.
@@ -167,7 +167,7 @@ on the scores shows how little else the method has to say:
 |---|---|---|
 | plain fine-tuning (SFT) | p − onehot(the right token) | good answers |
 | distillation | p − q, the teacher's whole distribution | good answers, and a teacher |
-| reinforcement learning (chapter 25) | (p − onehot(the model's own token)) × how good the result was | a way to grade answers |
+| reinforcement learning (chapter 27) | (p − onehot(the model's own token)) × how good the result was | a way to grade answers |
 
 In practice the methods are combined: InstructGPT (Ouyang et al., 2022) was
 fine-tuned on written answers first, and trained with reinforcement learning
@@ -361,7 +361,7 @@ work out of view, which is convenient until you want to know what it did.
 - AdamW with warmup and a cosine schedule. Weight decay is decoupled and
   applies to matrices only (not norm gains or biases); the learning rate
   climbs linearly for 5% of steps, then decays by a cosine to 10%.
-- Length bucketing (chapter 26). Sequences are sorted by length inside random
+- Length bucketing (chapter 25). Sequences are sorted by length inside random
   blocks of 64, then grouped into micro-batches of at most 8,192 tokens
   including padding. Padding is on the right, so a causal model's real tokens
   never attend to it, and no attention mask is needed.
@@ -452,12 +452,13 @@ anecdotes, from which I wouldn't conclude anything.
 
 To improve the answers for real, I would next try more data and more epochs
 and a learning-rate sweep, and judge the results with an evaluation that checks
-what the model writes, on hundreds of tasks. An evaluation of that kind is where the
-next chapter begins.
+what the model writes, on hundreds of tasks. Chapter 27 builds evaluations of
+that kind, a program that checks a maths answer and one that runs Python against
+unit tests, and then trains on them.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-27).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-26).
 
 - **P1.** A chat is these seven tokens: `<user>` `2` `+` `2` `<assistant>` `4`
   `<end>`. Each position predicts the next token, and only the answer and its

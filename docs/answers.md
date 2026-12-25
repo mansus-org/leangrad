@@ -1,6 +1,6 @@
 # Answers to the warm-ups
 
-Chapters 1 to 32 have warm-ups, for pen and paper (P) and for the Python
+Chapters 1 to 33 have warm-ups, for pen and paper (P) and for the Python
 interpreter (I). Try them before you look here: the answers are short, and
 it is tempting to read one and believe you would have got there. The exercises
 that follow the warm-ups in each chapter are open-ended and have no answers.
@@ -627,43 +627,6 @@ array([0.5, 0.3, 0.2])
 
 ## Chapter 25
 
-**P1.** The mean is 1. The squared differences are 4, 0, 1 and 1, so the standard
-deviation is √1.5 ≈ 1.22. The advantages are 1.63, 0, −0.82 and −0.82. The answer that
-earned the mean reward gets 0 and teaches nothing.
-
-**P2.** e^(1/β) = 3, so the odds become 3 to 1: (¾, ¼). Its KL is
-¾ ln 1.5 + ¼ ln 0.5 ≈ 0.131, and with β = 1/ln 3 ≈ 0.91 it scores
-0.75 − 0.91 · 0.131 ≈ 0.631. Always A has a KL
-of ln 2 and scores 1 − 0.91 · 0.693 ≈ 0.369. The pretrained model scores 0.5. With this β,
-collapsing onto the best answer is worse than not training at all.
-
-**P3.** The first token gives 11 · (½, −½) = (5.5, −5.5), the second 10 · (−½, ½) = (−5,
-5). The average is (0.25, −0.25). With the mean of 10.5 subtracted, the rewards are ½
-and −½, and *both* draws give (0.25, −0.25). The average is the same and the noise is
-gone. That is only possible with two tokens, but it shows the direction.
-
-**I1.**
-
-```pycon
->>> import numpy as np
->>> beta = 1 / np.log(3)
->>> p = np.arange(1, 1000) / 1000
->>> score = p - beta * (p * np.log(p / 0.5) + (1 - p) * np.log((1 - p) / 0.5))
->>> float(p[score.argmax()]), round(float(score.max()), 3)
-(0.75, 0.631)
->>> round(float(1 - beta * np.log(2)), 3)
-0.369
->>> r = np.array([3, 1, 0, 0])
->>> ((r - r.mean()) / r.std()).round(2).tolist()
-[1.63, 0.0, -0.82, -0.82]
->>> s = np.array([[0.5, -0.5], [-0.5, 0.5]])
->>> r = np.array([[11.0], [10.0]])
->>> (r * s).tolist(), ((r - r.mean()) * s).tolist()
-([[5.5, -5.5], [-5.0, 5.0]], [[0.25, -0.25], [0.25, -0.25]])
-```
-
-## Chapter 26
-
 **P1.** They share 6 shingles and hold 10 + 8 − 6 = 12 together, so J = 0.5. That is also
 the chance of the same minimum.
 
@@ -686,7 +649,7 @@ long one fills another: 2,000, or 20%.
 (0.454, 0.5)
 ```
 
-## Chapter 27
+## Chapter 26
 
 **P1.** Counting from 0, positions 4 and 5: `<assistant>` predicts `4`, and `4` predicts
 `<end>`. The mask sits one place to the left of the words it is about. Put it on the words
@@ -708,16 +671,66 @@ overstates the true one.
 0.0948
 ```
 
-## Chapter 28
+## Chapter 27
 
-**P1.** 1 − 1/16 − 1/16 = 0.875. For 10% and G = 8, 1 − 0.1⁸ − 0.9⁸ ≈ 0.57: in the other
+**P1.** The mean is 1. The squared differences are 4, 0, 1 and 1, so the standard
+deviation is √1.5 ≈ 1.22. The advantages are 1.63, 0, −0.82 and −0.82. The answer that
+earned the mean reward gets 0 and teaches nothing.
+
+**P2.** e^(1/β) = 3, so the odds become 3 to 1: (¾, ¼). Its KL is
+¾ ln 1.5 + ¼ ln 0.5 ≈ 0.131, and with β = 1/ln 3 ≈ 0.91 it scores
+0.75 − 0.91 · 0.131 ≈ 0.631. Always A has a KL
+of ln 2 and scores 1 − 0.91 · 0.693 ≈ 0.369. The pretrained model scores 0.5. With this β,
+collapsing onto the best answer is worse than not training at all.
+
+**P3.** The first token gives 11 · (½, −½) = (5.5, −5.5), the second 10 · (−½, ½) = (−5,
+5). The average is (0.25, −0.25). With the mean of 10.5 subtracted, the rewards are ½
+and −½, and *both* draws give (0.25, −0.25). The average is the same and the noise is
+gone. With p = ½ the mean is also the best baseline of P4.
+
+**P4.** The derivative of log p(answer) with respect to the logit is 1 − p for a 1 and −p
+for a 0. A 1 contributes (r₁ − b)(1 − p) = (r₁ − (1 − p)r₁ − p·r₀)(1 − p) = p(1 − p)(r₁ − r₀).
+A 0 contributes (r₀ − b)(−p) = (1 − p)(r₀ − r₁)(−p) = p(1 − p)(r₁ − r₀), the same. It is
+also the exact gradient of the average reward p·r₁ + (1 − p)·r₀, because dp/dz = p(1 − p):
+every draw gives the exact answer, and the noise within the row is 0. When p is close to
+1, b is close to r₀, the reward of the rare answer.
+
+**P5.** σ(2.0 − 0.5) = σ(1.5) ≈ 0.82. Adding 10 to both changes nothing: Bradley–Terry
+sees only the difference.
+
+**P6.** 1 − 1/16 − 1/16 = 0.875. For 10% and G = 8, 1 − 0.1⁸ − 0.9⁸ ≈ 0.57: in the other
 43% of the groups all eight are wrong.
 
-**P2.** The mean is 0.75 and the standard deviation √(0.75 · 0.25) ≈ 0.433. Right answers
+**P7.** The mean is 0.75 and the standard deviation √(0.75 · 0.25) ≈ 0.433. Right answers
 get +0.58 and wrong ones −1.73. The rarer outcome pushes hardest: once a model is
 usually right, it learns mostly from its mistakes.
 
-**I1.** 14.
+**P8.** pass@1 is 4/16 = 0.25. pass@4 is 1 − C(12, 4)/C(16, 4) = 1 − 495/1,820 ≈ 0.73:
+the chance that four attempts drawn from the sixteen aren't all among the twelve failures.
+
+**I1.**
+
+```pycon
+>>> import numpy as np
+>>> beta = 1 / np.log(3)
+>>> p = np.arange(1, 1000) / 1000
+>>> score = p - beta * (p * np.log(p / 0.5) + (1 - p) * np.log((1 - p) / 0.5))
+>>> float(p[score.argmax()]), round(float(score.max()), 3)
+(0.75, 0.631)
+>>> round(float(1 - beta * np.log(2)), 3)
+0.369
+>>> r = np.array([3, 1, 0, 0])
+>>> ((r - r.mean()) / r.std()).round(2).tolist()
+[1.63, 0.0, -0.82, -0.82]
+>>> s = np.array([[0.5, -0.5], [-0.5, 0.5]])
+>>> r = np.array([[11.0], [10.0]])
+>>> (r * s).tolist(), ((r - r.mean()) * s).tolist()
+([[5.5, -5.5], [-5.0, 5.0]], [[0.25, -0.25], [0.25, -0.25]])
+>>> round(float(1 / (1 + np.exp(-1.5))), 2)
+0.82
+```
+
+**I2.** 14.
 
 ```pycon
 >>> def useful(p, G): return 1 - p**G - (1 - p)**G
@@ -725,6 +738,53 @@ usually right, it learns mostly from its mistakes.
 (0.875, 0.57)
 >>> next(G for G in range(1, 100) if useful(0.05, G) >= 0.5)
 14
+```
+
+**I3.** pass@1 goes from 0.0625 to 0.375, six times higher, and pass@16 stays at 0.5: the
+problems solved in none of sixteen attempts are still unsolved. The model got sharper, not
+broader, as in *Results on code*.
+
+```pycon
+>>> from math import comb
+>>> def pass_at(n, c, k): return 1 - comb(n - c, k) / comb(n, k)
+>>> pass_at(16, 4, 1), round(pass_at(16, 4, 4), 3)
+(0.25, 0.728)
+>>> def both(solved): return [float(np.mean([pass_at(16, c, k) for c in solved])) for k in (1, 16)]
+>>> both([2, 0]), both([12, 0])
+([0.0625, 0.5], [0.375, 0.5])
+```
+
+## Chapter 28
+
+**P1.** GRPO gives each right attempt +1.73 and each wrong one −0.58 (chapter 27's table).
+Rejection sampling gives the right ones 1 and the wrong ones 0, so it never pushes a wrong
+attempt down; the wrong ones lose probability only because the right ones gain it. GRPO
+lowers them directly.
+
+**P2.** At least one of 8 attempts is kept with probability 1 − (1 − p)⁸: 0.34, 0.94 and 1.
+A GRPO group has something to teach with probability 1 − p⁸ − (1 − p)⁸: 0.34, 0.94 and 0.
+They differ by p⁸, which matters only near p = 1: a problem the model always solves still
+feeds rejection sampling, and teaches GRPO nothing.
+
+**P3.** 77/3,321 ≈ 2.3% of its sure labels are spam, against 514/3,800 ≈ 13.5% of the
+messages. The next neuron learns from data in which spam is about six times rarer than it
+really is, so it calls fewer messages spam, is sure of fewer still, and the share falls
+again in the next round.
+
+**I1.** The two differ most at p = 1, where the difference is 1. Below p = 0.5 they differ
+by less than 0.004.
+
+```pycon
+>>> import numpy as np
+>>> p = np.arange(1, 21) / 20
+>>> kept = 1 - (1 - p)**8
+>>> useful = kept - p**8
+>>> [round(float(x), 3) for x in kept[[0, 5, 19]]]
+[0.337, 0.942, 1.0]
+>>> float(p[np.argmax(kept - useful)]), round(float((kept - useful)[9]), 4)
+(1.0, 0.0039)
+>>> round(77 / 3321, 3), round(514 / 3800, 3)
+(0.023, 0.135)
 ```
 
 ## Chapter 29
@@ -784,6 +844,36 @@ is lost has the size of the second singular value.
 
 ## Chapter 31
 
+**P1.** Plain fine-tuning on the 300 replies. The model already has the skill and
+lacks only the shape, which is what fine-tuning teaches cheaply. RL would need a
+reward for tone: no program checks tone, and a reward model would need comparisons
+you don't have.
+
+**P2.** A group of 8 at p = 0.02 has something to teach with probability
+1 − 0.02⁸ − 0.98⁸ ≈ 0.15, so 85 groups in 100 would be wasted. With 16 attempts,
+rejection sampling keeps at least one passing answer for 30% of the problems. Start with
+it (or with groups of 32, useful 48 times in 100), raise the first-try rate, then switch
+to RL.
+
+**P3.** Probably not. With 300 questions each score has a standard error of about 2.3
+points, and the difference of two independent scores about 3.3: one point is well inside
+the noise. Since both models answered the same questions, a sharper test counts only the
+questions on which they disagree.
+
+**I1.**
+
+```pycon
+>>> import math
+>>> def useful(p, G): return 1 - p**G - (1 - p)**G
+>>> round(useful(0.02, 8), 3), round(useful(0.02, 32), 3)
+(0.149, 0.476)
+>>> se = lambda p, n: math.sqrt(p * (1 - p) / n)
+>>> round(se(0.80, 300), 4), round(se(0.79, 300), 4), round(math.hypot(se(0.80, 300), se(0.79, 300)), 4)
+(0.0231, 0.0235, 0.033)
+```
+
+## Chapter 32
+
 **P1.** `diff` gives (1·x + x·1) + (0·x + 3·1). `simplify` removes the ones and the zero,
 which leaves (x + x) + 3, and at x = 2 that is 7. It doesn't write 2·x: nobody gave it a
 rule for that.
@@ -810,7 +900,7 @@ and it can check a proof that `simplify` never changes a value.
 7
 ```
 
-## Chapter 32
+## Chapter 33
 
 **I1.** One added space changes the whole hash. If any input of a build changes, its path
 changes too, and two builds that end up at the same path were made from the same inputs.

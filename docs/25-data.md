@@ -1,4 +1,4 @@
-# 26. Data
+# 25. Data
 
 **Read:** `python/llm/clean.py`, then `python/llm/data.py` and `Batches` in
 `python/llm/distill.py`.
@@ -13,7 +13,7 @@ also where errors go unreported: a wrong shape stops the program with a message,
 while a wrong example is learned like any other, and nothing on the screen
 changes.
 
-This chapter prepares the chats that chapter 27 trains on, with the techniques
+This chapter prepares the chats that chapter 26 trains on, with the techniques
 used on much larger data sets. What changes with size is mostly how much of the
 data you can afford to read yourself.
 
@@ -47,7 +47,7 @@ answer.
 
 Quantity and quality trade off differently in the two. Pretraining needs
 trillions of tokens, so its filters must be cheap; fine-tuning mostly teaches a
-habit (chapter 27), and LIMA did that with 1,000 examples chosen by hand. If you
+habit (chapter 26), and LIMA did that with 1,000 examples chosen by hand. If you
 have a week for a fine-tune, my advice is to spend some of it reading examples.
 
 A filter also carries the judgement of whoever wrote it. C4 is a widely used web
@@ -299,7 +299,7 @@ article, the same article appears in several chats, and the split was made by
 chat. When rows come from a common source, *split by source*, so that every row
 of one source lands on the same side.
 
-Chapter 27 trains on 4,000 of these chats and tests on 200, without this
+Chapter 26 trains on 4,000 of these chats and tests on 200, without this
 cleaning, so I checked whether the leak reaches its results. None of the 200 test
 questions is even half similar to any of the 4,000; with so few, the copies went
 elsewhere. Among the 4,000 are 14 cut-off answers and 3 refusals,
@@ -314,7 +314,7 @@ honest, and I would want to know both about any data set before training on it.
 
 All the model reads is a rectangle of token numbers, one row per sequence.
 `data.py` writes each chat with the model's own template and remembers where the
-answer begins, so that the loss can count answers only (chapter 27 goes through
+answer begins, so that the loss can count answers only (chapter 26 goes through
 both, token by token).
 
 Chats have different lengths, and a rectangle doesn't. The simplest cure is
@@ -430,7 +430,7 @@ brackets:
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-26).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-25).
 
 - **P1.** Text A has 10 shingles, text B has 8, and 6 are in both. What is their
   similarity? What is the chance that one random hash function gives them the same
@@ -459,7 +459,7 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-26)
    and a mask that keeps the chats apart. Test it: the logits of each chat must be
    the same as when it is alone.
 6. Take 4,000 training chats and cut 0%, 10% and 50% of the answers in the
-   middle. Fine-tune on each as in chapter 27. How often do the models stop in the
+   middle. Fine-tune on each as in chapter 26. How often do the models stop in the
    middle of a sentence?
 
 ## Further reading

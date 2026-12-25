@@ -56,7 +56,7 @@ applies it to the cases that matter here.
 The third and fifth rows are the ones that stop a fused pass: a sum over all
 rows can *end* a fused group, but it can never sit in its middle. Softmax inside
 attention stops a pass in the same way, and getting past it takes a new
-algorithm (chapter 34, item 3).
+algorithm (chapter 35, item 3).
 
 An allowed fusion still has to pay for itself, because it saves memory traffic
 by spending registers. A larger kernel body keeps more values alive, so fewer
@@ -294,7 +294,7 @@ plus a pass that pairs `X·w` with `Xᵀg`. Our tape has both by construction.
 For once, the small, naive design is the one with the advantage. At LLM scale
 the same idea gives **FlashAttention** (attention scores never reach memory)
 and Liger's **fused linear cross-entropy** (the [tokens × vocab] logits never
-reach memory; chapter 27 does a version of it in PyTorch).
+reach memory; chapter 26 does a version of it in PyTorch).
 
 ## Warm-ups
 

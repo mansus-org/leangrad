@@ -15,7 +15,7 @@ small enough to read in one sitting, commented for someone who has only
 programmed before, and checked by tests you can rerun after changing it.
 
 **Start here:**
-- [the book](docs/README.md): 34 chapters, from "what is a gradient" to GPUs and
+- [the book](docs/README.md): 35 chapters, from "what is a gradient" to GPUs and
   transformers. You write code all the way through, and each chapter has the
   theory, the files to read, the numbers to expect, warm-ups with
   [answers](docs/answers.md), and exercises;
@@ -36,7 +36,9 @@ Four parts:
    generates with a KV cache and a fused decode kernel, and learns from rewards
    with GRPO.
 4. **A real LLM, with real tools** (PyTorch, llama.cpp): distill Qwen3.6-35B-A3B
-   (a 4-bit GGUF) into Qwen3.5-0.8B with a hand-written fine-tuning loop.
+   (a 4-bit GGUF) into Qwen3.5-0.8B with a hand-written fine-tuning loop; train
+   Qwen2.5-0.5B with GRPO against an answer key and against unit tests run in a
+   sandbox; let it teach itself Python from its own tested answers.
 
 ## Running
 
@@ -56,15 +58,17 @@ in `python/`.
     uv run examples/transformer.py          # train a small transformer on our engine
     uv run examples/generate.py             # generate with it (KV cache, fused kernel)
     uv run examples/grpo.py                 # reinforcement learning on it
-    uv run --group llm llm/data.py          # chapter 27: distill a real LLM, step 1 of 4
+    uv run --group llm llm/data.py          # chapter 26: distill a real LLM, step 1 of 4
                                             # (see python/llm/README.md)
-    uv run --group llm llm/rlvr.py          # chapter 28: RL with a program as the judge
+    uv run --group llm llm/rlvr.py          # chapter 27: RL with a program as the judge
+    uv run --group llm llm/rlvr_code.py     # chapter 27: RL on Python, with unit tests
+    uv run --group llm llm/self_distill.py  # chapter 28: a model teaches itself one skill
     uv run --group llm llm/system_one.py    # chapter 29: a model that decides
 
 `--device` is a Vulkan device index from `vulkaninfo --summary` (here 0 is the
 Radeon 8060S, 1 is llvmpipe on the CPU). Plain `lake build` and the editor need
 no Nix shell: the library is pure Lean. The `bench` and `llm` groups install
-PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); chapter 27
+PyTorch from pytorch.org's ROCm index (about 18 GB of ROCm libraries); chapter 26
 downloads about 25 GB of models into `~/.cache/huggingface`.
 
 ## Layout
@@ -73,7 +77,7 @@ Every directory has a README saying what's inside and in what order to read it.
 
 | path | what |
 |---|---|
-| `docs/` | the book: `README.md` (start here), chapters `01` to `34`, the answers to the warm-ups, the glossary, and how it was checked |
+| `docs/` | the book: `README.md` (start here), chapters `01` to `35`, the answers to the warm-ups, the glossary, and how it was checked |
 | `LeanGrad/` | the engine in Lean: tape, autodiff, CPU reference, gradient check, GPU planner, fusion, backends |
 | `Examples/` | `Perceptron.lean` (the pipeline end to end) and `Check.lean` (every op, checked) |
 | `gpu/` | the Vulkan runtime (`tape_vk.c`), the Lean FFI glue, and every kernel (`kernels/`) |

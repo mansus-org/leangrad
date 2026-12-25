@@ -162,7 +162,7 @@ stretch of tokens the model reads at once).
 
 Finally, a vocabulary has a few **special tokens**, entries that no text can
 produce: end of document, start of a chat message, end of one. They are how
-structure gets into what is otherwise one long row of numbers, and chapter 27
+structure gets into what is otherwise one long row of numbers, and chapter 26
 shows the ones a chat model uses.
 
 ## From token to vector, and back

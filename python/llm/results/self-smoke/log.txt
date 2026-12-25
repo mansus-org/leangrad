@@ -1,0 +1,32 @@
+Loading weights:   0%|          | 0/290 [00:00<?, ?it/s]Loading weights: 100%|██████████| 290/290 [00:00<00:00, 7017.41it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+16 training problems, 20 test problems, 3 examples in the teacher's prompt
+Fetching 12 files:   0%|          | 0/12 [00:00<?, ?it/s]Fetching 12 files: 100%|██████████| 12/12 [00:00<00:00, 2540.33it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 2451.02it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 3384.32it/s]
+before: all tests pass 30.0%, only the shown test 0.0%, code block 100.0%, 235 tokens per answer (20 test problems)
+/home/nixos/Projects/leangrad-gpu/python/.venv/lib/python3.13/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+before: pass@1 21.9%, pass@4 50.0% (4 samples for each of 8 problems)
+before: GSM8K right and stated 5.0%, right anywhere 35.0% (20 problems)
+round 1:
+  kept 13 of 128 attempts; 4 of 16 problems solved at least once
+  1 steps of 16 answers
+after round 1: all tests pass 25.0%, only the shown test 5.0%, code block 90.0%, 36 tokens per answer (20 test problems)
+  passes the shown test only:
+Write a python function to count all the substrings starting and ending with same characters.
+```python
+def count_Substring_With_Equal_Ends(s):
+    count = 0
+    for i in range(len(s)):
+        for j in range(i+1, len(s)+1):
+            if s[i:j] == s[i:j][::-1]:
+                count += 1
+    return count
+```
+
+after round 1: pass@1 25.0%, pass@4 62.5% (4 samples for each of 8 problems)
+after round 1: GSM8K right and stated 5.0%, right anywhere 30.0% (20 problems)
+  1 min so far
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  3.61it/s]Writing model shards: 100%|██████████| 1/1 [00:00<00:00,  3.61it/s]
+saved /home/nixos/Projects/leangrad-gpu/python/llm/work/self_distill

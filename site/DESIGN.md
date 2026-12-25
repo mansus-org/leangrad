@@ -20,8 +20,8 @@ style, dial ENERGY 1 / RHYTHM 1 / MOTION 1.
 - **Identity motif:** the book's visual grammar for computation. In every
   diagram about a computation, the forward direction is drawn in ink and the
   backward direction (gradients) in the accent colour, and nothing else is.
-  It recurs in chapters 2, 5, 25 and 27 (gradient descent, the tape, GRPO
-  and distillation).
+  It recurs in chapters 2, 5, 26 and 27 (gradient descent, the tape, distillation
+  and GRPO).
 
 ## Palette (two core colours and one accent; neutrals don't count)
 
@@ -59,7 +59,7 @@ mathematical signs they lack. The website leaves those signs to the system.
   chapter has the same structure, on purpose, because a textbook should be
   predictable.
 - Views: Contents (the default), one chapter at a time (`#ch-1` to
-  `#ch-34`), Glossary, the code index, and how the book was checked. Chapters
+  `#ch-35`), Glossary, the code index, and how the book was checked. Chapters
   end with previous/next links.
 - Code pages: one per source file, the same header and column, the file
   name in the code font, a breadcrumb back to the code index, and the views
