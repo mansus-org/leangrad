@@ -201,6 +201,37 @@ one kernel (`cross_entropy.comp`).
 
 <!-- figure: lm | From text to a loss. Characters become token numbers, each number picks a row of the embedding table, the model turns those rows into one logit per vocabulary entry, softmax makes probabilities, and the loss is −log of the probability given to the right next character. -->
 
+To try the lookup, the overflow and the perplexity, save it as `python/mine/lookup.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+V, d = 164, 64
+E = rng.standard_normal((V, d))
+ids = np.array([5, 17, 5])
+print("rows of E equal one-hot times E:", np.array_equal(E[ids], np.eye(V)[ids] @ E))
+
+logits = 1000 + rng.standard_normal(V)
+with np.errstate(all="ignore"):
+    naive = np.exp(logits) / np.exp(logits).sum()
+safe = np.exp(logits - logits.max())
+print("softmax of logits near 1000:", naive[:3], " after subtracting the largest:", (safe / safe.sum())[:3].round(4))
+
+for loss in (np.log(V), 2.71):
+    print(f"loss {loss:.2f} nats: perplexity {np.exp(loss):.1f}, {loss / np.log(2):.2f} bits per character")
+```
+
+```
+$ uv run mine/lookup.py
+rows of E equal one-hot times E: True
+softmax of logits near 1000: [nan nan nan]  after subtracting the largest: [0.0006 0.0104 0.0014]
+loss 5.10 nats: perplexity 164.0, 7.36 bits per character
+loss 2.71 nats: perplexity 15.0, 3.91 bits per character
+```
+
+`E[ids]` gives the same rows as the one-hot product, without multiplying by all those zeros. Near 1000, `exp` overflows to infinity, and infinity over infinity is `nan`; after subtracting the largest logit the probabilities are ordinary numbers. The last two lines are perplexities: guessing among 164 characters has a perplexity of 164, and the 2.71 nats of chapter 20 is 15, or 3.91 bits per character.
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-18).
