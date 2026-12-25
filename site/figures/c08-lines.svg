@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 316" width="680" height="316" role="img" aria-label="Numbers added and cache lines read when adding every k-th float">
+<title>Numbers added and cache lines read when adding every k-th float</title>
+<defs><marker id="c08-lines-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c08-lines-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c08-lines-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<rect x="70.0" y="12.0" width="14.0" height="12.0" class="hollow"/>
+<text x="92" y="23" class="small" text-anchor="start">numbers added</text>
+<rect x="220.0" y="12.0" width="14.0" height="12.0" class="solid"/>
+<text x="242" y="23" class="small" text-anchor="start">lines read</text>
+<line x1="70" y1="38" x2="70" y2="268" class="rule"/>
+<text x="70" y="284" class="small" text-anchor="middle">0%</text>
+<line x1="207.5" y1="38" x2="207.5" y2="268" class="rule"/>
+<text x="207.5" y="284" class="small" text-anchor="middle">25%</text>
+<line x1="345" y1="38" x2="345" y2="268" class="rule"/>
+<text x="345" y="284" class="small" text-anchor="middle">50%</text>
+<line x1="482.5" y1="38" x2="482.5" y2="268" class="rule"/>
+<text x="482.5" y="284" class="small" text-anchor="middle">75%</text>
+<line x1="620" y1="38" x2="620" y2="268" class="rule"/>
+<text x="620" y="284" class="small" text-anchor="middle">100%</text>
+<text x="60" y="61" class="small" text-anchor="end">k = 1</text>
+<rect x="70.0" y="47.0" width="550.0" height="11.0" class="hollow"/>
+<rect x="70.0" y="59.0" width="550.0" height="11.0" class="solid"/>
+<text x="60" y="93" class="small" text-anchor="end">k = 2</text>
+<rect x="70.0" y="79.0" width="275.0" height="11.0" class="hollow"/>
+<rect x="70.0" y="91.0" width="550.0" height="11.0" class="solid"/>
+<text x="60" y="125" class="small" text-anchor="end">k = 4</text>
+<rect x="70.0" y="111.0" width="137.5" height="11.0" class="hollow"/>
+<rect x="70.0" y="123.0" width="550.0" height="11.0" class="solid"/>
+<text x="60" y="157" class="small" text-anchor="end">k = 8</text>
+<rect x="70.0" y="143.0" width="68.8" height="11.0" class="hollow"/>
+<rect x="70.0" y="155.0" width="550.0" height="11.0" class="solid"/>
+<text x="60" y="189" class="small" text-anchor="end">k = 16</text>
+<rect x="70.0" y="175.0" width="34.4" height="11.0" class="hollow"/>
+<rect x="70.0" y="187.0" width="550.0" height="11.0" class="solid"/>
+<text x="60" y="221" class="small" text-anchor="end">k = 32</text>
+<rect x="70.0" y="207.0" width="17.2" height="11.0" class="hollow"/>
+<rect x="70.0" y="219.0" width="275.0" height="11.0" class="solid"/>
+<text x="60" y="253" class="small" text-anchor="end">k = 64</text>
+<rect x="70.0" y="239.0" width="8.6" height="11.0" class="hollow"/>
+<rect x="70.0" y="251.0" width="137.5" height="11.0" class="solid"/>
+<text x="345" y="304" class="small" text-anchor="middle">share of what k = 1 does</text>
+</svg>
