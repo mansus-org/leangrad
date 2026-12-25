@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="Tokens per run of the big model against the number of guesses, for two acceptance rates">
+<title>Tokens per run of the big model against the number of guesses, for two acceptance rates</title>
+<defs><marker id="c24-accept-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c24-accept-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c24-accept-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="50" y1="240" x2="520" y2="240" class="rule"/>
+<text x="42" y="244" class="small" text-anchor="end">0</text>
+<line x1="50" y1="203.81" x2="520" y2="203.81" class="rule"/>
+<text x="42" y="207.81" class="small" text-anchor="end">2</text>
+<line x1="50" y1="167.619" x2="520" y2="167.619" class="rule"/>
+<text x="42" y="171.619" class="small" text-anchor="end">4</text>
+<line x1="50" y1="131.429" x2="520" y2="131.429" class="rule"/>
+<text x="42" y="135.429" class="small" text-anchor="end">6</text>
+<line x1="50" y1="95.2381" x2="520" y2="95.2381" class="rule"/>
+<text x="42" y="99.2381" class="small" text-anchor="end">8</text>
+<line x1="50" y1="59.0476" x2="520" y2="59.0476" class="rule"/>
+<text x="42" y="63.0476" class="small" text-anchor="end">10</text>
+<line x1="50" y1="240" x2="520" y2="240" class="thin"/>
+<line x1="50" y1="240" x2="50" y2="244" class="thin"/>
+<text x="50" y="260" class="small" text-anchor="middle">0</text>
+<line x1="128.333" y1="240" x2="128.333" y2="244" class="thin"/>
+<text x="128.333" y="260" class="small" text-anchor="middle">2</text>
+<line x1="206.667" y1="240" x2="206.667" y2="244" class="thin"/>
+<text x="206.667" y="260" class="small" text-anchor="middle">4</text>
+<line x1="285" y1="240" x2="285" y2="244" class="thin"/>
+<text x="285" y="260" class="small" text-anchor="middle">6</text>
+<line x1="363.333" y1="240" x2="363.333" y2="244" class="thin"/>
+<text x="363.333" y="260" class="small" text-anchor="middle">8</text>
+<line x1="441.667" y1="240" x2="441.667" y2="244" class="thin"/>
+<text x="441.667" y="260" class="small" text-anchor="middle">10</text>
+<line x1="520" y1="240" x2="520" y2="244" class="thin"/>
+<text x="520" y="260" class="small" text-anchor="middle">12</text>
+<text x="285" y="280" class="small" text-anchor="middle">guesses per run</text>
+<text x="10" y="24" class="small" text-anchor="start">tokens per run</text>
+<polyline points="50.0,221.9 89.2,206.5 128.3,193.4 167.5,182.3 206.7,172.9 245.8,164.9 285.0,158.0 324.2,152.2 363.3,147.3 402.5,143.1 441.7,139.6 480.8,136.5 520.0,134.0" class="ink"/>
+<line x1="50" y1="119.365" x2="520" y2="119.365" class="rule"/>
+<text x="528" y="137.951" class="small" text-anchor="start">α = 0.85</text>
+<text x="56" y="113.365" class="small" text-anchor="start">limit 6.67</text>
+<polyline points="50.0,221.9 89.2,205.6 128.3,191.0 167.5,177.8 206.7,165.9 245.8,155.2 285.0,145.6 324.2,136.9 363.3,129.2 402.5,122.1 441.7,115.8 480.8,110.2 520.0,105.0" class="heavy"/>
+<line x1="50" y1="59.0476" x2="520" y2="59.0476" class="rule"/>
+<text x="528" y="109.043" class="small" text-anchor="start">α = 0.9</text>
+<text x="56" y="53.0476" class="small" text-anchor="start">limit 10.00</text>
+</svg>

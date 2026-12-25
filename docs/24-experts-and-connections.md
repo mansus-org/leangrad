@@ -36,6 +36,45 @@ combinations (8 of 256 can be chosen in about 4 · 10¹⁴ ways), so each token
 gets a team put together for it. The shared expert takes the common work, so
 that the others needn't all learn it.
 
+To run the layer with 16 small experts and a shared one, and to count the teams, save it as `python/mine/moe.py`:
+
+```python
+import numpy as np
+from math import comb
+from attend import softmax
+
+rng = np.random.default_rng(0)
+N, K, d, f = 16, 3, 16, 32                       # experts, chosen per token, width, hidden width
+route = rng.standard_normal((d, N))
+up, down = rng.standard_normal((N + 1, d, f)) / 4, rng.standard_normal((N + 1, f, d)) / 6
+expert = lambda i, h: np.maximum(h @ up[i], 0) @ down[i]         # expert N is the shared one
+
+def layer(h, skip):
+    s = softmax(h @ route)
+    chosen = np.argsort(-s)[:K]
+    gate = np.where(np.isin(np.arange(N), chosen), s, 0)         # zero for the experts not chosen
+    out = h + expert(N, h)
+    for i in (chosen if skip else range(N)):                     # skip: never run the others
+        out = out + gate[i] * expert(i, h)
+    return out, tuple(sorted(chosen))
+
+tokens = rng.standard_normal((1000, d))
+teams = {layer(h, True)[1] for h in tokens}
+gap = max(abs(layer(h, True)[0] - layer(h, False)[0]).max() for h in tokens[:100])
+print(f"experts run per token: {K + 1} of {N + 1}; same output as running all of them: {gap < 1e-12}")
+print(f"1000 tokens used {len(teams)} of the {comb(N, K)} possible teams of {K}")
+print(f"choosing 8 of 256 experts: {comb(256, 8):.1e} teams")
+```
+
+```
+$ uv run mine/moe.py
+experts run per token: 4 of 17; same output as running all of them: True
+1000 tokens used 327 of the 560 possible teams of 3
+choosing 8 of 256 experts: 4.1e+14 teams
+```
+
+A token runs 4 of the 17 experts: its 3 and the shared one. The output is the same as when all 16 run and the unchosen ones get a gate of 0, which is why skipping them is allowed. Of the 560 possible teams of 3, 1,000 tokens use 327; with 8 of 256, a team can be picked in 4.1 · 10¹⁴ ways, the number above.
+
 ### The rich get richer
 
 The router is trained along with the experts, which sets up a loop. An expert
@@ -370,6 +409,47 @@ per run; DeepSeek reports 1.8 times the speed. LongCat-2.0 drafts 3 tokens.
 DeepSeek-V4.1-Flash replaced MTP with a separate drafter of 5, which also
 estimates how sure it is, so that weak guesses aren't checked.
 
+To check the formula against a simulation, and to see how far more guesses can go, save it as `python/mine/accept.py`:
+
+```python
+import numpy as np
+
+def per_run(alpha, guesses):
+    """Tokens one run of the big model gives, when each guess passes with probability alpha."""
+    return (1 - alpha ** (guesses + 1)) / (1 - alpha)
+
+def simulate(alpha, guesses, runs=100000, seed=0):
+    passes = np.random.default_rng(seed).random((runs, guesses)) < alpha
+    accepted = np.where(passes.all(axis=1), guesses, np.argmin(passes, axis=1))
+    return (accepted + 1).mean()                 # the accepted guesses, and one token of the big model
+
+if __name__ == "__main__":
+    print("alpha  guesses  formula  simulated")
+    for alpha in (0.85, 0.9):
+        for guesses in (1, 3, 5, 10):
+            print(f"{alpha:5}{guesses:8}{per_run(alpha, guesses):9.2f}{simulate(alpha, guesses):10.2f}")
+        print(f"{alpha:5}   limit{1 / (1 - alpha):9.2f}")
+```
+
+```
+$ uv run mine/accept.py
+alpha  guesses  formula  simulated
+ 0.85       1     1.85      1.85
+ 0.85       3     3.19      3.19
+ 0.85       5     4.15      4.15
+ 0.85      10     5.55      5.55
+ 0.85   limit     6.67
+  0.9       1     1.90      1.90
+  0.9       3     3.44      3.44
+  0.9       5     4.69      4.69
+  0.9      10     6.86      6.86
+  0.9   limit    10.00
+```
+
+The simulation draws each guess's acceptance on its own and counts what a run produces; it agrees with the formula to the two digits printed. Ten guesses at α = 0.85 give 5.55 tokens a run, and no number of guesses gets past the limit, 1/(1 − α) = 6.67.
+
+<!-- figure: c24-accept | Tokens per run of the big model against the number of guesses, for two acceptance rates. Each curve flattens toward its limit, 1/(1 − α). -->
+
 ## Looking things up
 
 Chapter 17's first language model was a table that counted what follows what,
@@ -384,6 +464,37 @@ tables hold 196 billion parameters, of which a token touches a few rows;
 LongCat-2.0 has 135 billion parameters of the same kind. Different n-grams can
 fall in the same row, but with several hashes per n-gram a full collision is
 unlikely.
+
+To count collisions, hash the 2-, 3- and 4-grams of a short text into a table of 256 rows; save it as `python/mine/engram.py`:
+
+```python
+import hashlib
+
+text = "the tape is data and the data is on the tape and the tape is read in reverse " * 4
+ROWS = 256                                       # rows in the table of learned vectors
+
+def rows(gram, hashes):
+    return tuple(int.from_bytes(hashlib.blake2b(f"{h}:{gram}".encode(), digest_size=4).digest()) % ROWS for h in range(hashes))
+
+grams = sorted({text[i - n:i] for n in (2, 3, 4) for i in range(n, len(text) + 1)})
+print(f"{len(grams)} different 2-, 3- and 4-grams, {ROWS} rows")
+for hashes in (1, 2, 3):
+    mine = {g: rows(g, hashes) for g in grams}
+    touched = [set(r) for r in mine.values()]
+    some = sum(any(set(r) & set(o) for o in touched if o is not t) for r, t in zip(mine.values(), touched))
+    same = sum(list(mine.values()).count(r) > 1 for r in mine.values())
+    print(f"{hashes} per n-gram: {some} share a row with another n-gram, {same} have exactly the same rows as another")
+```
+
+```
+$ uv run mine/engram.py
+124 different 2-, 3- and 4-grams, 256 rows
+1 per n-gram: 50 share a row with another n-gram, 50 have exactly the same rows as another
+2 per n-gram: 103 share a row with another n-gram, 0 have exactly the same rows as another
+3 per n-gram: 122 share a row with another n-gram, 0 have exactly the same rows as another
+```
+
+With one hash per n-gram, 50 of the 124 n-grams have exactly the same row as another, and the model can't tell them apart. With two, 103 share one of their rows with another n-gram, but none shares both; with three, none shares all three. The table is small so that collisions show: a real one has far more rows than a text has n-grams.
 
 That makes three ways of having many parameters and using few of them per
 token: experts choose by content, attention chooses by similarity, and a table
