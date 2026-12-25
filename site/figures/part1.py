@@ -213,3 +213,35 @@ def c06_sums():
     for n, e in zip(ns, errors):
         p.dot(np.log10(n), np.log10(e), "solid", 3.5)
     return f.svg()
+
+
+@figure
+def c07_nolines():
+    mod = programs.load("nolines.py", upto=7)
+    f = Fig("c07-nolines", 680, 300, "How many XOR rows each of a million random neurons answers right")
+    rng = np.random.default_rng(0)
+    right = mod.rows_right(*rng.normal(0, 3, (3, 1_000_000)))
+    counts = [int((right == k).sum()) for k in range(5)]
+    p = Plot(f, 90, 20, 540, 230, (-0.6, 4.6), (0, 800_000))
+    p.axes((0, 1, 2, 3, 4), (0, 200_000, 400_000, 600_000, 800_000), "{:g}", "{:,}")
+    f.text(360, 286, "rows answered right", "small")
+    for k, c in enumerate(counts):
+        if c:
+            f.add(f'<rect x="{p.x(k) - 30:.1f}" y="{p.y(c):.1f}" width="60" height="{p.y(0) - p.y(c):.1f}" class="solid"/>\n')
+        p.text(k, c, f"{c:,}", "small", dy=-6)
+    return f.svg()
+
+
+@figure
+def c07_twins():
+    mod = programs.load("twins.py", upto=7)
+    f = Fig("c07-twins", 680, 300, "The loss of the XOR network over 2,000 steps from equal and from random hidden neurons")
+    p = Plot(f, 70, 20, 560, 230, (0, 2000), (0, 0.35))
+    p.axes((0, 500, 1000, 1500, 2000), (0, 0.1, 0.2, 0.3))
+    f.text(350, 286, "step", "small")
+    for name, start in mod.starts().items():
+        losses = mod.train(start)[1]
+        equal = "equal" in name
+        p.curve(range(len(losses)), losses, "heavy" if equal else "ink")
+        p.text(1000, losses[1000], name, "small link", dy=-10 if equal else -10)
+    return f.svg()

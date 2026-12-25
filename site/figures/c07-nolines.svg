@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="How many XOR rows each of a million random neurons answers right">
+<title>How many XOR rows each of a million random neurons answers right</title>
+<defs><marker id="c07-nolines-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c07-nolines-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c07-nolines-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="90" y1="250" x2="630" y2="250" class="rule"/>
+<text x="82" y="254" class="small" text-anchor="end">0</text>
+<line x1="90" y1="192.5" x2="630" y2="192.5" class="rule"/>
+<text x="82" y="196.5" class="small" text-anchor="end">200,000</text>
+<line x1="90" y1="135" x2="630" y2="135" class="rule"/>
+<text x="82" y="139" class="small" text-anchor="end">400,000</text>
+<line x1="90" y1="77.5" x2="630" y2="77.5" class="rule"/>
+<text x="82" y="81.5" class="small" text-anchor="end">600,000</text>
+<line x1="90" y1="20" x2="630" y2="20" class="rule"/>
+<text x="82" y="24" class="small" text-anchor="end">800,000</text>
+<line x1="152.308" y1="20" x2="152.308" y2="250" class="rule"/>
+<text x="152.308" y="268" class="small" text-anchor="middle">0</text>
+<line x1="256.154" y1="20" x2="256.154" y2="250" class="rule"/>
+<text x="256.154" y="268" class="small" text-anchor="middle">1</text>
+<line x1="360" y1="20" x2="360" y2="250" class="rule"/>
+<text x="360" y="268" class="small" text-anchor="middle">2</text>
+<line x1="463.846" y1="20" x2="463.846" y2="250" class="rule"/>
+<text x="463.846" y="268" class="small" text-anchor="middle">3</text>
+<line x1="567.692" y1="20" x2="567.692" y2="250" class="rule"/>
+<text x="567.692" y="268" class="small" text-anchor="middle">4</text>
+<line x1="90" y1="250" x2="630" y2="250" class="thin"/>
+<line x1="90" y1="20" x2="90" y2="250" class="thin"/>
+<text x="360" y="286" class="small" text-anchor="middle">rows answered right</text>
+<text x="152.3" y="244" class="small" text-anchor="middle">0</text>
+<rect x="226.2" y="213.5" width="60" height="36.5" class="solid"/>
+<text x="256.2" y="207.5" class="small" text-anchor="middle">127,010</text>
+<rect x="330.0" y="35.6" width="60" height="214.4" class="solid"/>
+<text x="360" y="29.6" class="small" text-anchor="middle">745,675</text>
+<rect x="433.8" y="213.4" width="60" height="36.6" class="solid"/>
+<text x="463.8" y="207.4" class="small" text-anchor="middle">127,315</text>
+<text x="567.7" y="244" class="small" text-anchor="middle">0</text>
+</svg>
