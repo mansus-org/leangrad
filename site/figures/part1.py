@@ -174,3 +174,42 @@ def c03_angle():
         f.text(cx + unit * x[0] + (-10 if i == 0 else 8 if x[0] >= 0 else -8), cy - unit * x[1] + (4 if i == 0 else 14 if x[1] <= 0 else -6), "x", "mono", "middle")
         f.text(cx + unit * y[0] + (8 if y[0] >= 0 else -8), cy - unit * y[1] + (14 if y[1] <= 0 else -6), "y", "mono", "middle")
     return f.svg()
+
+
+@figure
+def c06_gaps():
+    mod = programs.load("floatgaps.py", upto=6)
+    f = Fig("c06-gaps", 680, 300, "The gap between neighbouring float32 values against the value, on log axes")
+    p = Plot(f, 70, 20, 570, 230, (0, 27), (-8, 1))
+    p.axes((0, 5, 10, 15, 20, 25), (-6, -3, 0), "2^{:g}", "1e{:g}")
+    f.text(355, 286, "value", "small")
+    f.text(34, 140, "gap", "small")
+    values = np.logspace(0, 27 * math.log10(2), 400, base=10)
+    p.curve(np.log2(values), np.log10([mod.gap(v) for v in values]), "heavy")
+    p.curve([0, 27], [np.log10(2.0 ** -23), np.log10(2.0 ** -23) + 27 * math.log10(2)], "rule")
+    p.text(26, -6.6, "dotted: 2⁻²³ times the value", "small", "end")
+    for e in (0, 10, 26):
+        p.dot(e, np.log10(mod.gap(2.0 ** e)), "hollow", 4)
+        p.text(e, np.log10(mod.gap(2.0 ** e)), f"{mod.gap(2.0 ** e):.3g}", "small", "start", dx=8, dy=20)
+    return f.svg()
+
+
+@figure
+def c06_sums():
+    mod = programs.load("compare.py", upto=6)
+    f = Fig("c06-sums", 680, 300, "The relative error of a float32 sum against the number of terms, with the two estimates")
+    p = Plot(f, 70, 20, 570, 230, (1, 6), (-10, 0))
+    p.axes((1, 2, 3, 4, 5, 6), (-10, -8, -6, -4, -2, 0), "1e{:g}", "1e{:g}")
+    f.text(355, 286, "number of terms n", "small")
+    f.text(34, 140, "error", "small")
+    ns = np.unique(np.logspace(1, 6, 21).astype(int))
+    rng = np.random.default_rng(0)
+    errors = [mod.sum_error(int(n), rng) for n in ns]
+    p.curve(np.log10(ns), np.log10(ns * 6e-8), "rule")
+    p.curve(np.log10(ns), np.log10(ns ** 0.5 * 6e-8), "rule")
+    p.text(5.9, np.log10(6e5 * 6e-8), "n·6e-8", "small", "end", dy=-8)
+    p.text(5.9, np.log10(1e3 * 6e-8) - 0.15, "√n·6e-8", "small", "end", dy=-8)
+    p.curve(np.log10(ns), np.log10(errors), "heavy")
+    for n, e in zip(ns, errors):
+        p.dot(np.log10(n), np.log10(e), "solid", 3.5)
+    return f.svg()
