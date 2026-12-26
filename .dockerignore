@@ -8,3 +8,4 @@ python/.pytest_cache
 python/examples/work
 python/llm/work
 site/public
+site/.cache

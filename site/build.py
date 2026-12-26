@@ -32,6 +32,7 @@ GitHub the markers are invisible comments).
 from __future__ import annotations
 
 import html
+import json
 import re
 import shutil
 import sys
@@ -46,6 +47,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 
 import ebook
+import run
 
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
@@ -59,6 +61,8 @@ FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
 TEXT: dict[str, dict[str, str]] = {}  # site/text.toml, read by build()
 MENU: list[tuple[int, str, str]] = []  # the chapters, for every page's menu: (number, title, part), set by build()
 EDIT = False  # the editor's build (mansus-org/books): every text says where it comes from
+MINE: set[str] = set()  # the modules the book saves in python/mine/ (run.py), set by build()
+RUN_CONFIG = "{}"  # for site/run.js: its strings and where the datasets are, set by build()
 
 
 def text(key: str) -> str:
@@ -150,6 +154,35 @@ def code_block(self, tokens, idx, options, env) -> str:
 
 
 md.add_render_rule("code_block", code_block)
+md.core.ruler.push("run", run.mark)  # where each Python block is saved, and how it runs
+default_fence = md.renderer.rules["fence"]
+
+
+def fence(self, tokens, idx, options, env) -> str:
+    """A ``` block. Python is highlighted as any language, and says whether
+    the page can run it (site/run.js); an exercise's three parts become the
+    code to complete, the checks, and the answer (hidden until asked for)."""
+    token = tokens[idx]
+    if token.info.split()[:1] != ["python"]:
+        return default_fence(tokens, idx, options, env)
+    meta, code = token.meta or {}, token.content
+    pre = highlight_block(code, "python", "")
+    if name := meta.get("exercise"):
+        return (f'<div class="exercise" id="exercise-{name}" data-exercise="{name}" data-file="{meta.get("file", "")}">\n'
+                f'<p class="exercise-head"><span class="on-web"{key_src("run.exercise")}>{inline("run.exercise")}</span>'
+                f'<span class="in-print"{key_src("run.exercise_print")}>'
+                f'{inline("run.exercise_print", file=f"<code>python/{meta.get("file", "")}</code>")}</span></p>\n'
+                + pre.replace('<pre class="hl"', '<pre class="hl exercise-code"', 1) + "</div>\n")
+    if name := meta.get("check"):
+        return (f'<div class="exercise-checks" data-checks="{name}">\n'
+                f'<p class="exercise-label"{key_src("run.checks")}>{text("run.checks")}</p>\n{pre}</div>\n')
+    if name := meta.get("solution"):
+        return f'<template class="exercise-answer" data-answer="{name}">{pre}</template>\n'
+    return pre.replace('<pre class="hl" data-lang="Python"',
+                       '<pre class="hl" data-lang="Python"' + run.attributes(meta, code, MINE), 1)
+
+
+md.add_render_rule("fence", fence)
 
 
 # ---------------------------------------------------------------- the code
@@ -675,12 +708,15 @@ def document(title: str, body: str, depth: int) -> str:
 <link rel="stylesheet" href="{FONTS}">
 <link rel="stylesheet" href="{up}style.css">
 <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{up}run.css">
 {editor[0]}</head>
 <body>
 {header(depth)}{body}<footer class="site">
 <p{key_src("footer.text")}>{inline("footer.text", repo=repo, checked=checked)}</p>
 </footer>
 <script src="{up}app.js"></script>
+<script type="application/json" id="run-config">{RUN_CONFIG}</script>
+<script type="module" src="{up}run.js"></script>
 {editor[1]}</body>
 </html>
 """
@@ -734,9 +770,11 @@ def code_page(path: str, site: Site) -> str:
 def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
     """Write the site to `out`, and return what was built. `edit` makes the
     editor's build (mansus-org/books); `books` writes the PDF and the EPUB too."""
-    global EDIT, TEXT
+    global EDIT, TEXT, RUN_CONFIG
     EDIT = edit
     TEXT = tomllib.loads((SITE / "text.toml").read_text())
+    MINE.clear()
+    MINE.update(run.saved_modules(sorted(DOCS.glob("*.md"))))
     site = Site(sources())
     if missing_twins := [f for pair in TWINS.items() for f in pair if f not in site.files]:
         sys.exit(f"TWINS names files that don't exist: {missing_twins}")
@@ -763,8 +801,10 @@ def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
     if out.exists():
         shutil.rmtree(out)
     (out / "code").mkdir(parents=True)
-    for name in ("style.css", "app.js"):  # the edit build refers to edit.css and edit.js too: the editor serves them
-        shutil.copy(SITE / name, out / name)
+    for name in ("style.css", "app.js", "run.css", "run.js", "run-worker.js"):  # the edit build refers to edit.css
+        shutil.copy(SITE / name, out / name)                                     # and edit.js too: the editor serves them
+    python, data = run.vendor(out)
+    RUN_CONFIG = json.dumps({"text": TEXT["run"], "data": data}).replace("<", "\\u003c")
     (out / "favicon.svg").write_text(favicon())
     main_html = ('<main id="main" tabindex="-1">\n<p class="missing" id="missing" hidden>'
                  f'{text("contents.missing")}</p>\n' + "".join(views) + "</main>\n")
@@ -777,6 +817,7 @@ def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
                        f'<main id="main" tabindex="-1">\n<h1 class="title">{text("not_found.title")}</h1>\n'
                        f'<p>{inline("not_found.text", **links)}</p>\n</main>\n', 0)
     missing = missing.replace('href="style.css"', 'href="/style.css"').replace('src="app.js"', 'src="/app.js"')
+    missing = missing.replace('href="run.css"', 'href="/run.css"').replace('src="run.js"', 'src="/run.js"')
     missing = missing.replace('href="favicon.svg"', 'href="/favicon.svg"')
     missing = missing.replace('href="#', 'href="/index.html#').replace('href="/index.html#main"', 'href="#main"')
     (out / "404.html").write_text(missing)
@@ -788,7 +829,7 @@ def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     figures = sum(len(FIGURE.findall(c.body)) for c in chapters)
     return (f"{out.relative_to(REPO) if out.is_relative_to(REPO) else out}: {len(chapters)} chapters, {figures} figures, "
-            f"{len(site.files)} code pages, {size / 1024:.0f} KB\n{written}")
+            f"{len(site.files)} code pages, {size / 1024:.0f} KB\n{python}\n{written}")
 
 
 def main() -> int:

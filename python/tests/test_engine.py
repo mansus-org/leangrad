@@ -126,7 +126,7 @@ def gpu():
     try:
         from leangrad.gpu import vulkan
         return vulkan.Backend(int(os.environ.get("LEANGRAD_DEVICE", "0")))
-    except (ImportError, RuntimeError) as e:
+    except Exception as e:  # no library, no GPU, or a browser (Pyodide), where loading it fails otherwise
         pytest.skip(f"no Vulkan backend: {e}")
 
 

@@ -159,6 +159,18 @@ The PDF and the EPUB embed them from `fonts/` (Atkinson pinned at weights 400,
 - Line numbers are light, unselectable, behind a pixel rule, and link to
   their line (`#L-42`).
 
+## Running code
+
+- A block the page can run has a bar under it: Run (reversed out of ink, the
+  one filled button), Edit, Reset, and the file it is saved as, in the mono.
+  Its output is a box under the bar, with a 6 px rule on the left; errors are
+  italic, and only the reader's own lines are in a traceback.
+- An exercise is framed in 3 px of ink, its code ready to type into; Check
+  lists each check with ✓ or ✗ and, under a failure, what pytest said. The
+  checks fold away under a button; the answer appears only when asked for,
+  in a dashed box.
+- Nothing new: the site's buttons, its two inks, no colour.
+
 ## The PDF and the EPUB
 
 A lighter hand, because readers restyle them and paper wants white: ink on

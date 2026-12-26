@@ -78,6 +78,50 @@ How it works, in brief:
   from real code and models; `docs/verification.md` (the "How this book was
   checked" view) records how every claim was checked.
 
+## Python in the page
+
+Most of the book's Python runs in the reader's browser, with Pyodide (CPython
+on WebAssembly): `site/run.py` decides at build time what can run and how,
+`site/run.js` puts the buttons on the page, and `site/run-worker.js` runs the
+code in a worker, so a long run never freezes the page.
+
+- **What runs.** A Python block gets Run, Edit and Reset if it is a whole
+  program: it parses, every name it reads it defines or imports, and it imports
+  only the standard library, numpy, the engine (not its GPU backends) and files
+  the book saves in `python/mine/`. A block that needs a GPU, or packages the
+  browser lacks, gets a line saying so; an excerpt gets nothing.
+- **Saved files.** "Save it as `python/mine/attend.py`:" before a block makes
+  Run save it there, in the browser (IndexedDB), and later blocks import the
+  reader's version; where the reader hasn't run it, the book's version stands
+  in. A later `uv run mine/vocab.py 1000` gives the block its arguments.
+- **Data.** The datasets the programs download (`run.py`'s `DATA`) are copied
+  into the site at `data/`, and `urllib` in the page reads those copies; the
+  code in the book is unchanged. The chapters themselves are at `../docs`.
+- **What the build fetches.** Pyodide, numpy and pytest from Pyodide's CDN,
+  checked against pinned SHA-256s, and the datasets: once, into `site/.cache/`.
+  If that fails the build still finishes, without Run buttons.
+
+### Exercises
+
+An exercise is three fenced blocks with one name, in the chapter's Markdown,
+under its "Fill in the code" section:
+
+    ```python exercise=mse file=mine/ex_mse.py
+    (the code to complete: ___ marks what to fill in)
+    ```
+    ```python check=mse
+    (pytest tests, importing from ex_mse; Check runs them in the page)
+    ```
+    ```python solution=mse
+    (the answer: hidden until the reader asks for it)
+    ```
+
+The file is always `mine/ex_<name>.py`, so an exercise never overwrites a file
+the book saves; it may import those (`from neuron import X`).
+`python/tests/test_exercises.py` checks that every exercise's code fails its
+checks as given and passes them with its answer in place. In the PDF and the
+EPUB an exercise shows its code and its checks, not its answer.
+
 ## Deploying
 
 The repository deploys itself on the mansus.org k3s cluster (platform docs:
