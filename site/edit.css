@@ -31,3 +31,20 @@ figure.edit-hover { outline-offset: 2px; }
   position: fixed; right: 12px; bottom: 12px; z-index: 50; padding: 4px 8px;
   background: var(--ink); color: var(--paper); font: 700 0.8125rem/1.4 var(--text);
 }
+
+/* The rewrite's progress on the book (the rewrite view has the rest: rewrite.css) */
+.edit-status a { color: inherit; }
+.rw-bar { position: relative; display: flex; height: 8px; border: 1px solid var(--ink); background: var(--paper); overflow: hidden; }
+.rw-fill { display: block; height: 100%; }
+.rw-fill.rw-done, .rw-seg.rw-done { background: var(--ink); }
+.rw-fill.rw-changed, .rw-seg.rw-changed { background: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
+.toc li { position: relative; }
+.rw-row { display: grid; grid-template-columns: minmax(0, 1fr) 3ch; align-items: center; gap: 8px; margin: -6px 0 8px; text-decoration: none;
+          font: 700 0.75rem/1 var(--text); }
+.rw-chapter { margin: -20px 0 28px; font-size: 0.875rem; }
+.rw-chapter p { margin: 0 0 6px; font-weight: 700; }
+.rw-chapter .rw-bar--sections { height: 16px; gap: 2px; padding: 2px; overflow: visible; }
+.rw-seg { flex: 1 1 0; min-width: 4px; border: 1px solid var(--ink); background: var(--paper); }
+.rw-link { margin-left: 12px; vertical-align: middle; font: 700 0.8125rem/1 var(--text); letter-spacing: 0; text-decoration: none;
+           border: 1px solid var(--ink); padding: 3px 6px; }
+.rw-link:hover { background: var(--ink); color: var(--paper); }

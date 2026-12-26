@@ -15,6 +15,12 @@ With --nvim, nvim opens in this terminal, listening on a socket, and the
 "nvim" button beside each text jumps it to that text's lines. Without --nvim,
 the button works with any nvim started as  nvim --listen /tmp/leangrad-nvim.sock
 
+To rewrite the book section by section, open the rewrite view (the link at
+the bottom right, or /__rewrite/): your section's Markdown on the right, the
+same section as it was on the left (the version the rewrite started from, or
+the last commit), each chapter's progress as a bar, and a Done mark per
+section. docs/rewrite.toml keeps the progress (site/rewrite.py).
+
 The PDF and the EPUB are not built here; site/build.py builds them.
 """
 
@@ -24,6 +30,7 @@ import argparse
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -37,6 +44,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import build
+import rewrite
 
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
@@ -111,7 +119,9 @@ class Builder:
 
     def __init__(self) -> None:
         self.root = Path(tempfile.mkdtemp(prefix="leangrad-edit-"))
+        self.retired: list[Path] = []
         self.version = 0
+        self.reason = ""  # why the last build ran: pages use it to tell their own saves from others'
         self.error = ""
         self.changed = threading.Condition()
         self.lock = threading.Lock()
@@ -142,13 +152,15 @@ class Builder:
                 self.error = f"{type(e).__name__}: {e}"
                 shutil.rmtree(new, ignore_errors=True)
                 print(f"build failed ({reason}): {self.error}", flush=True)
-            else:
-                old, self.root = self.root, new
-                shutil.rmtree(old, ignore_errors=True)
+            else:  # the build before stays one round more: a page may still be loading from it
+                for stale in self.retired:
+                    shutil.rmtree(stale, ignore_errors=True)
+                self.retired, self.root = [self.root], new
                 print(f"rebuilt in {time.perf_counter() - started:.1f} s ({reason})", flush=True)
             self.seen = files
             with self.changed:
                 self.version += 1
+                self.reason = reason
                 self.changed.notify_all()
 
     def watch(self) -> None:
@@ -173,6 +185,45 @@ def nvim_jump(path: Path, line: int) -> str:
     return done.stderr.strip()
 
 
+def preview(markdown: str) -> str:
+    """A section as HTML, for the rewrite view: its figures drawn, links as written."""
+    figures = []
+
+    def place(m) -> str:
+        svg = SITE / "figures" / f"{m.group(1)}.svg"
+        figures.append(f'<figure class="fig"><div class="scroll">{svg.read_text() if svg.exists() else ""}</div>'
+                       f'<figcaption>{build.md.renderInline(m.group(2))}</figcaption></figure>')
+        return f"\n\nFIGURE{len(figures) - 1}HERE\n\n"
+
+    out = build.md.render(build.FIGURE.sub(place, markdown))
+    for i, fig in enumerate(figures):
+        out = out.replace(f"<p>FIGURE{i}HERE</p>", fig)
+    return out
+
+
+def chapter(name: str) -> Path:
+    """docs/<name>, if it is a chapter."""
+    if not re.fullmatch(r"\d\d-[\w-]+\.md", name or ""):
+        raise ValueError(f"not a chapter: {name}")
+    return editable(f"docs/{name}")
+
+
+def section_view(name: str, index: int, against: str) -> dict:
+    """One section for the rewrite view: your text, and the same section in an
+    older version (the baseline, or the last commit)."""
+    path = chapter(name)
+    now = rewrite.sections(path.read_text())
+    s = now[index]
+    state = rewrite.load()
+    ref = state["baseline"] if against == "original" else "HEAD"
+    then = rewrite.sections(rewrite.version(ref, path) or "")
+    old = rewrite.match(s, now, then)
+    return {"file": name, "index": s.index, "heading": s.heading, "slug": s.slug, "lines": f"{s.first}-{s.last}",
+            "text": s.text, "flow": rewrite.unwrap(s.text), "html": preview(s.text), "done": s.slug in state["done"].get(name, []),
+            "old": {"text": old.text if old else "", "html": preview(old.text) if old else "", "found": old is not None,
+                    "ref": (rewrite.git("log", "-1", "--format=%h, %cs", ref) or ref).strip()}}
+
+
 def handler(builder: Builder):
     class Handler(SimpleHTTPRequestHandler):
         def translate_path(self, path: str) -> str:
@@ -185,6 +236,14 @@ def handler(builder: Builder):
 
         def log_message(self, *args) -> None:  # quiet: the console is for builds
             pass
+
+        def send_file(self, path: Path | bytes, kind: str) -> None:
+            body = path if isinstance(path, bytes) else path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
 
         def reply(self, status: int, data: dict) -> None:
             body = json.dumps(data).encode()
@@ -200,6 +259,20 @@ def handler(builder: Builder):
                 return self.events()
             if url.path == "/__edit/status":
                 return self.reply(200, {"nvim": os.path.exists(SOCKET), "socket": SOCKET, "error": builder.error})
+            if url.path in ("/__rewrite", "/__rewrite/"):
+                page = (SITE / "rewrite.html").read_text().replace("{FONTS}", build.FONTS)
+                return self.send_file(page.encode(), "text/html; charset=utf-8")
+            if url.path in ("/__rewrite/rewrite.js", "/__rewrite/rewrite.css"):
+                name = url.path.rsplit("/", 1)[1]
+                return self.send_file(SITE / name, "text/javascript" if name.endswith(".js") else "text/css")
+            if url.path == "/__rewrite/progress":
+                return self.reply(200, rewrite.progress())
+            if url.path == "/__rewrite/section":
+                q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                try:
+                    return self.reply(200, section_view(q["file"], int(q["index"]), q.get("against", "original")))
+                except (KeyError, ValueError, IndexError) as e:
+                    return self.reply(400, {"error": str(e) or "no such section"})
             if url.path == "/__edit/source":
                 q = {k: v[0] for k, v in parse_qs(url.query).items()}
                 try:
@@ -216,6 +289,11 @@ def handler(builder: Builder):
             url = urlparse(self.path)
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            except ValueError as e:
+                return self.reply(400, {"error": str(e)})
+            if url.path.startswith("/__rewrite/"):
+                return self.rewrite_post(url.path.removeprefix("/__rewrite/"), data)
+            try:
                 path = editable(data["file"])
             except (KeyError, ValueError) as e:
                 return self.reply(400, {"error": str(e)})
@@ -238,6 +316,38 @@ def handler(builder: Builder):
                 return self.reply(409 if problem else 200, {"error": problem} if problem else {"ok": True})
             return self.reply(404, {"error": "no such action"})
 
+        def rewrite_post(self, action: str, data: dict) -> None:
+            if action == "preview":
+                return self.reply(200, {"html": preview(data.get("text", ""))})
+            if action == "changes":
+                return self.reply(200, {"html": rewrite.changes(data.get("old", ""), data.get("text", ""))})
+            try:
+                path = chapter(data["file"])
+            except (KeyError, ValueError) as e:
+                return self.reply(400, {"error": str(e)})
+            if action == "done":
+                rewrite.mark(data["file"], data["slug"], bool(data["done"]))
+                return self.reply(200, {"ok": True})
+            if action == "save":
+                text = path.read_text()
+                first, last = map(int, data["lines"].split("-"))
+                before = rewrite.sections(text)
+                try:
+                    # The view edits paragraphs on one line: wrap what changed, keep what didn't.
+                    out = replace_lines(text, first, last, data["old"], rewrite.rewrap(data["text"], data["old"]))
+                except ValueError as e:
+                    return self.reply(409 if "changed" in str(e) else 400, {"error": str(e)})
+                after = rewrite.sections(out)
+                moved = next((s for s in after if s.first == first), None)  # the section, as saved
+                was = next((s for s in before if s.first == first), None)
+                if moved and was:
+                    rewrite.renamed(data["file"], was.slug, moved.slug)
+                if out != text:  # the rewrite view goes on at once; the book rebuilds meanwhile
+                    path.write_text(out)
+                    threading.Thread(target=builder.rebuild, args=(f"rewrite: saved {data['file']}",), daemon=True).start()
+                return self.reply(200, {"ok": True, "index": moved.index if moved else int(data.get("index", 0))})
+            return self.reply(404, {"error": "no such action"})
+
         def events(self) -> None:
             """Server-sent events: the build's version now, then each new one."""
             self.send_response(200)
@@ -251,7 +361,8 @@ def handler(builder: Builder):
                             builder.changed.wait(timeout=15)
                     if sent != builder.version:
                         sent = builder.version
-                        self.wfile.write(f"event: version\ndata: {sent}\n\n".encode())
+                        event = json.dumps({"version": sent, "reason": builder.reason})
+                        self.wfile.write(f"event: version\ndata: {event}\n\n".encode())
                     else:
                         self.wfile.write(b": still here\n\n")
                     self.wfile.flush()
@@ -268,6 +379,10 @@ def main() -> int:
     args.add_argument("--nvim", action="store_true", help=f"open nvim here, listening on {SOCKET}")
     opts = args.parse_args()
 
+    started = rewrite.STATE.exists()
+    state = rewrite.load()
+    if not started:
+        print(f"the rewrite starts from {state['baseline'][:9]}: docs/rewrite.toml keeps it, and the progress", flush=True)
     builder = Builder()
     builder.rebuild("start")
     if builder.error:
@@ -294,7 +409,8 @@ def main() -> int:
         pass
     finally:
         server.shutdown()
-        shutil.rmtree(builder.root, ignore_errors=True)
+        for root in [builder.root, *builder.retired]:
+            shutil.rmtree(root, ignore_errors=True)
     return 0
 
 

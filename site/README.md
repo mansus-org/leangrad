@@ -40,6 +40,28 @@ uv run --group site ../site/edit.py --open --nvim   # the same, with nvim open i
   it to that text's lines. Any nvim started as `nvim --listen
   /tmp/leangrad-nvim.sock` works the same way (`LEANGRAD_NVIM` changes the
   path).
+- **Rewriting the book, section by section.** The **Rewrite view** link at
+  the bottom right (or `/__rewrite/`) opens one section at a time: a chapter's
+  opening, or one of its `## ` sections. On the right is your version in
+  Markdown, each paragraph on one line that wraps to the pane (or rendered,
+  with **Preview**). On the left is the same section as it was, rendered, or,
+  with **Changes**, word by word, with what went struck through and what came
+  dithered. "Beside your text" switches the left side between **the
+  original** (the version the rewrite started from) and **the last commit**.
+  On save, the paragraphs you changed are wrapped back at 79 columns, and the
+  others keep their lines exactly.
+- **Progress.** **Done, next section** (Ctrl+Enter) saves, marks the section
+  done and opens the next one; the **Done** box takes the mark off again.
+  Each chapter has a bar with a segment per section, sized by its words:
+  solid when done, dithered when edited but not done, empty when not
+  started. The bars appear in the rewrite view (with one for the whole book),
+  on the book's contents, and under each chapter's title, where each section
+  heading also gets a link into the rewrite view. Progress is counted in
+  words, of sections marked done.
+- **Where progress lives.** `docs/rewrite.toml` holds the baseline (the commit
+  the rewrite started from, written the first time the editor runs) and the
+  sections marked done. Commit it with your text, so your progress travels
+  with the book. `site/rewrite.py` holds the logic.
 - **Only for editing.** The editor's build marks every text with its file and
   lines (`data-src`, `data-lines`, `data-key`) and adds `edit.js` and
   `edit.css`; the published site has none of it. The editor doesn't build the
@@ -63,6 +85,7 @@ The sources here:
 | `build.py` | the generator: turns each chapter into a view, renders Markdown (markdown-it-py) and code (Pygments), links file names to code pages and chapter numbers to their views, places the figures |
 | `text.toml` | the strings around the text: the book's title and subtitle, buttons, navigation, view titles, the footer |
 | `edit.py`, `edit.js`, `edit.css` | the book editor: a local server, the editing on the page, and its look |
+| `rewrite.py`, `rewrite.html`, `rewrite.js`, `rewrite.css` | its rewrite view: sections, the version beside yours, progress |
 | `ebook.py` | the PDF (WeasyPrint) and the EPUB, from the sections `build.py` renders |
 | `book.css`, `print.css` | the styles of both, and those of paper only |
 | `fonts/` | the fonts both embed, from google/fonts and dejavu-fonts, with their licences |

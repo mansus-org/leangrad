@@ -65,8 +65,9 @@
   var seen = null;
   var events = new EventSource("/__edit/events");
   events.addEventListener("version", function (e) {
-    if (seen === null) seen = e.data;
-    else if (e.data !== seen) { seen = e.data; changed(); }
+    var v = String(JSON.parse(e.data).version);
+    if (seen === null) seen = v;
+    else if (v !== seen) { seen = v; changed(); }
   });
 
   // ------------------------------------------------------------ the editor
@@ -223,12 +224,62 @@
 
   var bar = document.createElement("div");
   bar.className = "edit-status";
-  bar.textContent = "Editing: double-click any text";
   document.body.appendChild(bar);
+  function status(text) {
+    bar.innerHTML = '<span></span> · <a href="/__rewrite/">Rewrite view</a>';
+    bar.firstChild.textContent = text;
+  }
+  status("Editing: double-click any text");
   fetch("/__edit/status").then(function (r) { return r.json(); }).then(function (s) {
     nvim = s.nvim;
-    bar.textContent = "Editing: double-click any text" + (s.nvim ? " · nvim connected" : "");
-    if (s.error) { bar.textContent = "The last build failed: " + s.error; bar.classList.add("edit-error"); }
+    status("Editing: double-click any text" + (s.nvim ? " · nvim connected" : ""));
+    if (s.error) { status("The last build failed: " + s.error); bar.classList.add("edit-error"); }
+  });
+
+  // ------------------------------------------------------------ the rewrite's progress, on the book
+
+  function meter(done, changed) {
+    return '<span class="rw-fill rw-done" style="width:' + (done * 100) + '%"></span>' +
+           '<span class="rw-fill rw-changed" style="width:' + (changed * 100) + '%"></span>';
+  }
+  function percent(x) { return Math.round(x * 100) + "%"; }
+  fetch("/__rewrite/progress").then(function (r) { return r.json(); }).then(function (book) {
+    book.chapters.forEach(function (c) {
+      var row = document.querySelector('.toc a[href="#ch-' + c.number + '"]');
+      if (row) { // the contents: a bar under each chapter
+        var m = document.createElement("a");
+        m.className = "rw-row";
+        m.href = "/__rewrite/#" + c.number + "/0";
+        m.title = "Rewrite chapter " + c.number + ": " + percent(c.done) + " done";
+        m.innerHTML = '<span class="rw-bar">' + meter(c.done, c.changed) + "</span><span>" + percent(c.done) + "</span>";
+        row.parentNode.appendChild(m);
+      }
+      var view = document.getElementById("ch-" + c.number);
+      var head = view && view.querySelector(".chapter-head");
+      if (!head) return;
+      var sections = document.createElement("div"); // the chapter: a bar of its sections
+      sections.className = "rw-chapter";
+      sections.innerHTML = '<p>Rewrite: ' + percent(c.done) + " done" +
+        (c.changed > 0.005 ? ", " + percent(c.changed) + " edited" : "") + "</p>" +
+        '<div class="rw-bar rw-bar--sections">' + c.sections.map(function (s) {
+          var state = s.done ? "done" : s.changed ? "changed" : "todo";
+          return '<a class="rw-seg rw-' + state + '" style="flex-grow:' + Math.max(s.words, 20) + '" href="/__rewrite/#' +
+            c.number + "/" + s.index + '" title="' + s.heading.replace(/"/g, "&quot;") + " · " +
+            (s.done ? "done" : s.changed ? "edited" : "not started") + '"></a>';
+        }).join("") + "</div>";
+      head.parentNode.insertBefore(sections, head.nextSibling);
+      c.sections.forEach(function (s) { // and each section's heading: a way into the rewrite view
+        if (!s.slug) return;
+        var h = view.querySelector('[data-src="docs/' + c.file + '"][data-lines^="' + s.first + '-"] h2');
+        if (!h) return;
+        var link = document.createElement("a");
+        link.className = "rw-link";
+        link.href = "/__rewrite/#" + c.number + "/" + s.index;
+        link.textContent = (s.done ? "Done" : s.changed ? "Edited" : "Rewrite") + " ⇆";
+        link.title = "Rewrite this section beside the original";
+        h.appendChild(link);
+      });
+    });
   });
 
   addEventListener("load", restore);
