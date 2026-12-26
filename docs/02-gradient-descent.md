@@ -458,6 +458,69 @@ the other before they settle, and take 116 steps, against 60 at 0.8.
 Adam (chapter 21) uses this idea and adds a second one: a separate step size for
 each parameter.
 
+## Fill in the code
+
+The neuron's gradient by the chain rule, as `mine/descend.py` has it:
+complete `gradient`, and the checks compare it with nudging (central
+differences) at several points. `g` is dL/dz: dL/ds times ds/dz, one number
+per example.
+
+```python exercise=gradient file=mine/ex_gradient.py
+import numpy as np
+from neuron import X, y, predict
+
+def gradient(w, b):
+    """dL/dw and dL/db, for L = mean((s - y)**2) and s = sigmoid(X @ w + b)."""
+    s = predict(w, b)
+    g = ___                          # dL/dz, one number per example
+    return ___, ___                  # dL/dw (3 numbers), dL/db (one)
+
+if __name__ == "__main__":
+    print(gradient(np.zeros(3), 0.0))
+```
+
+```python check=gradient
+import numpy as np
+from neuron import loss
+from ex_gradient import gradient
+
+def nudged(w, b, h=1e-6):
+    e = np.eye(3) * h
+    gw = np.array([(loss(w + e[k], b) - loss(w - e[k], b)) / (2 * h) for k in range(3)])
+    return gw, (loss(w, b + h) - loss(w, b - h)) / (2 * h)
+
+def test_it_has_the_shapes_of_w_and_b():
+    gw, gb = gradient(np.zeros(3), 0.0)
+    assert np.shape(gw) == (3,) and np.ndim(gb) == 0
+
+def test_it_matches_nudging_at_the_start():
+    gw, gb = gradient(np.zeros(3), 0.0)
+    nw, nb = nudged(np.zeros(3), 0.0)
+    assert np.allclose(gw, nw, atol=1e-8) and abs(gb - nb) < 1e-8
+
+def test_it_matches_nudging_anywhere():
+    rng = np.random.default_rng(1)
+    for _ in range(5):
+        w, b = rng.normal(size=3), rng.normal()
+        gw, gb = gradient(w, b)
+        nw, nb = nudged(w, b)
+        assert np.allclose(gw, nw, atol=1e-8) and abs(gb - nb) < 1e-8
+```
+
+```python solution=gradient
+import numpy as np
+from neuron import X, y, predict
+
+def gradient(w, b):
+    """dL/dw and dL/db, for L = mean((s - y)**2) and s = sigmoid(X @ w + b)."""
+    s = predict(w, b)
+    g = 2 / len(y) * (s - y) * s * (1 - s)   # dL/dz, one number per example
+    return X.T @ g, np.sum(g)                # dL/dw (3 numbers), dL/db (one)
+
+if __name__ == "__main__":
+    print(gradient(np.zeros(3), 0.0))
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-2).

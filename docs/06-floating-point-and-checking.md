@@ -347,6 +347,68 @@ Both gradients agree with central differences to better than 1e-9. A gradient
 it. (The score is small in absolute terms because `max_rel_err` compares
 absolutely below 1, and these slopes are about 0.035.)
 
+## Fill in the code
+
+The gradient check of this chapter: complete `numeric`, which nudges one
+entry at a time up and down by h and takes the slope between the two runs.
+The checks hold it to the tape's exact gradient, and to the accuracy that
+only a central difference reaches.
+
+```python exercise=numeric file=mine/ex_numeric.py
+import numpy as np
+from mytape import run
+
+def numeric(tape, loss, env, name, h=1e-5):
+    """d loss / d env[name], entry by entry, by central differences."""
+    x, out = env[name], np.empty_like(env[name])
+    for k in range(x.size):
+        step = np.zeros_like(x)
+        step.flat[k] = h
+        up = ___                              # the loss with entry k nudged up by h
+        down = ___                            # ... and down by h
+        out.flat[k] = ___
+    return out
+```
+
+```python check=numeric
+import numpy as np
+import neuron as n
+from mygrad import grad
+from mytape import build, run
+from ex_numeric import numeric
+
+t, loss, w, b = build(len(n.y))
+dw, db = grad(t, loss, [w, b])
+env = {"X": n.X, "y": n.y, "w": np.full(3, 2.0), "b": np.array(-3.0)}
+exact = run(t, env)[dw]
+
+def test_it_has_the_shape_of_w():
+    assert numeric(t, loss, env, "w").shape == (3,)
+
+def test_it_agrees_with_the_tape_at_h_1e_5():
+    assert np.abs(numeric(t, loss, env, "w", 1e-5) - exact).max() < 1e-9
+
+def test_it_is_a_central_difference():
+    # A one-sided difference is off by about h; a central one by about h squared.
+    assert np.abs(numeric(t, loss, env, "w", 1e-3) - exact).max() < 1e-7
+```
+
+```python solution=numeric
+import numpy as np
+from mytape import run
+
+def numeric(tape, loss, env, name, h=1e-5):
+    """d loss / d env[name], entry by entry, by central differences."""
+    x, out = env[name], np.empty_like(env[name])
+    for k in range(x.size):
+        step = np.zeros_like(x)
+        step.flat[k] = h
+        up = run(tape, {**env, name: x + step})[loss]      # the loss with entry k nudged up by h
+        down = run(tape, {**env, name: x - step})[loss]    # ... and down by h
+        out.flat[k] = (up - down) / (2 * h)
+    return out
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-6).

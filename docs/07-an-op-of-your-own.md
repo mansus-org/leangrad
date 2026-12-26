@@ -310,6 +310,71 @@ data. What the engine can't do yet is go fast: `cpu.py` is one processor working
 through one node at a time, while a GPU has thousands of lanes that could share
 the work. Part II hands it to them.
 
+## Fill in the code
+
+A new operation, tanh, from first principles: its value from `exp` alone,
+written so that no input overflows, and its vector-Jacobian product from its
+output s, as `tanh_back` is in the engine. The checks compare with numpy's
+tanh, try inputs of ±1000, and nudge.
+
+```python exercise=tanh file=mine/ex_tanh.py
+import numpy as np
+
+def tanh(x):
+    """tanh, entry by entry, from exp alone: with e = exp(-2|x|), which never
+    overflows, tanh(x) = sign(x) (1 - e) / (1 + e)."""
+    e = ___
+    return ___
+
+def tanh_back(s, g):
+    """The VJP of tanh from its output s = tanh(x): g times ds/dx, written with s."""
+    return ___
+
+if __name__ == "__main__":
+    x = np.array([-1000.0, -2.0, 0.0, 0.5, 1000.0])
+    print(tanh(x), np.tanh(x))
+```
+
+```python check=tanh
+import numpy as np
+from ex_tanh import tanh, tanh_back
+
+x = np.linspace(-6, 6, 101)
+
+def test_it_matches_numpy():
+    assert np.allclose(tanh(x), np.tanh(x), atol=1e-15)
+
+def test_large_inputs_do_not_overflow():
+    with np.errstate(over="raise", invalid="raise"):
+        assert np.array_equal(tanh(np.array([-1000.0, 1000.0])), [-1.0, 1.0])
+
+def test_the_vjp_matches_nudging():
+    g, h = np.cos(x), 1e-6
+    assert np.allclose(tanh_back(np.tanh(x), g), g * (np.tanh(x + h) - np.tanh(x - h)) / (2 * h), atol=1e-8)
+
+def test_the_vjp_needs_only_the_output():
+    s = np.array([-0.5, 0.0, 0.9])
+    assert np.allclose(tanh_back(s, np.ones(3)), [0.75, 1.0, 0.19])
+```
+
+```python solution=tanh
+import numpy as np
+
+def tanh(x):
+    """tanh, entry by entry, from exp alone: with e = exp(-2|x|), which never
+    overflows, tanh(x) = sign(x) (1 - e) / (1 + e)."""
+    e = np.exp(-2 * np.abs(x))
+    return np.sign(x) * (1 - e) / (1 + e)
+
+def tanh_back(s, g):
+    """The VJP of tanh from its output s = tanh(x): g times ds/dx, written with s."""
+    return g * (1 - s * s)
+
+if __name__ == "__main__":
+    x = np.array([-1000.0, -2.0, 0.0, 0.5, 1000.0])
+    print(tanh(x), np.tanh(x))
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-7).

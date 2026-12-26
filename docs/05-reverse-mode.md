@@ -319,6 +319,100 @@ until the backward pass gets round to it. In LLM training these
 **activations** dominate memory, which is why chapter 26 trades them for
 recomputation (activation checkpointing).
 
+## Fill in the code
+
+Reverse mode, as `mine/mygrad.py` writes it, with three vector-Jacobian
+products to fill in: what a `mul`, a `sigmoid` and a `matvec` node pass back
+to their arguments. Each one is new nodes on the tape (`t.mul`, `t.sub`,
+`t.mattvec`, ...), not numbers. The checks compare the tape's gradient with
+the formula of chapter 2.
+
+```python exercise=grad file=mine/ex_grad.py
+from mytape import build, run
+
+def grad(t, loss, params):
+    adj = {loss: t.fill(1.0)}                 # d loss / d loss = 1
+
+    def give(a, g):                           # a gradient reaches node a
+        adj[a] = t.add(adj[a], g) if a in adj else g
+
+    for i in range(loss, -1, -1):             # from the loss back to the start
+        if i not in adj:
+            continue
+        op, a, extra = t.nodes[i]
+        g = adj[i]
+        match op:
+            case "add":     give(a[0], g); give(a[1], g)
+            case "sub":     give(a[0], g); give(a[1], t.scale(-1.0, g))
+            case "mul":     give(a[0], ___); give(a[1], ___)
+            case "scale":   give(a[0], t.scale(extra, g))
+            case "sigmoid": give(a[0], ___)   # node i holds s = sigmoid(x); ds/dx = s - s*s
+            case "matvec":  give(a[1], ___)   # z = A x: dL/dx = Aᵀ g
+            case "expand":  give(a[0], t.sum(g))
+            case "sum":     give(a[0], g)
+    return [adj[p] for p in params]
+```
+
+```python check=grad
+import numpy as np
+import neuron as n
+from descend import gradient
+from mytape import Tape, build, run
+from ex_grad import grad
+
+def tape_gradient(w, b):
+    t, loss, wn, bn = build(len(n.y))
+    dw, db = grad(t, loss, [wn, bn])
+    vals = run(t, {"X": n.X, "y": n.y, "w": w, "b": b})
+    return vals[dw], vals[db]
+
+def test_mul_on_its_own():
+    t = Tape()
+    x, y = t.leaf("x"), t.leaf("y")
+    dx, dy = grad(t, t.mul(x, y), [x, y])
+    vals = run(t, {"x": 3.0, "y": -2.0})
+    assert vals[dx] == -2.0 and vals[dy] == 3.0
+
+def test_the_perceptron_matches_the_formula_at_the_start():
+    gw, gb = tape_gradient(np.zeros(3), 0.0)
+    fw, fb = gradient(np.zeros(3), 0.0)
+    assert np.allclose(gw, fw) and np.isclose(gb, fb)
+
+def test_the_perceptron_matches_the_formula_anywhere():
+    rng = np.random.default_rng(2)
+    for _ in range(4):
+        w, b = rng.normal(size=3), rng.normal()
+        gw, gb = tape_gradient(w, b)
+        fw, fb = gradient(w, b)
+        assert np.allclose(gw, fw) and np.isclose(gb, fb)
+```
+
+```python solution=grad
+from mytape import build, run
+
+def grad(t, loss, params):
+    adj = {loss: t.fill(1.0)}                 # d loss / d loss = 1
+
+    def give(a, g):                           # a gradient reaches node a
+        adj[a] = t.add(adj[a], g) if a in adj else g
+
+    for i in range(loss, -1, -1):             # from the loss back to the start
+        if i not in adj:
+            continue
+        op, a, extra = t.nodes[i]
+        g = adj[i]
+        match op:
+            case "add":     give(a[0], g); give(a[1], g)
+            case "sub":     give(a[0], g); give(a[1], t.scale(-1.0, g))
+            case "mul":     give(a[0], t.mul(g, a[1])); give(a[1], t.mul(g, a[0]))
+            case "scale":   give(a[0], t.scale(extra, g))
+            case "sigmoid": give(a[0], t.mul(g, t.sub(i, t.mul(i, i))))   # node i holds s = sigmoid(x); ds/dx = s - s*s
+            case "matvec":  give(a[1], t.mattvec(a[0], g))   # z = A x: dL/dx = Aᵀ g
+            case "expand":  give(a[0], t.sum(g))
+            case "sum":     give(a[0], g)
+    return [adj[p] for p in params]
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-5).

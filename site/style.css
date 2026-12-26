@@ -83,6 +83,7 @@ ol > li::marker { font-weight: 700; }
 
 /* Code: the mono of the same family, framed when it is a block */
 code, pre, kbd { font-family: var(--mono); }
+.in-print { display: none; } /* exercises: the PDF and EPUB's wording (book.css shows it instead) */
 code { font-size: 0.9em; overflow-wrap: anywhere; -webkit-hyphens: manual; hyphens: manual; } /* a name is never hyphenated */
 :is(p, li, td, dd, figcaption, blockquote) code:not(pre code) { font-weight: 500; } /* in the text: a shade heavier than it */
 pre {

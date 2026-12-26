@@ -232,6 +232,72 @@ loss 2.71 nats: perplexity 15.0, 3.91 bits per character
 
 `E[ids]` gives the same rows as the one-hot product, without multiplying by all those zeros. Near 1000, `exp` overflows to infinity, and infinity over infinity is `nan`; after subtracting the largest logit the probabilities are ordinary numbers. The last two lines are perplexities: guessing among 164 characters has a perplexity of 164, and the 2.71 nats of chapter 20 is 15, or 3.91 bits per character.
 
+## Fill in the code
+
+The step byte-pair encoding repeats: `merge` replaces every adjacent
+occurrence of a pair by one longer token, left to right, as in
+`mine/bpe.py`. The checks try overlapping pairs ("aaa"), and learn the
+chapter's merges again with your `merge`.
+
+```python exercise=merge file=mine/ex_merge.py
+def merge(tokens, pair):
+    """Replace every occurrence of the adjacent `pair` by one longer token, left to right."""
+    out, i = [], 0
+    while i < len(tokens):
+        if ___:                               # tokens i and i + 1 are the pair
+            out.append(___)
+            i += 2
+        else:
+            out.append(tokens[i])
+            i += ___
+    return out
+
+if __name__ == "__main__":
+    print(merge(list("the tape"), ("t", "h")))
+```
+
+```python check=merge
+from collections import Counter
+from ex_merge import merge
+
+def test_a_pair_becomes_one_token():
+    assert merge(list("the tape"), ("t", "h")) == ["th", "e", " ", "t", "a", "p", "e"]
+
+def test_overlapping_pairs_merge_left_to_right():
+    assert merge(list("aaa"), ("a", "a")) == ["aa", "a"]
+    assert merge(list("aaaa"), ("a", "a")) == ["aa", "aa"]
+
+def test_nothing_changes_without_the_pair():
+    assert merge(list("data"), ("x", "y")) == list("data")
+
+def test_the_text_is_kept():
+    text = "the tape is data and the data is on the tape "
+    tokens = list(text)
+    for _ in range(10):
+        pair, count = Counter(zip(tokens, tokens[1:])).most_common(1)[0]
+        if count == 1:
+            break
+        tokens = merge(tokens, pair)
+    assert "".join(tokens) == text and len(tokens) < len(text) - 10
+```
+
+```python solution=merge
+def merge(tokens, pair):
+    """Replace every occurrence of the adjacent `pair` by one longer token, left to right."""
+    out, i = [], 0
+    while i < len(tokens):
+        if tuple(tokens[i:i + 2]) == pair:   # tokens i and i + 1 are the pair
+            out.append(tokens[i] + tokens[i + 1])
+            i += 2
+        else:
+            out.append(tokens[i])
+            i += 1
+    return out
+
+if __name__ == "__main__":
+    print(merge(list("the tape"), ("t", "h")))
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-18).

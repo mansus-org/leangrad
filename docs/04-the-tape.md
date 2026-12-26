@@ -240,6 +240,101 @@ Everything after this chapter is a function from tapes to tapes, or from tapes
 to GPU work. The first is the backward pass of chapter 5, which reads the tape
 you just built and appends to it the nodes that compute the gradient.
 
+## Fill in the code
+
+The interpreter of `mine/mytape.py`, with four of its lines missing: the
+value of a `sub`, `mul`, `sigmoid` and `matvec` node from the values of its
+arguments. The checks run small tapes, then the perceptron's, against the
+book's `run`.
+
+```python exercise=run file=mine/ex_run.py
+import numpy as np
+from mytape import Tape
+
+def run(tape, env):
+    """Every node's value, in order: node i's value is vals[i]."""
+    vals = []
+    for op, args, extra in tape.nodes:
+        a = [vals[i] for i in args]           # the values of the node's arguments
+        match op:
+            case "leaf":    v = np.asarray(env[extra])
+            case "fill":    v = np.asarray(extra)
+            case "add":     v = a[0] + a[1]
+            case "sub":     v = ___
+            case "mul":     v = ___
+            case "scale":   v = extra * a[0]
+            case "sigmoid": v = ___
+            case "matvec":  v = ___
+            case "mattvec": v = a[0].T @ a[1]
+            case "sum":     v = np.sum(a[0])
+            case "expand":  v = np.full(extra, a[0])
+        vals.append(v)
+    return vals
+
+if __name__ == "__main__":
+    t = Tape()
+    x, y = t.leaf("x"), t.leaf("y")
+    out = t.sigmoid(t.sub(t.mul(x, y), t.fill(1.0)))
+    print(run(t, {"x": 2.0, "y": 3.0})[out])        # sigmoid(2·3 - 1) = 0.9933
+```
+
+```python check=run
+import numpy as np
+import mytape
+import neuron as n
+from ex_run import run
+
+def test_a_small_tape():
+    t = mytape.Tape()
+    x, y = t.leaf("x"), t.leaf("y")
+    out = t.sigmoid(t.sub(t.mul(x, y), t.fill(1.0)))
+    assert abs(run(t, {"x": 2.0, "y": 3.0})[out] - 1 / (1 + np.exp(-5.0))) < 1e-12
+
+def test_matvec():
+    t = mytape.Tape()
+    A, x = t.leaf("A"), t.leaf("x")
+    out = t.matvec(A, x)
+    A_, x_ = np.arange(6.0).reshape(2, 3), np.array([1.0, -1.0, 2.0])
+    assert np.allclose(run(t, {"A": A_, "x": x_})[out], A_ @ x_)
+
+def test_the_perceptrons_tape_gives_the_books_values():
+    t, loss, w, b = mytape.build(len(n.y))
+    env = {"X": n.X, "y": n.y, "w": n.w_rule / 10, "b": n.b_rule / 10}
+    for mine, book in zip(run(t, env), mytape.run(t, env)):
+        assert np.allclose(mine, book)
+```
+
+```python solution=run
+import numpy as np
+from mytape import Tape
+
+def run(tape, env):
+    """Every node's value, in order: node i's value is vals[i]."""
+    vals = []
+    for op, args, extra in tape.nodes:
+        a = [vals[i] for i in args]           # the values of the node's arguments
+        match op:
+            case "leaf":    v = np.asarray(env[extra])
+            case "fill":    v = np.asarray(extra)
+            case "add":     v = a[0] + a[1]
+            case "sub":     v = a[0] - a[1]
+            case "mul":     v = a[0] * a[1]
+            case "scale":   v = extra * a[0]
+            case "sigmoid": v = 1 / (1 + np.exp(-a[0]))
+            case "matvec":  v = a[0] @ a[1]
+            case "mattvec": v = a[0].T @ a[1]
+            case "sum":     v = np.sum(a[0])
+            case "expand":  v = np.full(extra, a[0])
+        vals.append(v)
+    return vals
+
+if __name__ == "__main__":
+    t = Tape()
+    x, y = t.leaf("x"), t.leaf("y")
+    out = t.sigmoid(t.sub(t.mul(x, y), t.fill(1.0)))
+    print(run(t, {"x": 2.0, "y": 3.0})[out])        # sigmoid(2·3 - 1) = 0.9933
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-4).

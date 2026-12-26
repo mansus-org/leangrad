@@ -385,6 +385,80 @@ weights must sit in memory, but each token uses only about 3B, so its arithmetic
 per token is that of a 3B model while what it knows is that of a much bigger
 one. Chapter 24 builds the router.
 
+## Fill in the code
+
+Choosing the next token, as `mine/topk.py` does: greedy at temperature 0;
+otherwise a draw from the softmax of logits divided by the temperature,
+among the top k only if k is given. The checks draw many times with a fixed
+seed and count.
+
+```python exercise=topk file=mine/ex_topk.py
+import numpy as np
+
+def sample(logits, temperature, rng, top_k=None):
+    """One token: the most likely at temperature 0; else drawn from
+    softmax(logits / temperature), among the top_k most likely if top_k is given."""
+    if temperature == 0:
+        return ___
+    z = ___
+    if top_k is not None:
+        kth = ___                             # the smallest logit that survives
+        z = np.where(z < kth, -np.inf, z)     # e^(-inf) = 0: never chosen
+    p = np.exp(z - z.max())
+    return int(rng.choice(len(p), p=p / p.sum()))
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    logits = np.log(np.array([0.5, 0.3, 0.15, 0.05]))
+    print([sample(logits, 1.0, rng) for _ in range(20)])
+```
+
+```python check=topk
+import numpy as np
+from ex_topk import sample
+
+logits = np.log(np.array([0.5, 0.3, 0.15, 0.05]))
+
+def draws(temperature, top_k=None, n=20000):
+    rng = np.random.default_rng(0)
+    return np.bincount([sample(logits, temperature, rng, top_k) for _ in range(n)], minlength=4) / n
+
+def test_temperature_0_is_greedy():
+    rng = np.random.default_rng(0)
+    assert all(sample(logits[::-1], 0, rng) == 3 for _ in range(10))
+
+def test_temperature_1_draws_by_the_probabilities():
+    assert np.allclose(draws(1.0), [0.5, 0.3, 0.15, 0.05], atol=0.015)
+
+def test_a_low_temperature_sharpens():
+    assert draws(0.25)[0] > 0.85
+
+def test_top_k_keeps_only_the_k_most_likely():
+    share = draws(1.0, top_k=2)
+    assert share[2] == share[3] == 0 and np.isclose(share[0], 0.5 / 0.8, atol=0.015)
+```
+
+```python solution=topk
+import numpy as np
+
+def sample(logits, temperature, rng, top_k=None):
+    """One token: the most likely at temperature 0; else drawn from
+    softmax(logits / temperature), among the top_k most likely if top_k is given."""
+    if temperature == 0:
+        return int(np.argmax(logits))
+    z = logits / temperature
+    if top_k is not None:
+        kth = np.sort(z)[-top_k]              # the smallest logit that survives
+        z = np.where(z < kth, -np.inf, z)     # e^(-inf) = 0: never chosen
+    p = np.exp(z - z.max())
+    return int(rng.choice(len(p), p=p / p.sum()))
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    logits = np.log(np.array([0.5, 0.3, 0.15, 0.05]))
+    print([sample(logits, 1.0, rng) for _ in range(20)])
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-22).

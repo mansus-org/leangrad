@@ -44,4 +44,8 @@ th { border-bottom: 1.5px solid #141414; }
 .hl .si { font-style: normal; }
 p code, li code, td code, dd code, figcaption code { font-weight: 500; }
 pre code { font-weight: 400; }
+/* Exercises: a frame around the code to complete; the website's wording and answer left out. */
+.exercise { border: 2px solid #141414; padding: 0.6em 0.8em 0; margin: 1em 0 0.6em; }
+.on-web, template, .exercise-answer { display: none; }
+.exercise-label { font-weight: 700; margin: 0.4em 0 0.3em; }
 li::marker { font-family: Signs; }
