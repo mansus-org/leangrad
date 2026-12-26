@@ -87,17 +87,69 @@ def key_src(key: str) -> str:
     return f' data-src="site/text.toml" data-key="{key}"' if EDIT else ""
 
 
+def aligned_comments(spans: str) -> str:
+    """Comments go to the text face (style.css), except one whose own spaces
+    line things up (two or more inside it): it stays in the mono, or its
+    columns would fall apart."""
+    def one(m: re.Match) -> str:
+        aligned = " aligned" if re.search(r"\S {2,}\S", html.unescape(m.group(2))) else ""
+        return f'<span class="{m.group(1)}{aligned}">{m.group(2)}</span>'
+    return re.sub(r'<span class="(c|c1|cm|cs|cd)">(.*?)</span>', one, spans, flags=re.S)
+
+
+COMMAND = re.compile(r"(?:\$ )?(?:cd|uv|lake|nix-shell|nix-build|nix|python3?|git|make|pip|curl|export)\b|(?:\$ )?\./")
+
+
+def shell(code: str) -> str | None:
+    """A shell block as spans, or None if it isn't one: a session ("$ " lines,
+    each followed by its output) or commands one to a line. A command is
+    bold, its prompt apart, and a "# comment" is a comment like Python's."""
+    lines = code.rstrip("\n").split("\n")
+    session = lines[0].startswith("$ ")
+    if not session and not all(not ln.strip() or COMMAND.match(ln) or ln.lstrip().startswith("#") for ln in lines):
+        return None
+    out = []
+    for line in lines:
+        if session and not line.startswith("$ "):
+            out.append(f'<span class="go">{html.escape(line)}</span>' if line else "")
+            continue
+        prompt = line.startswith("$ ")
+        line = line[2:] if prompt else line
+        hash_ = re.search(r"(?:^|\s)#", line)
+        command, comment = (line[:hash_.start()], line[hash_.start():]) if hash_ else (line, "")
+        lead = len(comment) - len(comment.lstrip())
+        out.append(('<span class="gp">$ </span>' if prompt else "") +
+                   (f'<span class="cmd">{html.escape(command)}</span>' if command.strip() else html.escape(command)) +
+                   html.escape(comment[:lead]) + (f'<span class="c1">{html.escape(comment[lead:])}</span>' if comment else ""))
+    return aligned_comments("\n".join(out) + "\n")
+
+
 def highlight_block(code: str, language: str, _attrs: str) -> str:
-    """Colour a ``` block that names its language; "" leaves it plain."""
+    """Colour a ``` block that names its language, or a shell block (a "$ "
+    session, or commands) that names none; "" leaves it plain."""
+    if language in ("", "sh", "bash", "shell", "console") and (spans := shell(code)) is not None:
+        return f'<pre class="hl" data-lang="Shell"><code>{spans}</code></pre>\n'
     lexer, label = {"python": ("python", "Python"), "pycon": ("pycon", "Python session"), "lean": ("lean4", "Lean"),
                     "glsl": ("glsl", "GLSL"), "nix": ("nix", "Nix"), "c": ("c", "C")}.get(language, (None, ""))
     if lexer is None:
         return ""
-    spans = highlight(code, get_lexer_by_name(lexer, stripnl=False), HtmlFormatter(nowrap=True))
+    spans = aligned_comments(highlight(code, get_lexer_by_name(lexer, stripnl=False), HtmlFormatter(nowrap=True)))
     return f'<pre class="hl" data-lang="{label}"><code>{spans}</code></pre>\n'
 
 
 md = MarkdownIt("commonmark", {"highlight": highlight_block}).enable("table")
+
+
+def code_block(self, tokens, idx, options, env) -> str:
+    """An indented block (no ``` to name a language): a shell block is
+    coloured as a fenced one would be, anything else is left plain."""
+    code = tokens[idx].content
+    if (spans := shell(code)) is not None:
+        return f'<pre class="hl" data-lang="Shell"><code>{spans}</code></pre>\n'
+    return f"<pre><code>{html.escape(code)}</code></pre>\n"
+
+
+md.add_render_rule("code_block", code_block)
 
 
 # ---------------------------------------------------------------- the code
@@ -649,7 +701,7 @@ def code_page(path: str, site: Site) -> str:
     else:
         lexer = get_lexer_by_name(NAMED.get(name) or LANGUAGE.get(Path(name).suffix, "text"), stripnl=False)
         formatter = HtmlFormatter(linenos="table", lineanchors="L", anchorlinenos=True, cssclass="hl", wrapcode=True)
-        code = highlight(source, lexer, formatter)
+        code = aligned_comments(highlight(source, lexer, formatter))
         # Line numbers link to their line, but stay out of the tab order:
         # tabbing through hundreds of them would bury the rest of the page.
         code = code.replace('<a href="#L-', '<a tabindex="-1" href="#L-')
