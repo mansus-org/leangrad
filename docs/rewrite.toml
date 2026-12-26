@@ -1,0 +1,7 @@
+# The rewrite of the book, section by section. The book editor keeps this
+# file: commit it with the text, so the progress travels with it.
+# baseline: the version the rewrite started from, shown beside your text.
+# done: per chapter, the sections marked done ("" is the opening).
+baseline = "838d945414fec825716650d229c34877277dc167"
+
+[done]

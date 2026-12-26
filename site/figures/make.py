@@ -2,7 +2,11 @@
 
     cd python && uv run ../site/figures/make.py [name ...]
 
-With names, only those figures are drawn.
+With names, only those figures are drawn. Every figure is a Python function
+that returns SVG: here, in diagrams.py, or in a part*.py module (one per part
+of the book, every part*.py found is drawn). A marker in a chapter places it:
+<!-- figure: name | caption -->. The book editor (mansus-org/books) edits, moves
+and starts figures from the page.
 
 Data figures are drawn here from measurements and real model outputs: every
 measured number below names the program that measured it, and the rest are
@@ -14,6 +18,7 @@ the light and dark themes; tones are dither patterns defined inside the figure.
 
 from __future__ import annotations
 
+import importlib
 import math
 import sys
 from pathlib import Path
@@ -26,9 +31,6 @@ sys.path.insert(0, str(ROOT / "python" / "src"))
 sys.path.insert(0, str(HERE))
 
 from diagrams import DIAGRAMS, tone_level, tone_pattern  # noqa: E402
-from part1 import FIGURES as PART1  # noqa: E402
-from part2 import FIGURES as PART2  # noqa: E402
-from part3 import FIGURES as PART3  # noqa: E402
 
 # Measured on the Radeon 8060S (the book says how to rerun each).
 PERCEPTRON_MS = {"fused": 2.61, "unfused": 5.60}  # python/bench/perceptron.py, one step
@@ -429,14 +431,21 @@ def bits():
     return svg(width, height, "Accuracy against bits per weight for three trained tasks and an unseen one", "".join(out))
 
 
+def figures() -> dict:
+    """Every figure of the book: its name, and the function that draws it."""
+    found = {"descent": descent, "roofline": roofline, "gemm-speed": gemm, "schedule": schedule,
+             "levels": levels, "attention": attention, "read-cost": read_cost,
+             "expert-load": expert_load, "gain": gain, "bands": bands, "bits": bits} | DIAGRAMS
+    for path in sorted(HERE.glob("part*.py")):
+        found |= importlib.import_module(path.stem).FIGURES
+    return found
+
+
 def main() -> int:
-    figures = {"descent": descent, "roofline": roofline, "gemm-speed": gemm, "schedule": schedule,
-               "levels": levels, "attention": attention, "read-cost": read_cost,
-               "expert-load": expert_load, "gain": gain, "bands": bands, "bits": bits} | DIAGRAMS
-    figures |= PART1 | PART2 | PART3
-    chosen = sys.argv[1:] or list(figures)
+    every = figures()
+    chosen = sys.argv[1:] or list(every)
     for name in chosen:
-        (HERE / f"{name}.svg").write_text(figures[name]())
+        (HERE / f"{name}.svg").write_text(every[name]())
     print(f"site/figures: {len(chosen)} figures")
     return 0
 

@@ -2,8 +2,9 @@
 
 The website is the main document of this project: the book and every
 source file, readable without the repository. Live at
-**https://leangrad.mansus.org**. It is generated from `docs/` and from the
-code itself, so it always matches both.
+**https://leangrad.mansus.org**. It is generated from `docs/`, from the few
+strings in `site/text.toml` and from the code itself, so it always matches
+them.
 
 ```sh
 cd python
@@ -11,6 +12,27 @@ uv run ../site/figures/make.py           # redraw the figures (CPU only)
 uv run --group site ../site/build.py     # write site/public/
 python3 -m http.server 8765 --bind 127.0.0.1 --directory ../site/public   # then open http://127.0.0.1:8765
 ```
+
+## Editing the book
+
+The book is edited with **the book editor**, [mansus-org/books](https://github.com/mansus-org/books):
+on the page, section by section beside the original, with its figures, and
+online with sign-in; every change is a draft until someone commits the book's
+drafts to `main`. This repository is a book to it through `book.toml` at the
+root: where the chapters, the introduction, the strings, the progress
+(`docs/rewrite.toml`) and the figures are, and two commands:
+
+```sh
+cd python
+uv run --group site ../site/build.py --edit --no-books --out <folder>   # the site, every text marked for editing
+uv run ../site/figures/make.py <name> ...                                # figures redrawn by name
+```
+
+In the `--edit` build every text names the file and lines it comes from
+(`data-src`, `data-lines`; `data-key` for a string of `site/text.toml`;
+`data-figure` for a figure), and every page refers to `edit.css` and `edit.js`,
+which the editor serves; the published site has none of it.
+`python/tests/test_edit.py` checks that every line of every chapter is marked.
 
 What `site/public/` holds:
 
@@ -27,12 +49,13 @@ The sources here:
 |---|---|
 | `DESIGN.md` | the look, and the reason for each choice |
 | `build.py` | the generator: turns each chapter into a view, renders Markdown (markdown-it-py) and code (Pygments), links file names to code pages and chapter numbers to their views, places the figures |
+| `text.toml` | the strings around the text: the book's title and subtitle, buttons, navigation, view titles, the footer |
 | `ebook.py` | the PDF (WeasyPrint) and the EPUB, from the sections `build.py` renders |
 | `book.css`, `print.css` | the styles of both, and those of paper only |
 | `fonts/` | the fonts both embed, from google/fonts and dejavu-fonts, with their licences |
 | `style.css` | the styles; the two inks are tokens on `:root`, swapped for the dark theme |
-| `app.js` | the theme switch, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
-| `figures/make.py` | draws the data figures from measurements and real outputs |
+| `app.js` | the menu and the theme, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
+| `figures/make.py` | draws every figure (`make.py [name ...]`); its own are the data figures, from measurements and real outputs |
 | `figures/diagrams.py` | draws the conceptual diagrams |
 | `figures/part1.py` to `part3.py` | draw what the programs you type compute, by part |
 | `figures/programs.py` | reads those programs out of `docs/`, for the figures and for `python/tests/test_programs.py` |

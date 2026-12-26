@@ -19,6 +19,7 @@ from __future__ import annotations
 import html
 import io
 import re
+import tomllib
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -31,9 +32,8 @@ from fontTools.varLib import instancer
 
 SITE = Path(__file__).resolve().parent
 SITE_URL = "https://leangrad.mansus.org"
-TITLE = "The LeanGrad Book"
-SUBTITLE = "Machine learning and GPU computing, from first principles"
-AUTHOR = "The LeanGrad authors"
+_BOOK = tomllib.loads((SITE / "text.toml").read_text())["book"]  # the strings around the text: site/text.toml
+TITLE, SUBTITLE, AUTHOR = _BOOK["title"], _BOOK["subtitle"], _BOOK["author"]
 BOOK_ID = "https://leangrad.mansus.org/leangrad.epub"
 
 # (CSS family, weight, style, file, where to pin the variable font's axes)
