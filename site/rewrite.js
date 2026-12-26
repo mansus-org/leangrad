@@ -96,7 +96,6 @@
       $("section-title").textContent = d.heading;
       $("done").checked = d.done;
       $("new-ref").textContent = "docs/" + d.file + ":" + d.lines;
-      $("old-title").textContent = against === "original" ? "The original" : "The last commit";
       $("old-ref").textContent = d.old.found ? d.old.ref : "";
       note("");
       drawChapter();

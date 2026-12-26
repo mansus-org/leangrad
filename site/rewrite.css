@@ -3,13 +3,12 @@
 :root { --half: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) 0 0 / 4px 4px; }
 
 body.rw { font-size: 1.0625rem; }
-.rw-top { position: sticky; top: 0; z-index: 5; background: var(--paper); gap: 24px; flex-wrap: wrap; }
-.rw-book { display: flex; align-items: center; gap: 10px; min-width: 260px; flex: 1; max-width: 520px; }
+.rw .menu > summary { position: absolute; }  /* a tool page: the button scrolls away, never over the two sides */
+.rw .masthead { position: relative; }
+.rw-book { display: flex; align-items: center; gap: 10px; margin: 0 6px 16px; }
 .rw-label { font-weight: 700; font-size: 0.9375rem; white-space: nowrap; }
 .rw-pct { font: 700 0.875rem/1 var(--text); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
-.rw-against { font-size: 0.9375rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.rw-against select { font: inherit; font-weight: 420; color: var(--ink); background: var(--paper); border: 1px solid var(--ink); padding: 4px 6px; }
-.rw-back { font-weight: 700; font-size: 0.9375rem; }
+#against { font: 700 1rem/1.2 var(--text); color: var(--ink); background: var(--paper); border: 1px solid var(--ink); padding: 4px 6px; }
 
 /* Bars */
 .rw-bar { position: relative; display: flex; flex: 1; height: 12px; border: 1px solid var(--ink); background: var(--paper); overflow: hidden; }
@@ -26,7 +25,7 @@ body.rw { font-size: 1.0625rem; }
 
 /* Layout: chapters on the left, the section on the right */
 .rw-layout { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 32px; padding: 0 var(--pad) 48px; }
-.rw-chapters { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 88px); overflow-y: auto; padding-top: 24px; }
+.rw-chapters { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; padding-top: 24px; }
 .rw-chapters ol { list-style: none; margin: 0; padding: 0; }
 .rw-chapters a { display: grid; grid-template-columns: 2ch minmax(0, 1fr) 3.5rem 3ch; align-items: center; gap: 8px;
                  padding: 5px 6px; text-decoration: none; font-size: 0.875rem; line-height: 1.25; }

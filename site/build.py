@@ -57,6 +57,7 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,300
 FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
 
 TEXT: dict[str, dict[str, str]] = {}  # site/text.toml, read by build()
+MENU: list[tuple[int, str, str]] = []  # the chapters, for every page's menu: (number, title, part), set by build()
 EDIT = False  # the editor's build (site/edit.py): every text says where it comes from
 
 
@@ -544,17 +545,41 @@ def favicon() -> str:
             f'<path d="{cells(NABLA)}" fill="#141414"/></svg>\n')
 
 
+def menu(home: str) -> str:
+    """The menu's panel: the book's views, its chapters by part, and the theme."""
+    views = (("contents", "nav.book"), ("code", "nav.code"), ("glossary", "nav.glossary"),
+             ("answers", "contents.answers"), ("checked", "contents.checked"))
+    out = ['<ul class="menu-views">'] + [f'<li><a href="{home}#{v}"{key_src(k)}>{text(k)}</a></li>' for v, k in views]
+    out.append("</ul>")
+    part = None
+    for number, title, part_name in MENU:
+        if part_name != part:
+            out.append(("</ol>" if part is not None else "") + f'<p class="menu-part">{html.escape(part_name)}</p>'
+                       '<ol class="menu-chapters">')
+            part = part_name
+        out.append(f'<li><a href="{home}#ch-{number}"><span class="num">{number}</span>'
+                   f'<span class="t">{html.escape(title)}</span></a></li>')
+    out.append("</ol>" if MENU else "")
+    out.append(f'<div class="menu-theme" role="group" aria-labelledby="theme-label">'
+               f'<span id="theme-label"{key_src("nav.theme")}>{text("nav.theme")}</span>' +
+               "".join(f'<button type="button" data-mode="{m}" aria-pressed="{str(m == "system").lower()}"'
+                       f'{key_src("nav." + m)}>{text("nav." + m)}</button>' for m in ("system", "light", "dark")) +
+               "</div>")
+    return "".join(out)
+
+
 def header(depth: int) -> str:
+    """No bar: the sign and the wordmark open the page and scroll away with it;
+    the menu's button stays in the corner (site/DESIGN.md, "The top")."""
     home = "../" * depth + "index.html" if depth else ""
     return f"""<a class="skip" href="#main"{key_src("nav.skip")}>{text("nav.skip")}</a>
-<header class="chrome">
-<a class="wordmark" href="{home}#contents">leangrad</a>
-<nav aria-label="Site">
-<a href="{home}#contents"{key_src("nav.book")}>{text("nav.book")}</a>
-<a href="{home}#code"{key_src("nav.code")}>{text("nav.code")}</a>
-<a href="{home}#glossary"{key_src("nav.glossary")}>{text("nav.glossary")}</a>
-</nav>
-<button type="button" id="theme">Theme: system</button>
+<header class="masthead">
+<a class="wordmark" href="{home}#contents">{sign()}leangrad</a>
+<details class="menu">
+<summary><span class="menu-icon" aria-hidden="true"></span><span class="menu-open"{key_src("nav.menu")}>{text("nav.menu")}</span>\
+<span class="menu-close"{key_src("nav.close")}>{text("nav.close")}</span></summary>
+<nav class="menu-panel" aria-label="Site">{menu(home)}</nav>
+</details>
 </header>
 """
 
@@ -642,6 +667,7 @@ def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
         sys.exit(f"TWINS names files that don't exist: {missing_twins}")
     intro, after, parts = introduction()
     chapters = load_chapters(parts)
+    MENU[:] = [(c.number, c.title.split(". ", 1)[1], c.part) for c in chapters]
     views = [contents_html(intro, after, chapters, site)]
     # The PDF and the EPUB hold the same sections as the site, without the code.
     book = [ebook.Section("about", "About this book", render(f"{intro[0]}\n\n{after[0]}", site, None))]

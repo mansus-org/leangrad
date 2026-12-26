@@ -260,7 +260,7 @@ def handler(builder: Builder):
             if url.path == "/__edit/status":
                 return self.reply(200, {"nvim": os.path.exists(SOCKET), "socket": SOCKET, "error": builder.error})
             if url.path in ("/__rewrite", "/__rewrite/"):
-                page = (SITE / "rewrite.html").read_text().replace("{FONTS}", build.FONTS)
+                page = (SITE / "rewrite.html").read_text().replace("{FONTS}", build.FONTS).replace("{SIGN}", build.sign())
                 return self.send_file(page.encode(), "text/html; charset=utf-8")
             if url.path in ("/__rewrite/rewrite.js", "/__rewrite/rewrite.css"):
                 name = url.path.rsplit("/", 1)[1]

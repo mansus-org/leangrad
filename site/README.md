@@ -90,7 +90,7 @@ The sources here:
 | `book.css`, `print.css` | the styles of both, and those of paper only |
 | `fonts/` | the fonts both embed, from google/fonts and dejavu-fonts, with their licences |
 | `style.css` | the styles; the two inks are tokens on `:root`, swapped for the dark theme |
-| `app.js` | the theme switch, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
+| `app.js` | the menu and the theme, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
 | `figures/make.py` | draws the data figures from measurements and real outputs |
 | `figures/diagrams.py` | draws the conceptual diagrams |
 | `figures/part1.py` to `part3.py` | draw what the programs you type compute, by part |

@@ -84,8 +84,15 @@ signs Atkinson lacks.
 
 ## Layout
 
-- The chrome: the wordmark left, Book, Code and Glossary and the theme
-  button right, a 1 px rule under it, the width of the window.
+- The top: no bar. The sign and the wordmark open every page, and scroll
+  away with it. A square **Menu** button (2 px border) stays in the top right
+  corner; it opens a panel from the right, edged by a 2 px rule, with the
+  views (Book, Code, Glossary, Answers, Checking this book), every chapter by
+  part (the one shown in ink), and the theme as three buttons (System,
+  Light, Dark). It is a `<details>`, so it opens without script; with
+  script, Esc, a click outside it, or a link followed closes it. Until
+  December 2026 a bar held the wordmark, the sections and a "Theme:" button,
+  over a 1 px rule; reading wanted the space more than the bar's links.
 - One column, about 42rem wide, with 16px gutters on phones. Rhythm 1: every
   chapter has the same structure, on purpose, because a textbook should be
   predictable.

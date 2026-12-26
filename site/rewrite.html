@@ -11,17 +11,23 @@
 <link rel="stylesheet" href="/__rewrite/rewrite.css">
 </head>
 <body class="rw">
-<header class="chrome rw-top">
-<a class="wordmark" href="/#contents">leangrad</a>
+<header class="masthead">
+<a class="wordmark" href="/#contents">{SIGN}leangrad · rewrite</a>
+<details class="menu">
+<summary><span class="menu-icon" aria-hidden="true"></span><span class="menu-open">Menu</span><span class="menu-close">Close</span></summary>
+<nav class="menu-panel" aria-label="Site">
+<ul class="menu-views"><li><a id="back" href="/">Back to the book</a></li><li><a href="/#contents">Contents</a></li>
+<li><a href="/#code">Code</a></li><li><a href="/#glossary">Glossary</a></li></ul>
+<div class="menu-theme" role="group" aria-labelledby="theme-label"><span id="theme-label">Theme</span><button type="button" data-mode="system" aria-pressed="true">System</button><button type="button" data-mode="light" aria-pressed="false">Light</button><button type="button" data-mode="dark" aria-pressed="false">Dark</button></div>
+</nav>
+</details>
+</header>
+<div class="rw-layout">
+<nav class="rw-chapters" aria-label="Chapters">
 <div class="rw-book" title="Sections marked done, by words: the whole book">
 <span class="rw-label">The book</span><div class="rw-bar" id="book-bar"></div><span class="rw-pct" id="book-pct"></span>
 </div>
-<label class="rw-against">Beside your text
-<select id="against"><option value="original">the original</option><option value="previous">the last commit</option></select></label>
-<a class="rw-back" id="back" href="/">Back to the book</a>
-</header>
-<div class="rw-layout">
-<nav class="rw-chapters" aria-label="Chapters"><ol id="chapters"></ol></nav>
+<ol id="chapters"></ol></nav>
 <main class="rw-main" id="main" tabindex="-1">
 <div class="rw-head">
 <h1 class="rw-title"><span class="num" id="chapter-num"></span> <span id="chapter-title"></span></h1>
@@ -32,7 +38,7 @@
 <div class="rw-panes">
 <section class="rw-pane rw-old" aria-labelledby="old-title">
 <div class="rw-pane-head">
-<h3 id="old-title">The original</h3><span class="rw-ref" id="old-ref"></span>
+<h3 id="old-title"><select id="against" aria-label="Beside your text"><option value="original">The original</option><option value="previous">The last commit</option></select></h3><span class="rw-ref" id="old-ref"></span>
 <span class="rw-toggle" role="group" aria-label="Show"><button type="button" id="show-text" aria-pressed="true">Text</button><button type="button" id="show-changes" aria-pressed="false">Changes</button></span>
 </div>
 <div class="rw-old-body" id="old"></div>
@@ -60,6 +66,7 @@
 </nav>
 </main>
 </div>
+<script src="/app.js"></script>
 <script src="/__rewrite/rewrite.js"></script>
 </body>
 </html>

@@ -18,6 +18,12 @@ previous = "Previous"
 next = "Next"
 contents = "Contents"
 back = "Back"
+menu = "Menu"
+close = "Close"
+theme = "Theme"
+system = "System"
+light = "Light"
+dark = "Dark"
 
 [contents]
 start = "Start with chapter 1"
