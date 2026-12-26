@@ -160,7 +160,7 @@ z = option_logits(model, letters, prompts, counts)
 loss = torch.nn.functional.cross_entropy(z, labels)
 ```
 
-This is chapter 27's plain fine-tuning, shrunk to an answer one token long and a
+This is chapter 26's plain fine-tuning, shrunk to an answer one token long and a
 vocabulary of at most 14 letters. It is also a sensible loss for calibration:
 chapter 17 showed that the cross-entropy is lowest when the model's
 probabilities equal the true ones, so boasting costs something on every question
@@ -271,7 +271,7 @@ not our model with anyone's product.
 ## Limits and next steps
 
 A System One model has one pass to think. A problem that needs steps, such as
-chapter 28's, gives it nowhere to write them down; that is what "System Two"
+the maths problems of chapter 27, gives it nowhere to write them down; that is what "System Two"
 would be for. A practical design uses both: decide fast, and pass the question
 on when the probability is low. Exercise 6 has you plot that trade-off for this model.
 

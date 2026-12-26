@@ -10,8 +10,8 @@ Both hold the contents, the chapters, the answers, the glossary and how the
 book was checked. Links between chapters stay inside the book; links to source
 files go to the website. Book readers know neither the site's stylesheet nor
 CSS variables, so every drawing carries its own resolved styles, and both
-files embed the fonts in site/fonts/ (DejaVu for the mathematical signs that
-Atkinson Hyperlegible lacks).
+files embed the fonts in site/fonts/ (Anybody for the titles, DejaVu for the
+mathematical signs that Atkinson Hyperlegible lacks).
 """
 
 from __future__ import annotations
@@ -36,14 +36,15 @@ SUBTITLE = "Machine learning and GPU computing, from first principles"
 AUTHOR = "The LeanGrad authors"
 BOOK_ID = "https://leangrad.mansus.org/leangrad.epub"
 
-# (CSS family, weight, style, file, value of the variable font's weight axis)
+# (CSS family, weight, style, file, where to pin the variable font's axes)
 FONTS = [
-    ("Book", 400, "normal", "AtkinsonHyperlegibleNext.ttf", 400),
-    ("Book", 700, "normal", "AtkinsonHyperlegibleNext.ttf", 700),
-    ("Book", 400, "italic", "AtkinsonHyperlegibleNext-Italic.ttf", 400),
-    ("Code", 400, "normal", "AtkinsonHyperlegibleMono.ttf", 400),
-    ("Code", 700, "normal", "AtkinsonHyperlegibleMono.ttf", 700),
-    ("Code", 400, "italic", "AtkinsonHyperlegibleMono-Italic.ttf", 400),
+    ("Book", 400, "normal", "AtkinsonHyperlegibleNext.ttf", {"wght": 400}),
+    ("Book", 700, "normal", "AtkinsonHyperlegibleNext.ttf", {"wght": 700}),
+    ("Book", 400, "italic", "AtkinsonHyperlegibleNext-Italic.ttf", {"wght": 400}),
+    ("Code", 400, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 400}),
+    ("Code", 700, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 700}),
+    ("Code", 400, "italic", "AtkinsonHyperlegibleMono-Italic.ttf", {"wght": 400}),
+    ("Display", 900, "normal", "Anybody.ttf", {"wdth": 50, "wght": 900}),
     ("Signs", 400, "normal", "DejaVuSans.ttf", None),
     ("CodeSigns", 400, "normal", "DejaVuSansMono.ttf", None),
 ]
@@ -66,7 +67,7 @@ def fonts(text: str) -> dict[str, bytes]:
     for family, weight, style, file, axis in FONTS:
         font = TTFont(SITE / "fonts" / file)
         if axis:
-            font = instancer.instantiateVariableFont(font, {"wght": axis})
+            font = instancer.instantiateVariableFont(font, axis)
         cutter = subset.Subsetter(subset.Options(notdef_outline=True))
         cutter.populate(text=text)
         cutter.subset(font)
@@ -89,10 +90,11 @@ def font_faces(folder: str) -> str:
 
 def drawing_styles() -> str:
     """The `.fig` rules of style.css for use inside an SVG: without the prefix,
-    and with the light theme's values in place of the variables."""
+    and with the light theme's values in place of the variables, on white
+    paper like the pages."""
     css = (SITE / "style.css").read_text()
     values = dict(re.findall(r"--([\w-]+): ([^;]+);", css[css.index(":root {"):css.index("}")]))
-    values |= {"text": "Book, Signs, sans-serif", "mono": "Code, CodeSigns, monospace"}
+    values |= {"paper": "#ffffff", "text": "Book, Signs, sans-serif", "mono": "Code, CodeSigns, monospace"}
     rules = re.findall(r"^\.fig ((?:text|\.)[^{]*\{[^}]*\})$", css, re.MULTILINE)
     return re.sub(r"var\(--([\w-]+)\)", lambda m: values[m.group(1)], "\n".join(rules))
 
@@ -114,9 +116,24 @@ def ids(section: Section) -> set[str]:
     return {section.id, *re.findall(r' id="([^"]+)"', section.body)}
 
 
+def heading(s: Section) -> str:
+    """A section's title. A chapter's number stands apart, as on the website;
+    the running foot and the bookmarks read the whole title."""
+    number, dot, name = s.title.partition(". ")
+    title = html.escape(s.title)
+    if dot and number.isdigit():
+        return f'<h1 data-running="{title}"><span class="num">{number}</span> {html.escape(name)}</h1>'
+    return f'<h1 data-running="{title}">{title}</h1>'
+
+
+def cover(sign: str) -> str:
+    return (f'<section class="cover"><div class="sign">{sign}</div><h1>{TITLE}</h1><p class="lede">{SUBTITLE}</p>'
+            f'<p class="where"><a href="{SITE_URL}">{SITE_URL.removeprefix("https://")}</a></p></section>')
+
+
 # ---------------------------------------------------------------- PDF
 
-def pdf(sections: list[Section], files: dict[str, bytes], target: Path) -> int:
+def pdf(sections: list[Section], files: dict[str, bytes], sign: str, target: Path) -> int:
     from weasyprint import HTML
     from weasyprint.urls import URLFetcher, URLFetcherResponse
 
@@ -138,13 +155,13 @@ def pdf(sections: list[Section], files: dict[str, bytes], target: Path) -> int:
             toc.append(f"<h3>{html.escape(s.part)}</h3>")
         part = s.part or part
         toc.append(f'<p><a href="#{s.id}">{html.escape(s.title)}</a></p>')
-        body.append(f'<section class="chapter" id="{s.id}"><p class="part">{html.escape(s.part)}</p>'
-                    f'<h1>{html.escape(s.title)}</h1>\n{adapt(s.body, styles, link)}</section>')
+        part_label = f'<p class="part">{html.escape(s.part)}</p>' if s.part else ""
+        body.append(f'<section class="chapter" id="{s.id}">{part_label}{heading(s)}\n'
+                    f'{adapt(s.body, styles, link)}</section>')
     page = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{TITLE}</title>'
             f'<meta name="author" content="{AUTHOR}"><meta name="description" content="{SUBTITLE}">'
             f'<style>{font_faces("font:")}\n{(SITE / "book.css").read_text()}\n{(SITE / "print.css").read_text()}</style>'
-            f'</head><body><section class="cover"><h1>{TITLE}</h1><p>{SUBTITLE}</p>'
-            f'<p class="where"><a href="{SITE_URL}">{SITE_URL.removeprefix("https://")}</a></p></section>'
+            f'</head><body>{cover(sign)}'
             f'<nav class="toc"><h1>Contents</h1>{"".join(toc)}</nav>{"".join(body)}</body></html>')
     document = HTML(string=page, url_fetcher=Fetcher()).render()
     document.write_pdf(target)
@@ -198,7 +215,7 @@ def epub_page(title: str, body: str, svg: bool = False) -> str:
             f'<link rel="stylesheet" type="text/css" href="book.css"/></head>\n<body>\n{body}\n</body>\n</html>\n')
 
 
-def epub(sections: list[Section], files: dict[str, bytes], target: Path) -> None:
+def epub(sections: list[Section], files: dict[str, bytes], sign: str, target: Path) -> None:
     where = {i: s.id for s in sections for i in ids(s)}
     styles = drawing_styles()
 
@@ -211,7 +228,7 @@ def epub(sections: list[Section], files: dict[str, bytes], target: Path) -> None
     pages = {}
     for s in sections:
         part = f'<p class="part">{html.escape(s.part)}</p>' if s.part else ""
-        body = xhtml(f"{part}<h1>{html.escape(s.title)}</h1>\n{adapt(s.body, styles, link)}")
+        body = xhtml(f"{part}{heading(s)}\n{adapt(s.body, styles, link)}")
         pages[s.id] = epub_page(s.title, f'<section id="{s.id}">{body}</section>')
 
     toc, part = [], None
@@ -223,15 +240,14 @@ def epub(sections: list[Section], files: dict[str, bytes], target: Path) -> None
         toc.append(f'<li><a href="{s.id}.xhtml">{html.escape(s.title)}</a></li>')
     toc.append("</ol></li>" if part else "")
     nav = epub_page("Contents", f'<nav epub:type="toc"><h1>Contents</h1><ol>{"".join(toc)}</ol></nav>')
-    cover = epub_page(TITLE, f'<section class="cover"><h1>{TITLE}</h1><p>{SUBTITLE}</p>'
-                             f'<p><a href="{SITE_URL}">{SITE_URL.removeprefix("https://")}</a></p></section>')
+    front = epub_page(TITLE, xhtml(cover(sign)))
 
     def item(id_: str, href: str, kind: str, properties: str = "") -> str:
         extra = f' properties="{properties}"' if properties else ""
         return f'<item id="{id_}" href="{href}" media-type="{kind}"{extra}/>'
 
     page_type = "application/xhtml+xml"
-    manifest = [item("nav", "nav.xhtml", page_type, "nav"), item("cover", "cover.xhtml", page_type),
+    manifest = [item("nav", "nav.xhtml", page_type, "nav"), item("cover", "cover.xhtml", page_type, "svg"),
                 item("css", "book.css", "text/css"),
                 *(item(s.id, f"{s.id}.xhtml", page_type, "svg" if "<svg" in pages[s.id] else "") for s in sections),
                 *(item(f"font{i}", f"fonts/{name}", "font/ttf") for i, name in enumerate(files))]
@@ -255,21 +271,21 @@ def epub(sections: list[Section], files: dict[str, bytes], target: Path) -> None
         z.writestr("book/package.opf", package)
         z.writestr("book/book.css", font_faces("fonts/") + "\n" + (SITE / "book.css").read_text())
         z.writestr("book/nav.xhtml", nav)
-        z.writestr("book/cover.xhtml", cover)
+        z.writestr("book/cover.xhtml", front)
         for name, page in pages.items():
             z.writestr(f"book/{name}.xhtml", page)
         for name, data in files.items():
             z.writestr(f"book/fonts/{name}", data)
 
 
-def write(sections: list[Section], out: Path) -> str:
+def write(sections: list[Section], out: Path, sign: str) -> str:
     """Write both files to `out`; a line about them for the build's output."""
     text = html.unescape(re.sub(r"<[^>]+>", "", "".join(s.title + s.part + s.body for s in sections)))
     text += TITLE + SUBTITLE + SITE_URL + "Contents 0123456789•◦▪"  # and what the styles add
     if unknown := missing_signs(text):
         raise SystemExit(f"no font in site/fonts/ draws {' '.join(sorted(unknown))}: the PDF would show boxes")
     files = fonts(text)
-    pages = pdf(sections, files, out / "leangrad.pdf")
-    epub(sections, files, out / "leangrad.epub")
+    pages = pdf(sections, files, sign, out / "leangrad.pdf")
+    epub(sections, files, sign, out / "leangrad.epub")
     sizes = [(out / name).stat().st_size / 1024 for name in ("leangrad.pdf", "leangrad.epub")]
     return f"leangrad.pdf: {pages} pages, {sizes[0]:.0f} KB; leangrad.epub: {sizes[1]:.0f} KB"

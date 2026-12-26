@@ -106,8 +106,8 @@ numbers, and a distance would have to be symmetric, so KL isn't one. It also
 treats the two kinds of zero differently. It becomes infinite when p says
 "impossible" about something that does happen (p_i = 0 where q_i > 0), while
 something that never happens (q_i = 0) adds nothing, whatever p said about it.
-KL comes back in chapter 23 as the loss that trains the indexer, in chapter 25
-as a leash, and in chapter 27 as the loss.
+KL comes back in chapter 23 as the loss that trains the indexer, in chapter 26
+as the loss of distillation, and in chapter 27 as a leash.
 
 Take the truth q = (1/2, 1/4, 1/4) and a model that, knowing nothing, guesses
 uniformly: p = (1/3, 1/3, 1/3). (Remember that −log ½ is log 2, and −log ¼ is
@@ -172,9 +172,9 @@ truth's own width of 2, and forgets the other.
 
 The book needs both directions, because they answer different questions.
 Training on text uses the first, since the text is a sample of q and the model
-is scored on it. So does the distillation of chapter 27, where a small
+is scored on it. So does the distillation of chapter 26, where a small
 student that can't be as precise as its teacher spreads itself out rather than
-leaving things out. The leash of chapter 25 is the second: there the samples
+leaving things out. The leash of chapter 27 is the second: there the samples
 come from the model, and each one is charged for being something the pretrained
 model wouldn't say. Under that charge, forgetting most of what the pretrained
 model *could* say costs little, and you will watch models take the bargain.
@@ -252,13 +252,13 @@ error.
 
 ## The gradient of an average you can only sample
 
-Chapter 25 needs one more tool, and it is easier to meet here than in the
+Chapter 27 needs one more tool, and it is easier to meet here than in the
 middle of reinforcement learning. Suppose tokens are drawn from the model's own
 p, each earns a reward r_i, and we want to raise the average reward Σ p_i r_i,
 the expectation E[r]. The rewards don't depend on the model's parameters, so
 the gradient of that average is Σ r_i ∇p_i, where ∇ is the gradient with
 respect to the parameters (chapter 2). With a huge vocabulary we can't compute
-the sum, only draw samples. (In chapter 25 an outcome is a whole generated
+the sum, only draw samples. (In chapter 27 an outcome is a whole generated
 text, and the possible texts are far too many to list.) But the derivative of a
 logarithm is ∇log p_i = ∇p_i / p_i, so ∇p_i = p_i ∇log p_i, and
 
@@ -279,7 +279,7 @@ the samples average to, because what b adds is
 since the probabilities always add up to 1, whatever the parameters; in the
 notation of expectations, E[∇log p] = 0. Such a constant is called a
 **baseline**. A well-chosen one makes the sample average much less noisy, and
-chapter 25 measures by how much when it builds the policy gradient on this.
+chapter 27 measures by how much when it builds the policy gradient on this.
 
 ## Build it: the smallest language model
 

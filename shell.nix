@@ -9,7 +9,8 @@ let
   llama-cpp = pkgs.llama-cpp.override { vulkanSupport = true; };
 in
 pkgs.mkShell {
-  packages = [ pkgs.shaderc pkgs.uv k.python llama-cpp ];
+  # bubblewrap is the sandbox in which python/llm/judge.py runs model-written code.
+  packages = [ pkgs.shaderc pkgs.uv k.python llama-cpp pkgs.bubblewrap ];
 
   # Headers and libraries for the native code: the Lean FFI shims (Lake
   # compiles and links them) and python/llm/teacher.c.

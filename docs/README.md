@@ -7,17 +7,21 @@ can program: no calculus beyond "slope of a line", no GPU experience, no Lean.
 It starts from "what is a gradient, as a program" and goes a long way from
 there: to a fused GPU kernel that beats PyTorch, to distilling a 35B
 mixture-of-experts model into a 0.8B one, to training a model with a program
-for a judge, and finally to turning a chat model into one that writes nothing:
-it reads a text and a closed question and returns a probability for each
-allowed answer.
+for a judge, in maths and in Python, to a model that teaches itself one skill,
+and to a chat model turned into one that writes nothing: it reads a text and a
+closed question and returns a probability for each allowed answer.
 
 You write code all the way through. In Part I you build an autodiff engine in
 small files of your own, then read the real one and add an operation to it. In
 Part II that operation gets a GPU kernel, and you teach the compiler to fuse
 it. Part III, like Part I, has you build each piece before you open the
-full-size version: a tokenizer, attention, a model that learns to copy, Adam, a
-cache and a reinforcement learner. You also build small working copies of the
-parts inside DeepSeek-V4 and LongCat-2.0.
+full-size version: a tokenizer, attention, a model that learns to copy, Adam
+and a cache. You also build small working copies of the parts inside
+DeepSeek-V4 and LongCat-2.0. Part IV is about what to do with a model once it
+is trained, and each of its methods starts small, on real data: a neuron that
+already computes OR learns AND from a checker, a reward model learns from
+44,000 human preferences, a spam filter teaches itself, before the method runs
+on a real model.
 
 The book's factual claims were checked twice, in December 2026. Claims about
 the code were read in the code and then confirmed by running it, and measured
@@ -65,19 +69,23 @@ including the claims that the checks changed.
 22. [Generating text](22-generating-text.md)
 23. [Modern attention](23-modern-attention.md)
 24. [Experts, streams and drafts](24-experts-and-connections.md)
-25. [Reinforcement learning](25-reinforcement-learning.md)
-26. [Data](26-data.md)
-27. [Fine-tuning and distilling a real model](27-distilling-a-real-model.md)
-28. [Rewards a program can check](28-verifiable-rewards.md)
+25. [Data](25-data.md)
+
+### Part IV: Post-training: what to do with a trained model
+
+26. [Fine-tuning and distilling a real model](26-distilling-a-real-model.md)
+27. [Reinforcement learning](27-reinforcement-learning.md)
+28. [Self-distillation: one skill instead of a generalist](28-self-distillation.md)
 29. [A System One model](29-a-system-one-model.md)
 30. [Smaller changes, smaller numbers: LoRA and quantization](30-lora-and-quantization.md)
+31. [Choosing a method, and what is still open](31-choosing-a-method.md)
 
-### Part IV: The tools around the work
+### Part V: The tools around the work
 
-31. [Lean, for this repository](31-lean.md)
-32. [Reproducible environments: Nix and uv](32-nix-and-uv.md)
-33. [A map of the repository](33-how-the-repository-fits.md)
-34. [Twelve projects, in order](34-whats-next.md)
+32. [Lean, for this repository](32-lean.md)
+33. [Reproducible environments: Nix and uv](33-nix-and-uv.md)
+34. [A map of the repository](34-how-the-repository-fits.md)
+35. [Twelve projects, in order](35-whats-next.md)
 
 [Glossary](glossary.md)
 
@@ -88,12 +96,12 @@ tapes and the same numbers, node for node (every op is checked by both `lake exe
 check` and the Python tests). You need only one of them. Each chapter about the
 engine starts with links to both versions of what it reads, and every page of
 code links to its twin. The programs you write yourself are in Python, except
-one in chapter 31, which introduces Lean. If you know neither language, read
+one in chapter 32, which introduces Lean. If you know neither language, read
 the Python.
 
 The rest exists in one language only. The kernels are in GLSL and the Vulkan
 runtime in C, shared by both; text generation, reinforcement learning and the
-rest of chapters 21 to 30 are in Python. Chapters 26 to 30 take the same ideas
+rest of chapters 21 to 31 are in Python. Chapters 25 to 30 take the same ideas
 to real models of 0.5B and 0.8B parameters, a size our little engine can't
 reach, so they run on PyTorch (and on llama.cpp for a 35B teacher).
 
@@ -114,7 +122,8 @@ Save it under the name the text gives, in a folder `python/mine/` that you make
 yourself (git ignores it, so nothing you write there ever mixes with the
 repository's own files). Type the program rather than pasting it, run it, and
 then break it on purpose, so that you meet its error messages while you still
-know what caused them.
+know what caused them. Some programs work on a public data set; they download
+it the first time and keep it beside themselves, in `python/mine/`.
 
 In a code block, a line that starts with `$` is a command, and the lines after
 it are what it printed for me. Run the command (without the `$`) in the folder
@@ -132,11 +141,11 @@ original sources, and other texts that cover the same ground.
 
 Every command in this book runs inside `nix-shell`, started from the repository
 root, so the first thing to install is Nix. From the recipe in `shell.nix`
-(chapter 32 explains how), Nix builds a shell that provides glslc (the compiler
+(chapter 33 explains how), Nix builds a shell that provides glslc (the compiler
 for the GPU kernels), the Vulkan loader, Kompute, llama.cpp with Vulkan, and uv
 with the right Python. The one thing the shell doesn't provide is Lean. Install
 elan, Lean's toolchain installer. The `lake` commands belong to Lake, Lean's
-build tool (chapter 31), and the first time you run one in the repository,
+build tool (chapter 32), and the first time you run one in the repository,
 elan fetches the version named in the file `lean-toolchain` (v4.38.0-rc2).
 
 The `lake` commands run from the repository root, and the Python ones from the
@@ -155,7 +164,7 @@ on how far into the book you go:
   own programs run on the CPU, and so does the first half of
   `examples/perceptron.py` (the tape and its checks); its training half runs on
   a GPU, and needs the setup of the next item.
-- The GPU chapters (Part II, and chapters 20, 22 and 25, which run models on
+- The GPU chapters (Part II, and chapters 20, 22 and 27, which run models on
   our engine) need a GPU with a Vulkan driver. Build the C runtime and the
   kernels once, from the root, with `lake build tape_vk spirv` (so from here on
   Python readers need Lean too). `--device` picks the GPU by its number in the
@@ -163,10 +172,10 @@ on how far into the book you go:
   `nix-shell -p vulkan-tools` provides it), and the tests read the same number
   from `LEANGRAD_DEVICE`. Without a GPU, pick *llvmpipe*, a Vulkan driver that
   runs on the CPU.
-- Chapters 26 to 30 run with the `llm` dependency group, and the
+- Chapters 25 to 30 run with the `llm` dependency group, and the
   comparisons with PyTorch in chapters 14 to 16 with the `bench` group. Both
   install PyTorch built for AMD's ROCm, from pytorch.org, with about 18 GB of
-  ROCm libraries. Chapter 27 also downloads about 25 GB of models into
+  ROCm libraries. Chapter 26 also downloads about 25 GB of models into
   `~/.cache/huggingface`.
 
 The [readme](../readme.md) lists the main commands.
@@ -174,4 +183,4 @@ The [readme](../readme.md) lists the main commands.
 I measured the numbers in this book on one machine: an AMD Ryzen AI Max+ 395
 with its Radeon 8060S, Mesa 26.1.8 (RADV), PyTorch 2.15 for ROCm 10.0 and
 llama.cpp b9190. On other hardware your numbers will differ, the timings above
-all, and even GPU results can change in their last digits (chapter 32).
+all, and even GPU results can change in their last digits (chapter 33).

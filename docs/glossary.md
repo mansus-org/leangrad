@@ -36,6 +36,8 @@
 - **Borrowed argument (@&)**: in Lean, an argument that a function may use
   during the call but must neither keep nor free, so its reference count isn't
   touched.
+- **Bradley–Terry model**: a model of comparisons: A is preferred to B with
+  probability σ(r(A) − r(B)); the loss reward models are trained with.
 - **Broadcasting**: repeating a smaller array to match a larger one's shape, as
   numpy does without saying so.
 - **Buffer**: an array in GPU-accessible memory.
@@ -57,6 +59,10 @@
   accesses merge into few memory transactions.
 - **Command buffer**: recorded GPU work, submitted to a queue.
 - **Compute unit (CU)**: one of the GPU's cores; runs workgroups.
+- **Confirmation bias**: in self-training, a model learning its own mistakes
+  from its own confident labels, more surely each round.
+- **Context distillation**: training a model without a prompt on what it writes
+  with the prompt, so that the prompt's effect moves into the weights.
 - **Continuous batching**: rebuilding the batch after every generated token, so
   that finished requests leave and new ones enter.
 - **Credit assignment**: deciding which of many actions earned a reward.
@@ -80,6 +86,8 @@
 - **DPO**: direct preference optimization: training directly on pairs of better
   and worse answers, skipping RL.
 - **Driver**: the software that turns Vulkan calls into work for one GPU.
+- **Dynamic sampling**: in RL, drawing problems until the batch holds enough
+  groups whose rewards differ (DAPO).
 - **Embedding**: a learned vector per token, looked up from a table.
 - **Entropy**: the average surprise of a distribution about its own outcomes;
   the part of the loss no model can remove.
@@ -173,6 +181,9 @@
   optimizer state kept in float32.
 - **Mixture of experts (MoE)**: many feed-forward layers, of which a router picks a
   few per token.
+- **Model collapse**: the loss of the rare parts of a distribution when models
+  are trained, generation after generation, on earlier models' unfiltered
+  output.
 - **Momentum**: following a running sum of past gradients instead of the latest
   one.
 - **Monad**: a type of computation that does something besides returning a
@@ -204,6 +215,7 @@
 - **Parallelism (data, tensor, pipeline)**: splitting training across GPUs by
   examples, by slices of every matrix, or by layers.
 - **Parameter**: a number the training adjusts (a weight).
+- **pass@k**: the share of problems solved by at least one of k attempts.
 - **Perplexity**: e^(cross-entropy).
 - **Pipeline**: a kernel compiled for a specific GPU (and specialization
   constants).
@@ -228,6 +240,8 @@
 - **Rank**: the number of outer products needed to build a matrix.
 - **Reference counting**: freeing an object when the number of references to it
   drops to zero; how Lean manages memory.
+- **Rejection sampling fine-tuning**: sampling several answers, keeping those a
+  checker accepts, and fine-tuning on them; also called expert iteration.
 - **Relative error**: an error divided by the size of the value.
 - **Residual stream**: the per-token vector every transformer block adds to.
 - **Resolver**: the program that finds one version of every package that
@@ -238,8 +252,12 @@
 - **Reward**: in RL, the number that scores what the model generated.
 - **Reward hacking**: raising the reward by exploiting a flaw in it instead of
   doing the task.
+- **Reward model**: a model trained on people's comparisons to give an answer a
+  score, which RLHF then optimizes.
 - **Ring all-reduce**: adding up everyone's numbers by passing pieces around a
   ring of machines.
+- **RLHF**: reinforcement learning against a reward model trained on human
+  preferences.
 - **RLVR**: reinforcement learning with verifiable rewards, where a program
   checks the result.
 - **RMSNorm**: dividing a vector by its root mean square.
@@ -248,8 +266,15 @@
 - **Roofline**: time ≥ max(bytes / bandwidth, FLOPs / peak).
 - **RoPE**: rotary position embedding: position-dependent rotations of queries
   and keys.
+- **Sandbox**: an environment that runs untrusted code without access to the
+  files, network or processes around it.
 - **Scaling law**: how the loss falls with a model's size and its training text,
   as a power law.
+- **Self-distillation**: a model learning from its own outputs, produced under
+  better conditions: with a prompt, with many attempts and a checker, or with
+  time to reason.
+- **Self-training**: a classifier labelling unlabelled data and learning from
+  its own labels.
 - **Shared expert**: in a mixture of experts, an expert that every token uses,
   beside the routed ones.
 - **Shared memory (LDS)**: fast on-chip memory shared by a workgroup.
@@ -283,6 +308,8 @@
 - **Tail effect**: launching more work than fits on the GPU at once, so that the
   extra waits for a second round.
 - **Tape**: the recorded list of operations of a computation.
+- **Task vector**: the change of weights a fine-tune made, which can be added to
+  or subtracted from a model.
 - **Temperature**: divides logits before sampling; sharpens or flattens.
 - **Temperature scaling**: dividing all logits by one number fitted on
   held-out data, to fix a model that is too sure or not sure enough.

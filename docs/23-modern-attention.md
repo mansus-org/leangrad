@@ -82,7 +82,7 @@ So move the matrix to the other side: change the query once, and compare it with
 the latents directly. The values work the same way (average the latents first,
 then expand the one average).
 
-<!-- figure: latent | Latent attention. Only the two highlighted vectors are cached. The keys and values of the 128 heads exist on paper; the algebra above means they never have to be computed for past tokens. -->
+<!-- figure: latent | Latent attention. Only the two vectors with heavy outlines are cached. The keys and values of the 128 heads exist on paper; the algebra above means they never have to be computed for past tokens. -->
 
 Position spoils this. RoPE turns each key by an angle that depends on its
 position, so a different rotation would come between c and W↑k for every token,
@@ -477,7 +477,7 @@ the model can clear it when the subject changes:
 
 A fixed memory gives up exact recall, so the models mix layers: cheap ones with
 a fixed memory, and every so often a full attention layer that can look up the
-exact word. Chapter 27's student, Qwen3.5-0.8B, has a fixed memory in 18 of its
+exact word. Chapter 26's student, Qwen3.5-0.8B, has a fixed memory in 18 of its
 24 layers, and every fourth layer is full attention.
 
 ## QK-norm and YaRN

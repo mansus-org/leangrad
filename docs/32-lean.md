@@ -1,4 +1,4 @@
-# 31. Lean, for this repository
+# 32. Lean, for this repository
 
 Lean 4 is a programming language and also a proof assistant: you can write a
 program in it, state facts about that program, prove them, and have the
@@ -6,7 +6,7 @@ compiler check the proofs as strictly as it checks the types. So far this
 repository uses only the programming language. The proofs are the long-term
 plan: the readme at the repository's root sets the goal of proving the
 autodiff engine correct, as far as that can be done (formal proofs, checked
-by Lean, for the core of the engine; chapter 34 lists the steps). Reading the
+by Lean, for the core of the engine; chapter 35 lists the steps). Reading the
 code as it stands takes much less:
 
 - `def f (x : Nat) : Nat := x + 1` defines a function `f`. A type follows
@@ -267,12 +267,12 @@ I used integers on purpose, because for floats the theorem is *false*: 0 · e
 isn't 0 when e is infinite or NaN, and 0 + (−0) isn't −0. A compiler that
 simplifies float code must either give up such rules or, like fast-math
 options, accept different answers. Proofs about the engine will have to say
-"in real numbers" (chapter 34 sketches how) and deal with rounding separately,
+"in real numbers" (chapter 35 sketches how) and deal with rounding separately,
 and that is a much bigger job than one page.
 
 ## Warm-ups
 
-On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-31).
+On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-32).
 
 - **P1.** Differentiate x·x + 3·x with the rules of `diff`, writing down every term,
   zeros and ones included. Then apply the rules of `simplify`. What is left, and what

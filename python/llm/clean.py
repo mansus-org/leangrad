@@ -1,6 +1,6 @@
-"""Chapter 26 (docs/26-data.md): look at a fine-tuning set, and clean it.
+"""Chapter 25 (docs/25-data.md): look at a fine-tuning set, and clean it.
 
-The chats chapter 27 fine-tunes on, checked before a model sees them:
+The chats chapter 26 fine-tunes on, checked before a model sees them:
 
     1. rules     drop answers that are too short, cut off, refusals, or mostly repetition
     2. exact     drop chats whose question was seen before, up to case, spacing and punctuation

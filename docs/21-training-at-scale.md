@@ -104,7 +104,7 @@ depending only on the seed.
 ## The rest of the list
 
 Adam is one item on a longer list, and everything on it shows up in
-`python/llm/distill.py` (chapter 27):
+`python/llm/distill.py` (chapter 26):
 
 - **AdamW** is Adam plus weight decay, a pull toward zero applied to the weight
   matrices only. The next section explains the decay and the W.
@@ -174,7 +174,7 @@ steps. After the warmup, with s going from 0 to 1 over the rest of the run:
 At s = 0 the cosine is 1 and this is the peak. At s = 1 it is −1 and this is
 `low`. In between, the rate leaves the peak slowly, falls fastest in the middle
 and flattens out again as it reaches `low`. The figure above is this curve for
-the distillation run of chapter 27, with `low` set to 10% of the peak.
+the distillation run of chapter 26, with `low` set to 10% of the peak.
 
 ## Sixteen bits, two ways
 

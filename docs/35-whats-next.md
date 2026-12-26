@@ -1,4 +1,4 @@
-# 34. Twelve projects, in order
+# 35. Twelve projects, in order
 
 When this book started, it asked you for nothing beyond the slope of a line.
 Each part since has added to what you can build and check on your own:
@@ -13,11 +13,13 @@ Each part since has added to what you can build and check on your own:
   a matrix product so that it reads less, and measure all of it without fooling
   yourself.
 - Part III: build a transformer from your own ops, train it, generate from it
-  with a KV cache, and improve it with rewards. Then, with PyTorch and
-  llama.cpp, clean a data set, fine-tune and distill a real model, train it
-  with rewards a program checks, make it decide where it used to write, and
-  shrink it with LoRA and quantization.
-- Part IV: read the Lean engine, prove a small compiler pass correct, rebuild
+  with a KV cache, and clean a data set for a real model.
+- Part IV: with PyTorch and llama.cpp, fine-tune and distill a real model;
+  improve it with rewards, from a learned model of people's preferences, from
+  an answer key and from unit tests run in a sandbox; let it teach itself one
+  skill; make it decide where it used to write; shrink it with LoRA and
+  quantization; and choose among all of these for a task of your own.
+- Part V: read the Lean engine, prove a small compiler pass correct, rebuild
   the environment from its recipes, and find any piece of the repository.
 
 The numbered items below are what the book leaves out, in the order that
@@ -103,24 +105,24 @@ length" every time without reading a word: that program scores 59.5%.
    tell you the model is right, and a PyTorch model started from the same
    weights should follow the same losses, step for step, to within rounding.
 8. Fine-tune in more ways than chapter 30's LoRA: LoRA on top of a quantized
-   model (QLoRA), on-policy distillation (chapter 27's exercise 4, for which
+   model (QLoRA), on-policy distillation (chapter 26's exercise 4, for which
    `python/llm/teacher.c` already returns everything needed), and DPO (chapter
-   25's exercise 6). For QLoRA the parts are on the shelf:
+   27's exercise 6). For QLoRA the parts are on the shelf:
    `python/llm/quantize.py` rounds the frozen weights, `python/llm/lora.py`
    trains A and B beside them, and `python/tests/test_quantize.py` and
    `python/tests/test_lora.py` check each part. Score the result on chapter
    29's test decisions, as `quantize.py` does, and keep in mind that writing
    the rounded weights back as floats, as chapter 30 does, measures the damage
    but saves no memory.
-9. Evaluate on the task itself, because perplexity is not quality. Chapter 27
+9. Evaluate on the task itself, because perplexity is not quality. Chapter 26
    ended on exactly that: the cross-entropy got better while the palindrome
-   got worse, and three answers are anecdotes. Chapter 28 scores maths answers
-   exactly; do the same for chapter 27's models (base, fine-tuned, distilled
+   got worse, and three answers are anecdotes. Chapter 27 scores maths answers
+   exactly; do the same for chapter 26's models (base, fine-tuned, distilled
    and teacher). `python/llm/scoring.py` already turns an answer into a
    reward, tested by `python/tests/test_scoring.py`, and `python/llm/rlvr.py`
-   scores 500 test problems with it, so point the same scoring at chapter 27's
+   scores 500 test problems with it, so point the same scoring at chapter 26's
    students first. With 500 problems each score has a standard error of about
-   2 points (chapter 28), and a difference of a point or two settles nothing.
+   2 points (chapter 27), and a difference of a point or two settles nothing.
 10. Split training across machines: data, tensor and pipeline parallelism, and
     what each one has to communicate per step. Chapter 21 counts it for a ring
     of four pretend machines. Measuring it takes more than one GPU; counting it
@@ -141,7 +143,7 @@ which is pure Lean.
 
 11. Define each op's real semantics over Mathlib's ℝ, not `Float`, and prove
     each `vjp` rule correct, with Mathlib's `fderiv` as the target. Then prove
-    `grad` correct by induction on the tape. Chapter 31 showed why the real
+    `grad` correct by induction on the tape. Chapter 32 showed why the real
     numbers come first: for floats, even 0 · e = 0 is false. Start with `add`
     and `mul` in a file of your own, and you'll know it works the way you
     knew `Simplify.lean` did: Lean accepts the file, and rejects it when you
@@ -149,7 +151,7 @@ which is pure Lean.
 12. Prove that the compiler passes preserve meaning: `prune`, `byLevel` (any
     topological order gives the same values), and fusion (chapter 15, exercise
     4). Lean suits this well, because the passes and their proofs are written
-    in the same language. The first step is chapter 31's exercise 3: before
+    in the same language. The first step is chapter 32's exercise 3: before
     you can state that `prune` in `LeanGrad/Gpu/Plan.lean` doesn't change the
     outputs, you need a meaning for a plan (an evaluator of its dispatches),
     and I'd expect that definition to be half the work.
@@ -163,15 +165,15 @@ needs a slow one you trust behind it: the float64 interpreter of chapter 6, the
 training tape behind chapter 22's decoder, the one machine behind chapter 21's
 four. When the two disagree, the fast one is wrong until proven otherwise.
 Before you believe a number about a model, read its config file; most sizes in
-chapter 23 are a line in one, and chapter 27 checked that teacher and student
+chapter 23 are a line in one, and chapter 26 checked that teacher and student
 share a vocabulary before training anything. Test on data the model hasn't
-seen, and on the task you care about (chapters 21, 28 and 30). And write the
-hardware, the driver and the versions down next to every number (chapter 32),
+seen, and on the task you care about (chapters 21, 27 and 30). And write the
+hardware, the driver and the versions down next to every number (chapter 33),
 because the same program can give slightly different numbers on another GPU,
 and the machine's driver isn't in the lockfile.
 
 This book checked everything it measured, and each of those checks says that a
-result is right for the inputs that were tried. Chapter 31's
+result is right for the inputs that were tried. Chapter 32's
 `simplify_correct` holds for every integer and every formula, including the
 ones nobody thought to try, and items 11 and 12 ask for that guarantee about
 the engine's own gradients and compiler passes.

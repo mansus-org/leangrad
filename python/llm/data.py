@@ -1,4 +1,4 @@
-"""Chapter 27 (docs/27-distilling-a-real-model.md), step 1: chat exchanges, tokenized exactly as both models will see them.
+"""Chapter 26 (docs/26-distilling-a-real-model.md), step 1: chat exchanges, tokenized exactly as both models will see them.
 
 Source: HuggingFaceH4/ultrachat_200k (MIT license), multi-turn chats made for
 training chat models. We keep the first question and answer of each chat,
