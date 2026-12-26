@@ -29,6 +29,11 @@ starts a new one after it, as an empty frame in its part's module, to draw in
 Python (site/figures_edit.py). Saving a figure module in nvim redraws its
 figures, and changing a program in a chapter redraws the figures drawn from it.
 
+Online (--online, with --bind 0.0.0.0 behind the cluster's HTTPS), the same
+editor asks for a login and a password, and every save is a commit to main,
+under the signed-in person's name, pushed with the editor's deploy key; it
+takes in what others push every minute. site/online.py has the settings.
+
 The PDF and the EPUB are not built here; site/build.py builds them.
 """
 
@@ -49,10 +54,11 @@ import tomllib
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 import build
 import figures_edit
+import online
 import rewrite
 
 SITE = Path(__file__).resolve().parent
@@ -136,6 +142,7 @@ class Builder:
         self.lock = threading.Lock()
         self.seen = self.stamp()
         self.programs = {p: figures_edit.programs_of(p) for p in rewrite.chapters()}
+        self.redraws = True  # online, saves redraw what they change and commit it; the watcher leaves the files alone
 
     def watched(self) -> list[Path]:
         files = list((REPO / "docs").rglob("*.md")) + [REPO / f for f in build.sources() if f.endswith(".md")]
@@ -181,7 +188,8 @@ class Builder:
                 names = sorted({p.relative_to(REPO).as_posix() for p in set(now) | set(self.seen)
                                 if now.get(p) != self.seen.get(p)})
                 time.sleep(0.15)  # editors write in steps; let them finish
-                self.redraw({p for p in set(now) | set(self.seen) if now.get(p) != self.seen.get(p)})
+                if self.redraws:
+                    self.redraw({p for p in set(now) | set(self.seen) if now.get(p) != self.seen.get(p)})
                 self.rebuild(", ".join(names[:3]) + (" …" if len(names) > 3 else ""), if_changed=True)
 
     def redraw(self, changed: set[Path]) -> None:
@@ -257,8 +265,31 @@ def section_view(name: str, index: int, against: str) -> dict:
                     "ref": (rewrite.git("log", "-1", "--format=%h, %cs", ref) or ref).strip()}}
 
 
-def handler(builder: Builder):
+SAVES = ("/__edit/save", "/__rewrite/save", "/__rewrite/done", "/__figure/save", "/__figure/move", "/__figure/new")
+OPEN = ("/__health", "/__auth/login", "/__auth/logout", "/style.css", "/favicon.svg")  # online, without signing in
+
+
+def commit_message(path: str, data: dict, answer: dict) -> str:
+    """What a save says in git, online."""
+    if path == "/__edit/save":
+        return f"Edit {data['file']}" + (f": {data['key']}" if "key" in data else f", lines {data['lines']}")
+    if path == "/__rewrite/save":
+        first = data.get("old", "").split("\n", 1)[0]
+        return f"Rewrite docs/{data['file']}: " + (first[3:].strip() if first.startswith("## ") else "the opening")
+    if path == "/__rewrite/done":
+        return (f"Rewrite progress: docs/{data['file']}, {data.get('slug') or 'the opening'} "
+                f"{'done' if data.get('done') else 'not done'}")
+    if path == "/__figure/save":
+        return f"Redraw figure {data['name']}"
+    if path == "/__figure/move":
+        return f"Move figure {data['name']} in {data['file']}"
+    return f"Start figure {answer.get('name', '')} in {data['file']}"
+
+
+def handler(builder: Builder, live: tuple[online.Settings, online.Guard, online.Git] | None = None):
     class Handler(SimpleHTTPRequestHandler):
+        person = None  # online: who is signed in
+        captured = None  # online: a save's answer, held until its commit is pushed
         def translate_path(self, path: str) -> str:
             self.directory = str(builder.root)  # the current build, whichever directory that is
             return super().translate_path(path)
@@ -279,6 +310,9 @@ def handler(builder: Builder):
             self.wfile.write(body)
 
         def reply(self, status: int, data: dict) -> None:
+            if self.captured is not None:
+                self.captured[:] = [status, data]
+                return
             body = json.dumps(data).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -286,12 +320,129 @@ def handler(builder: Builder):
             self.end_headers()
             self.wfile.write(body)
 
+        # ------------------------------------------------ online: signing in
+
+        def redirect(self, where: str, cookie: str = "") -> None:
+            self.send_response(303)
+            self.send_header("Location", where)
+            if cookie:
+                self.send_header("Set-Cookie", cookie)
+            self.end_headers()
+
+        def sign_in_page(self, problem: str = "", status: int = 200) -> None:
+            settings = live[0]
+            page = online.SIGN_IN.format(fonts=build.FONTS, branch=settings.branch, repo=settings.repo,
+                                         problem=f"<p class='missing'>{problem}</p>" if problem else "")
+            body = page.encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def address(self) -> str:  # behind the cluster's ingress, the first forwarded address is the client's
+            return (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[0].strip()
+
+        def gate(self, url, method: str) -> bool:
+            """Online: True if the request may go on; else it has been answered."""
+            settings, guard, _ = live
+            if url.path == "/__health":
+                self.send_file(b"ok", "text/plain")
+                return False
+            if url.path == "/__auth/logout":
+                guard.sign_out(self.headers.get("Cookie"))
+                self.redirect("/__auth/login", f"{guard.COOKIE}=; Path=/; Max-Age=0")
+                return False
+            if url.path == "/__auth/login" and method == "GET":
+                self.sign_in_page()
+                return False
+            if url.path == "/__auth/login":
+                form = parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
+                try:
+                    sid = guard.sign_in(form.get("login", [""])[0].strip(), form.get("password", [""])[0], self.address())
+                except PermissionError as e:
+                    self.sign_in_page(str(e), 401)
+                    return False
+                secure = "; Secure" if settings.url.startswith("https:") else ""
+                self.redirect("/", f"{guard.COOKIE}={sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age={guard.LIFE}{secure}")
+                return False
+            if url.path in OPEN:
+                return True
+            self.person = guard.person(self.headers.get("Cookie"))
+            if self.person is None:
+                if url.path.startswith("/__"):
+                    self.reply(401, {"error": "Signed out: sign in again."})
+                else:
+                    self.redirect("/__auth/login")
+                return False
+            if method == "POST":  # a save must come from the editor's own pages, not another site's
+                own = urlsplit(settings.url)
+                came = urlsplit(self.headers.get("Origin") or self.headers.get("Referer") or "")
+                if (came.scheme, came.netloc) != (own.scheme, own.netloc):
+                    self.reply(403, {"error": "That request didn't come from the editor."})
+                    return False
+            return True
+
+        def save_online(self, path: str, data: dict) -> None:
+            """A save, online: from GitHub's latest, applied, committed as the
+            signed-in person and pushed; retried once if someone pushed between."""
+            _, _, git = live
+            for attempt in (1, 2):
+                with git.lock:
+                    try:
+                        git.sync()
+                    except RuntimeError as e:
+                        return self.send_reply(503, {"error": f"GitHub can't be reached: {e}"})
+                    self.captured = []
+                    try:
+                        self.dispatch(path, data)
+                        status, answer = self.captured
+                    finally:
+                        self.captured = None
+                    if status != 200:
+                        git.sync()
+                        return self.send_reply(status, answer)
+                    self.redraw_changed(git.changed())
+                    try:
+                        sha = git.save(commit_message(path, data, answer), self.person)
+                    except RuntimeError as e:
+                        git.sync()  # the clone as GitHub has it again
+                        if str(e).startswith("rejected") and attempt == 1:
+                            continue
+                        return self.send_reply(409 if str(e).startswith("rejected") else 502,
+                                               {"error": f"Not saved: the push to GitHub failed ({e}). Copy your text and reload."})
+                    return self.send_reply(200, {**answer, "commit": sha})
+
+        def send_reply(self, status: int, data: dict) -> None:
+            self.captured = None
+            self.reply(status, data)
+
+        def redraw_changed(self, files: list[str]) -> None:
+            """Online: a save that changed a program in a chapter redraws the
+            figures drawn from it, so the commit carries them too."""
+            names = []
+            for f in files:
+                path = REPO / f
+                if path in builder.programs and path.exists():
+                    now = figures_edit.programs_of(path)
+                    if now != builder.programs[path]:
+                        builder.programs[path] = now
+                        names += figures_edit.of_chapter(int(path.name[:2]))
+            if names:
+                figures_edit.draw(sorted(set(names)))
+
+        # ------------------------------------------------ the editor
+
         def do_GET(self) -> None:
             url = urlparse(self.path)
+            if live and not self.gate(url, "GET"):
+                return
             if url.path == "/__edit/events":
                 return self.events()
             if url.path == "/__edit/status":
-                return self.reply(200, {"nvim": os.path.exists(SOCKET), "socket": SOCKET, "error": builder.error})
+                return self.reply(200, {"nvim": not live and os.path.exists(SOCKET), "socket": SOCKET, "error": builder.error,
+                                        "online": bool(live), "login": self.person.login if self.person else "",
+                                        "branch": live[0].branch if live else ""})
             if url.path in ("/__rewrite", "/__rewrite/"):
                 page = (SITE / "rewrite.html").read_text().replace("{FONTS}", build.FONTS).replace("{SIGN}", build.sign())
                 return self.send_file(page.encode(), "text/html; charset=utf-8")
@@ -325,10 +476,21 @@ def handler(builder: Builder):
 
         def do_POST(self) -> None:
             url = urlparse(self.path)
+            if live and not self.gate(url, "POST"):
+                return
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             except ValueError as e:
                 return self.reply(400, {"error": str(e)})
+            if live and url.path in SAVES:
+                return self.save_online(url.path, data)
+            if live and url.path == "/__edit/nvim":
+                return self.reply(403, {"error": "There is no nvim on the server: the editor is online."})
+            return self.dispatch(url.path, data)
+
+        def dispatch(self, path: str, data: dict) -> None:
+            """A POST, after signing in: the editing itself."""
+            url = urlparse(path)
             if url.path.startswith("/__rewrite/"):
                 return self.rewrite_post(url.path.removeprefix("/__rewrite/"), data)
             if url.path.startswith("/__figure/"):
@@ -465,23 +627,37 @@ def main() -> int:
     args.add_argument("--port", type=int, default=8000)
     args.add_argument("--open", action="store_true", help="open the book in the browser")
     args.add_argument("--nvim", action="store_true", help=f"open nvim here, listening on {SOCKET}")
+    args.add_argument("--online", action="store_true", help="sign-in, and every save a commit to main (site/online.py)")
+    args.add_argument("--bind", default="127.0.0.1", help="the address to listen on (online, behind a proxy: 0.0.0.0)")
     opts = args.parse_args()
+
+    live = None
+    if opts.online:
+        settings, everyone = online.from_env()
+        git = online.Git(settings)
+        git.sync()
+        live = (settings, online.Guard(everyone), git)
+        print(f"online: {len(everyone)} people can sign in; saves go to {settings.repo} {settings.branch}", flush=True)
 
     started = rewrite.STATE.exists()
     state = rewrite.load()
     if not started:
         print(f"the rewrite starts from {state['baseline'][:9]}: docs/rewrite.toml keeps it, and the progress", flush=True)
     builder = Builder()
+    builder.redraws = not opts.online
     builder.rebuild("start")
     if builder.error:
         return 1
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", opts.port), handler(builder))
+        server = ThreadingHTTPServer((opts.bind, opts.port), handler(builder, live))
     except OSError as e:
         sys.exit(f"port {opts.port}: {e.strerror}. Try --port {opts.port + 1}.")
     server.daemon_threads = True
     url = f"http://127.0.0.1:{opts.port}/"
     threading.Thread(target=builder.watch, daemon=True).start()
+    if live:  # what others push shows up within a minute; the watcher rebuilds for it
+        threading.Thread(target=live[2].follow, args=(60,), daemon=True).start()
+        url = live[0].url + "/"
     print(f"the book, for editing: {url}  (Ctrl+C stops)", flush=True)
     if opts.open:
         webbrowser.open(url)

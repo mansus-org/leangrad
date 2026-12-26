@@ -425,13 +425,22 @@
   var bar = document.createElement("div");
   bar.className = "edit-status";
   document.body.appendChild(bar);
+  var signOut = "";
   function status(text) {
-    bar.innerHTML = '<span></span> · <a href="/__rewrite/">Rewrite view</a>';
+    bar.innerHTML = '<span></span> · <a href="/__rewrite/">Rewrite view</a>' + signOut;
     bar.firstChild.textContent = text;
   }
   status("Editing: double-click any text");
-  fetch("/__edit/status").then(function (r) { return r.json(); }).then(function (s) {
+  fetch("/__edit/status").then(function (r) {
+    if (r.status === 401) { location.href = "/__auth/login"; throw new Error("signed out"); }
+    return r.json();
+  }).then(function (s) {
     nvim = s.nvim;
+    if (s.online) { // online: each save is a commit
+      signOut = ' · <a href="/__auth/logout">Sign out</a>';
+      status("Editing as " + s.login + ": every save is a commit to " + s.branch);
+      return;
+    }
     status("Editing: double-click any text" + (s.nvim ? " · nvim connected" : ""));
     if (s.error) { status("The last build failed: " + s.error); bar.classList.add("edit-error"); }
   });
