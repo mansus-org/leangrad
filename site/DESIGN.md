@@ -54,10 +54,16 @@ dithered.
 
 ## Typography
 
-- **Anybody** (width 50, weight 900) for titles only: the book's title, a
-  chapter's title and number, section heads, part names. Short big strings,
-  28 px and up. The wordmark `leangrad` is Anybody width 150, weight 860,
-  the cut of revolution's `mansus` and myself's `myself`.
+- **Atkinson Hyperlegible Next, weight 600** for titles: the book's title,
+  chapter titles, section heads, part names. They lead by size and by the
+  rules above them, not by weight. Until December 2026 titles were Anybody at
+  width 50, weight 900, as on revolution and myself; in a textbook with
+  hundreds of headings that black condensed was too loud.
+- **Anybody** for the wordmark and the numbers set large. The wordmark
+  `leangrad` is Anybody width 150, weight 860, the cut of revolution's
+  `mansus` and myself's `myself`. Chapter numbers, on a chapter's head and in
+  the contents, are Anybody width 50, weight 700, like revolution's issue
+  numbers.
 - **Atkinson Hyperlegible Next** for everything people read: text, captions,
   tables, navigation, buttons, stamps. The Braille Institute designed it so
   that similar letters stay distinct for low-vision readers, which serves
@@ -72,8 +78,9 @@ dithered.
   inline code would open gaps).
 
 The website loads the three families from Google Fonts, as revolution does.
-The PDF and the EPUB embed them from `fonts/` (Anybody pinned at width 50,
-weight 900), and DejaVu Sans for mathematical signs Atkinson lacks.
+The PDF and the EPUB embed them from `fonts/` (Atkinson pinned at weights 400,
+600 and 700, Anybody at width 50, weight 700), and DejaVu Sans for mathematical
+signs Atkinson lacks.
 
 ## Layout
 
@@ -137,7 +144,8 @@ weight 900), and DejaVu Sans for mathematical signs Atkinson lacks.
 ## The PDF and the EPUB
 
 A lighter hand, because readers restyle them and paper wants white: ink on
-white pages, Anybody for titles (a chapter's number large above its title),
+white pages, Atkinson semibold for titles (a chapter's number large above its
+title, in Anybody),
 the part in an outlined label, section heads under a 2 px rule, code and
 figures in 1 px frames, tables with dotted rows, links underlined in dots.
 The PDF's cover is the one page on paper colour, with the sign. Nothing in

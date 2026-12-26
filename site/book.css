@@ -1,11 +1,12 @@
 /* The PDF and the EPUB (site/ebook.py), lightly in the website's language: ink on
-   white, Anybody for titles, frames and dotted rules instead of grey. Plain values:
+   white, Atkinson semibold for titles with Anybody for chapter numbers, frames and dotted
+   rules instead of grey. Plain values:
    many e-readers don't know CSS variables. */
 body { font-family: Book, Signs, sans-serif; line-height: 1.5; color: #141414; }
 h1, h2, h3 { line-height: 1.2; break-after: avoid; page-break-after: avoid; }
-h1, h2 { font-family: Display, Book, sans-serif; font-weight: 900; letter-spacing: 0.03em; }
+h1, h2 { font-family: Book, Signs, sans-serif; font-weight: 600; letter-spacing: -0.01em; }
 h1 { font-size: 2.1em; line-height: 1; margin: 0.3em 0 1.2em; }
-h1 .num { display: block; font-size: 2.3em; line-height: 0.85; margin-bottom: 0.08em; }
+h1 .num { display: block; font-family: Display, Book, sans-serif; font-weight: 700; letter-spacing: 0.03em; font-size: 2.3em; line-height: 0.85; margin-bottom: 0.08em; }
 h2 { font-size: 1.45em; line-height: 1.05; margin: 1.8em 0 0.6em; padding-top: 0.35em; border-top: 2px solid #141414; }
 h3 { font-size: 1.1em; font-weight: 700; margin: 1.3em 0 0.4em; }
 p, ul, ol, dl, table, figure, pre { margin: 0 0 0.8em; }
