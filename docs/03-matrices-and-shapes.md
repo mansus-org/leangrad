@@ -167,18 +167,18 @@ A `[m, k]` and B `[k, n]`, (A·B)ᵀ is `[n, m]`, and so is Bᵀ·Aᵀ, `[n, k]`
 
 Addition, ⊙ (entry-by-entry multiplication) and functions like the sigmoid
 work on each entry alone, so the shapes must be equal. Yet `predict` in
-chapter 1 computes `X @ w + b`, 64 dot products plus the scalar b, and numpy
-accepts it: without a word, it repeats b 64 times, once per example, and adds
+chapter 1 computes `X @ w + b`, 8 dot products plus the scalar b, and numpy
+accepts it: without a word, it repeats b 8 times, once per example, and adds
 the copies. This is **broadcasting**. It saves typing, and numpy will apply it
 as readily to two arrays you never meant to combine.
 
 LeanGrad makes the repetition a step of its own, `expand`, because the
 repetition has a derivative, and a step you can't see is one whose derivative
-you can forget. You have already computed this one: b was copied 64 times, so
-its gradient is the sum of the 64 entries of g, the `np.sum(g)` in chapter 2's
+you can forget. You have already computed this one: b was copied 8 times, so
+its gradient is the sum of the 8 entries of g, the `np.sum(g)` in chapter 2's
 `gradient` (chapter 5 derives the rule).
 
-Both sides of broadcasting. The first part subtracts the targets from 64
+Both sides of broadcasting. The first part subtracts the targets from 8
 predictions twice: once with `y` as the vector it is, and once as a column,
 `y[:, None]`, a shape that looks as reasonable to subtract. The strides line
 asks numpy how it stores a repeated number, and the last lines show what
@@ -186,36 +186,36 @@ LeanGrad does with the mistake. Save it as `python/mine/broadcast.py`:
 
 ```python
 import numpy as np
-from neuron import b, b_true, predict, w_true, y
+from neuron import b, b_rule, predict, w_rule, y
 from leangrad import Tape
 
 if __name__ == "__main__":
-    p = predict(w_true / 2, b_true)                  # 64 predictions, no longer all equal
+    p = predict(w_rule / 10, b_rule / 10)            # the rule, softened: 8 predictions, not all equal
     for name, target in (("p - y", y), ("p - y[:, None]", y[:, None])):
         d = p - target
         print(f"{name:15} shape {str(d.shape):9} mean square {np.mean(d * d):.6f}")
-    print("b broadcast to 64 entries has strides", np.broadcast_to(np.float64(b), (64,)).strides)
+    print("b broadcast to 8 entries has strides", np.broadcast_to(np.float64(b), (8,)).strides)
 
     t = Tape()
     try:
-        t.sub(t.input("p", (64,)), t.input("y", (64, 1)))
+        t.sub(t.input("p", (8,)), t.input("y", (8, 1)))
     except ValueError as error:
         print("LeanGrad:", error)
 ```
 
 ```
 $ uv run mine/broadcast.py
-p - y           shape (64,)     mean square 0.015557
-p - y[:, None]  shape (64, 64)  mean square 0.119957
-b broadcast to 64 entries has strides (0,)
-LeanGrad: sub: incompatible shapes (64,) and (64, 1)
+p - y           shape (8,)      mean square 0.115222
+p - y[:, None]  shape (8, 8)    mean square 0.286461
+b broadcast to 8 entries has strides (0,)
+LeanGrad: sub: incompatible shapes (8,) and (8, 1)
 ```
 
 numpy accepts the column and quietly compares every prediction with every
-target, a [64, 64] array. The loss that comes out is a valid number, 0.119957
-where the right one is 0.015557, and nothing warns you. A stride of 0 means
-that stepping to the next entry moves nowhere: b is not copied 64 times, one
-number is read at 64 places. LeanGrad refuses the mistake on the line that
+target, an [8, 8] array. The loss that comes out is a valid number, 0.286461
+where the right one is 0.115222, and nothing warns you. A stride of 0 means
+that stepping to the next entry moves nowhere: b is not copied 8 times, one
+number is read at 8 places. LeanGrad refuses the mistake on the line that
 records it.
 
 ## Length and angle

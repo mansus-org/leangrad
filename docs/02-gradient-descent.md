@@ -290,17 +290,17 @@ if __name__ == "__main__":
 ```
 $ uv run mine/firstorder.py
 lr      change of L    predicted by the slope   ratio
- 0.01      -0.000096              -0.000096    1.00
-  0.1      -0.000962              -0.000965    1.00
-    1      -0.009355              -0.009648    0.97
-    4      -0.033684              -0.038591    0.87
-   40      -0.074578              -0.385907    0.19
+ 0.01      -0.000117              -0.000117    1.00
+  0.1      -0.001165              -0.001172    0.99
+    1      -0.010959              -0.011719    0.94
+    4      -0.033917              -0.046875    0.72
+   40       0.101531              -0.468750   -0.22
 ```
 
 At 0.01 and 0.1 the change of L and the straight line's prediction agree to
-within half a percent. At 1 the line is 3% off, at 4 (the rate of the training
-above) 13% too hopeful, and at 40 the step gains a fifth of what the slope
-promised: the line is a good picture only near the point.
+within 1%. At 1 the line is 6% off, at 4 (the rate of the training above) 28%
+too hopeful, and at 40 the step makes L worse, where the slope promised a big
+gain: the line is a good picture only near the point.
 
 ## A gradient from a few examples
 

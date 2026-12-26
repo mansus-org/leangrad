@@ -339,13 +339,13 @@ if __name__ == "__main__":
 $ uv run mine/lgcheck.py
 w: grad against central differences, error below 1e-9
 b: grad against central differences, error below 1e-9
-w, with the gradient made 1% too big: error 6.7e-04
+w, with the gradient made 1% too big: error 3.5e-04
 ```
 
 Both gradients agree with central differences to better than 1e-9. A gradient
-1% too big scores 6.7e-04, which is far above that, so the check would catch
+1% too big scores 3.5e-04, which is far above that, so the check would catch
 it. (The score is small in absolute terms because `max_rel_err` compares
-absolutely below 1, and these slopes are about 0.07.)
+absolutely below 1, and these slopes are about 0.035.)
 
 ## Warm-ups
 

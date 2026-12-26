@@ -122,12 +122,12 @@ Since the program reads the book, your numbers will move as the book does:
 
 ```
 $ uv run mine/vocab.py
-68,874 characters to learn from
+74,804 characters to learn from
     0 merges: 1.00 characters per token, 1.00 on other text
-  100 merges: 1.58 characters per token, 1.60 on other text
-  300 merges: 2.03 characters per token, 1.97 on other text
- 1000 merges: 2.92 characters per token, 2.52 on other text
-the longest without punctuation: ['learning rat', 'the teacher ', 'outer product', 'the gradient ', 'multiplication']
+  100 merges: 1.58 characters per token, 1.59 on other text
+  300 merges: 2.02 characters per token, 1.97 on other text
+ 1000 merges: 2.87 characters per token, 2.54 on other text
+the longest without punctuation: ['outer product', 'the gradient ', 'multiplication', 'import numpy as ', 'import numpy as np']
 e in bytes: [101]
 é in bytes: [195, 169]
 € in bytes: [226, 130, 172]
@@ -147,9 +147,9 @@ its speakers several times as many tokens.
 **The stopping point.** Each merge makes texts shorter, and each helps less
 than the one before. The last column of the output is the one to trust, because
 it measures a chapter the merges were never counted on: there, 1,000 of them
-give 2.52 characters per token instead of 2.92. The final merges learned this
-text rather than English (`learning rat` is no English word, only the start of
-a phrase that chapters 1 to 4 keep repeating). A tokenizer can overfit (chapter 1) in the same way as
+give 2.54 characters per token instead of 2.87. The final merges learned this
+text rather than English (`import numpy as np` is no English phrase, but every
+program you type in chapters 1 to 4 has it). A tokenizer can overfit (chapter 1) in the same way as
 a model.
 
 More merges would shorten texts further, but a larger vocabulary has a price at

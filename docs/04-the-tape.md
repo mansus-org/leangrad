@@ -182,26 +182,26 @@ if __name__ == "__main__":
 
 ```
 $ uv run mine/realtape.py
-%0 = input X : [64, 3]
-%1 = input y : [64]
+%0 = input X : [8, 3]
+%1 = input y : [8]
 %2 = param w : [3]
 %3 = param b : []
-%4 = matvec %0 %2 : [64]
-%5 = expand %3 : [64]
-%6 = add %4 %5 : [64]
-%7 = sigmoid %6 : [64]
-%8 = sub %7 %1 : [64]
-%9 = mul %8 %8 : [64]
+%4 = matvec %0 %2 : [8]
+%5 = expand %3 : [8]
+%6 = add %4 %5 : [8]
+%7 = sigmoid %6 : [8]
+%8 = sub %7 %1 : [8]
+%9 = mul %8 %8 : [8]
 %10 = sum %9 : []
-%11 = scale 0.015625 %10 : []
-loss 0.091368
+%11 = scale 0.125 %10 : []
+loss 0.250000
 ```
 
-This is the listing from the start of the chapter, for 64 examples and 3
-features instead of 256 and 16. Where yours printed `expand %3 64`, the real
-tape prints the shape of the result, `[64]`, and it has checked every one of
+This is the listing from the start of the chapter, for 8 examples and 3
+features instead of 256 and 16. Where yours printed `expand %3 8`, the real
+tape prints the shape of the result, `[8]`, and it has checked every one of
 these shapes as the node was recorded. The loss that `cpu.run` computes from it
-is chapter 1's 0.091368.
+is chapter 1's untrained 0.250000.
 
 Every node in it also has a shape, checked by the builder. In yours, a wrong
 shape shows up as a numpy error when the tape runs, or worse, broadcasts into a
