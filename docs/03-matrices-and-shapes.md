@@ -162,27 +162,37 @@ there is (the Eckart–Young theorem), and what you lose is exactly the terms yo
 left out: the squared length of the error, |error|², is the sum of the
 remaining s².
 
-### Build it: two matrices, one of them simple
+### Build it: a real table, and noise
 
-Save as `python/mine/rank.py`:
+The first matrix below is built from two outer products, to see the SVD find
+them. The second is real: the Mauna Loa CO2 record of chapter 1, laid out as a
+table with a row for each year from 1959 to 2024 and a column for each month,
+minus its average. The third is random numbers of the same shape. Save as
+`python/mine/rank.py`:
 
 ```python
+from pathlib import Path
+from urllib.request import urlretrieve
+
 import numpy as np
 
-rng = np.random.default_rng(0)
 A = np.outer([1, 2, 3], [1, 0, -1, 2]) + np.outer([0, 1, 1], [2, 1, 0, 0])
 print(A)
 print("singular values:", np.linalg.svd(A, compute_uv=False).round(3) + 0)
 
-n = 200
-i, j = np.mgrid[0:n, 0:n] / n
-smooth = np.exp(-8 * (i - j)**2)          # each row is a slightly shifted copy of its neighbour
-noise = rng.normal(size=(n, n))
-print("\nrelative error of the best approximation of rank r")
-print("r          1      2      4      8     16     64")
-for name, M in (("smooth", smooth), ("noise", noise)):
+URL = "https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.txt"
+data = Path(__file__).with_name("co2_mm_mlo.txt")       # chapter 1's fit.py may have it already
+if not data.exists():
+    urlretrieve(URL, data)
+rows = np.loadtxt(data, comments="#")
+table = rows[(rows[:, 0] >= 1959) & (rows[:, 0] <= 2024), 3].reshape(-1, 12)   # a row per year, a column per month
+co2 = table - table.mean()
+noise = np.random.default_rng(0).normal(size=co2.shape)
+print(f"\n{co2.shape[0]} years x {co2.shape[1]} months: relative error of the best approximation of rank r")
+print("r          1      2      3      4      6")
+for name, M in (("CO2", co2), ("noise", noise)):
     s = np.linalg.svd(M, compute_uv=False)
-    print(f"{name:6}", " ".join(f"{np.sqrt((s[r:]**2).sum() / (s**2).sum()):6.1%}" for r in (1, 2, 4, 8, 16, 64)))
+    print(f"{name:6}", " ".join(f"{np.sqrt((s[r:]**2).sum() / (s**2).sum()):6.1%}" for r in (1, 2, 3, 4, 6)))
 ```
 
 ```
@@ -192,18 +202,23 @@ $ uv run mine/rank.py
  [ 5  1 -3  6]]
 singular values: [10.645  0.83   0.   ]
 
-relative error of the best approximation of rank r
-r          1      2      4      8     16     64
-smooth  53.5%  21.4%   1.6%   0.0%   0.0%   0.0%
-noise   99.0%  98.1%  96.2%  92.7%  86.2%  52.8%
+66 years x 12 months: relative error of the best approximation of rank r
+r          1      2      3      4      6
+CO2      5.8%   0.8%   0.7%   0.6%   0.4%
+noise   91.1%  83.1%  75.9%  69.0%  55.7%
 ```
 
 The first matrix looks full, but it was made from two outer products, and the
-SVD finds exactly two terms in it: singular values 10.645 and 0.83, then 0. Of
-the two 200 × 200 matrices, the smooth one is almost entirely its first 4
-terms, so 1,600 numbers do the work of 40,000, with an error of 1.6%. The
-random one has no structure to exploit, and with 64 of its 200 terms you still
-miss half of it.
+SVD finds exactly two terms in it: singular values 10.645 and 0.83, then 0.
+
+The CO2 table is almost entirely its first two terms, and they are easy to
+read. In the first, the month part is the same for all twelve months, and the
+year part rises from 1959 to 2024: it is each year's level, the rising trend.
+In the second, the year part is about the same for every year, and the month
+part is the seasons, highest in May and lowest in September and October. Two
+terms, (66 + 12) × 2 = 156 numbers, do the work of the table's 792, with an
+error of 0.8%. The random table has no such structure: with 6 of its 12 terms
+you still miss more than half of it.
 
 That contrast comes back later: chapter 23 compresses keys and values this way,
 and chapter 30 trains low-rank changes to a model and then asks whether the

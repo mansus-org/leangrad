@@ -71,9 +71,17 @@ one row per token.
 ## Build it: better sampling
 
 `sample` in `python/src/leangrad/infer.py` knows about temperature and nothing
-else. This version adds top-k; save it as `python/mine/topk.py`:
+else. This version adds top-k, and tries it on a real distribution: which
+character follows "th" in the whole of *A Tale of Two Cities*, the novel whose
+first sentence chapter 17 counted, with the logarithms of the counts as logits.
+Save it as `python/mine/topk.py` (it downloads the book, 0.8 MB, from Project
+Gutenberg the first time):
 
 ```python
+from collections import Counter
+from pathlib import Path
+from urllib.request import urlretrieve
+
 import numpy as np
 
 def sample(logits, temperature, rng, top_k=None):
@@ -87,27 +95,39 @@ def sample(logits, temperature, rng, top_k=None):
     return int(rng.choice(len(p), p=p / p.sum()))
 
 if __name__ == "__main__":
-    logits = np.array([3.0, 2.0, 1.0, 0.0, -1.0])
+    URL = "https://www.gutenberg.org/cache/epub/98/pg98.txt"   # A Tale of Two Cities
+    data = Path(__file__).with_name("pg98.txt")
+    if not data.exists():
+        urlretrieve(URL, data)
+    book = data.read_text(encoding="utf-8-sig").split("*** START")[1].split("*** END")[0].lower()
+    after = Counter(book[i + 2] for i in range(len(book) - 2) if book[i:i + 2] == "th")
+    chars = sorted(after, key=after.get, reverse=True)
+    logits = np.log([after[c] for c in chars])   # a model of the next character: log counts
+    print(f"{sum(after.values()):,} times 'th'; {len(chars)} different characters follow it: {''.join(chars)!r}")
     for temperature, k in ((0, None), (0.5, None), (1.0, None), (2.0, None), (1.0, 2)):
         rng = np.random.default_rng(0)
-        draws = [sample(logits, temperature, rng, k) for _ in range(10000)]
-        print(f"T={temperature:<4} top_k={k}: ", np.bincount(draws, minlength=5) / 10000)
+        share = np.bincount([sample(logits, temperature, rng, k) for _ in range(10000)], minlength=len(chars)) / 10000
+        print(f"T={temperature:<4} top_k={k}: " + "  ".join(f"{c!r} {s:.3f}" for c, s in zip(chars[:4], share)) +
+              f"  the other {len(chars) - 4}: {share[4:].sum():.3f}")
 ```
 
 ```
 $ uv run mine/topk.py
-T=0    top_k=None:  [1. 0. 0. 0. 0.]
-T=0.5  top_k=None:  [8.682e-01 1.137e-01 1.530e-02 2.300e-03 5.000e-04]
-T=1.0  top_k=None:  [0.633  0.2415 0.0819 0.0311 0.0125]
-T=2.0  top_k=None:  [0.429  0.2597 0.1607 0.0925 0.0581]
-T=1.0  top_k=2:  [0.7325 0.2675 0.     0.     0.    ]
+17,816 times 'th'; 29 different characters follow it: 'ea ior\n,.uysfl;d!-’p?é:)qcnwh'
+T=0    top_k=None: 'e' 1.000  'a' 0.000  ' ' 0.000  'i' 0.000  the other 25: 0.000
+T=0.5  top_k=None: 'e' 0.936  'a' 0.034  ' ' 0.015  'i' 0.011  the other 25: 0.003
+T=1.0  top_k=None: 'e' 0.641  'a' 0.126  ' ' 0.089  'i' 0.070  the other 25: 0.075
+T=2.0  top_k=None: 'e' 0.303  'a' 0.133  ' ' 0.105  'i' 0.099  the other 25: 0.360
+T=1.0  top_k=2: 'e' 0.841  'a' 0.159  ' ' 0.000  'i' 0.000  the other 25: 0.000
 ```
 
-At temperature 2.0, the least likely of the five tokens still comes up 581
-times in 10,000 draws. Temperature moves probability between tokens but never
-removes any, and with 248,000 tokens in a vocabulary the unlikely ones are so
-many that *together* they come up often; one absurd token can derail a whole
-text. Top-k cuts them off, and with k = 2 the last three tokens are never drawn.
+At temperature 1 the draws reproduce the book itself: "th" is followed by an e
+64% of the time. At temperature 2.0, the 25 rarer characters together come up
+in 36% of the draws, more often than the e. Temperature moves probability
+between tokens but never removes any, and with 248,000 tokens in a vocabulary
+the unlikely ones are so many that *together* they come up often; one absurd
+token can derail a whole text. Top-k cuts them off, and with k = 2 nothing but
+e and a is ever drawn.
 Once it works, move the two new lines into `infer.py`, and give `generate` a
 `top_k` to pass on.
 

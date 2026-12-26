@@ -49,46 +49,49 @@ def encode(text, merges):
     return tokens
 
 if __name__ == "__main__":
-    text = "the tape is data and the data is on the tape and the tape is read in reverse "
+    text = ("it was the best of times, it was the worst of times, it was the age of wisdom, "   # Dickens, 1859
+            "it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, ")
     merges, tokens = learn(text, 12)
     for a, b in merges:
         print(repr(a), "+", repr(b))
     print(len(text), "characters,", len(tokens), "tokens")
     print(tokens)
-    new = encode("the date is read", merges)
+    new = encode("the age of reason", merges)
     print(new)
-    assert "".join(new) == "the date is read"
+    assert "".join(new) == "the age of reason"
 ```
 
 ```
 $ uv run mine/bpe.py
+'t' + ' '
+' ' + 't'
 'e' + ' '
-'t' + 'a'
-'t' + 'h'
-'th' + 'e '
-'the ' + 'ta'
-'the ta' + 'p'
-'the tap' + 'e '
-'i' + 's'
-'is' + ' '
-'d' + ' '
-'the tape ' + 'is '
-'d' + 'a'
-77 characters, 34 tokens
-['the tape is ', 'da', 'ta', ' ', 'a', 'n', 'd ', 'the ', 'da', 'ta', ' ', 'is ', 'o', 'n', ' ', 'the tape ', 'a', 'n', 'd ', 'the tape is ', 'r', 'e', 'a', 'd ', 'i', 'n', ' ', 'r', 'e', 'v', 'e', 'r', 's', 'e ']
-['the ', 'da', 't', 'e ', 'is ', 'r', 'e', 'a', 'd']
+'i' + 't '
+'it ' + 'w'
+'it w' + 'a'
+'it wa' + 's'
+'it was' + ' t'
+'it was t' + 'h'
+'it was th' + 'e '
+'o' + 'f'
+',' + ' '
+171 characters, 93 tokens
+['it was the ', 'b', 'e', 's', 't ', 'of', ' t', 'i', 'm', 'e', 's', ', ', 'it was the ', 'w', 'o', 'r', 's', 't ', 'of', ' t', 'i', 'm', 'e', 's', ', ', 'it was the ', 'a', 'g', 'e ', 'of', ' ', 'w', 'i', 's', 'd', 'o', 'm', ', ', 'it was the ', 'a', 'g', 'e ', 'of', ' ', 'f', 'o', 'o', 'l', 'i', 's', 'h', 'n', 'e', 's', 's', ', ', 'it was the ', 'e', 'p', 'o', 'c', 'h', ' ', 'of', ' ', 'b', 'e', 'l', 'i', 'e', 'f', ', ', 'it was the ', 'e', 'p', 'o', 'c', 'h', ' ', 'of', ' ', 'i', 'n', 'c', 'r', 'e', 'd', 'u', 'l', 'i', 't', 'y', ', ']
+['t', 'h', 'e ', 'a', 'g', 'e ', 'of', ' ', 'r', 'e', 'a', 's', 'o', 'n']
 ```
 
-Twelve merges turned 77 characters into 34 tokens. Whatever this text says
-often has become a single token (the merges have, in effect, memorized
-`the tape is `), and the new sentence still encodes: "date" isn't in the
-vocabulary, so it falls apart into `da`, `t`, `e `. A word the merges never
-learned is spelled out in more, shorter tokens; with BPE, nothing is ever
-unknown.
+The text is chapter 17's, the opening of *A Tale of Two Cities*. Twelve merges
+turned its 171 characters into 93 tokens. Whatever it says often has become a
+single token (the merges have, in effect, memorized `it was the `), and a new
+phrase still encodes: "reason" isn't in the vocabulary, so it falls apart into
+single letters. Even `the ` isn't a token, because the merges built
+`it was the ` a piece at a time and `the` never stood on its own. A word the
+merges never learned is spelled out in more, shorter tokens; with BPE, nothing
+is ever unknown.
 
 Real tokenizers don't merge across word boundaries the way ours does, so none of
-them would keep a token like `the tape is `. And the model never sees letters at
-all, only token numbers. With our merges, `the tape is ` would reach it as one
+them would keep a token like `it was the `. And the model never sees letters at
+all, only token numbers. With our merges, `it was the ` would reach it as one
 number, with no letters in it to count, which is why language models have
 trouble counting the letters in a word.
 
@@ -122,11 +125,11 @@ Since the program reads the book, your numbers will move as the book does:
 
 ```
 $ uv run mine/vocab.py
-50,836 characters to learn from
+56,774 characters to learn from
     0 merges: 1.00 characters per token, 1.00 on other text
-  100 merges: 1.59 characters per token, 1.61 on other text
-  300 merges: 2.05 characters per token, 1.97 on other text
- 1000 merges: 2.94 characters per token, 2.50 on other text
+  100 merges: 1.59 characters per token, 1.60 on other text
+  300 merges: 2.03 characters per token, 1.97 on other text
+ 1000 merges: 2.88 characters per token, 2.49 on other text
 the longest without punctuation: ['the gradient ', '            cas', 'import numpy as ', '            case ', 'import numpy as np']
 e in bytes: [101]
 é in bytes: [195, 169]
@@ -147,9 +150,9 @@ its speakers several times as many tokens.
 **The stopping point.** Each merge makes texts shorter, and each helps less
 than the one before. The last column of the output is the one to trust, because
 it measures a chapter the merges were never counted on: there, 1,000 of them
-give 2.50 characters per token instead of 2.94. The final merges learned this
-text rather than English (`import numpy as np` is no English phrase, but it is
-the first line of every program you type in chapters 1 to 4). A tokenizer can overfit (chapter 1) in the same way as
+give 2.49 characters per token instead of 2.88. The final merges learned this
+text rather than English (`import numpy as np` is no English phrase, but every
+program you type in chapters 1 to 4 has it). A tokenizer can overfit (chapter 1) in the same way as
 a model.
 
 More merges would shorten texts further, but a larger vocabulary has a price at

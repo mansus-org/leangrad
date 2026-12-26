@@ -13,7 +13,7 @@ for every model would be miserable (and for a transformer, a career). A
 program can do it instead, exactly, from the code that computes the loss; that
 is **automatic differentiation**. To differentiate a computation, though, the
 program has to see it, as a value it can inspect, and an ordinary numpy program
-keeps no such value: chapter 1's neuron hands you 0.091368 and no record of how
+keeps no such value: chapter 1's neuron hands you 0.250000 and no record of how
 it got there.
 
 ## The idea
@@ -136,20 +136,20 @@ $ uv run mine/mytape.py
 %2 = leaf w
 %3 = leaf b
 %4 = matvec %0 %2 
-%5 = expand %3 64
+%5 = expand %3 8
 %6 = add %4 %5 
 %7 = sigmoid %6 
 %8 = sub %7 %1 
 %9 = mul %8 %8 
 %10 = sum %9 
-%11 = scale %10 0.015625
-tape: 0.091368   by hand: 0.091368
+%11 = scale %10 0.125
+tape: 0.250000   by hand: 0.250000
 ```
 
-Both numbers on the last line are 0.091368, the loss chapter 1 printed for the
-untrained neuron, and the tape has twelve nodes, as LeanGrad's does. The 64 in
-`expand` and the 0.015625 (1/64) in `scale` differ from LeanGrad's 256 and
-0.003906 only because chapter 1's data has 64 examples.
+Both numbers on the last line are 0.250000, the loss chapter 1 printed for the
+untrained neuron, and the tape has twelve nodes, as LeanGrad's does. The 8 in
+`expand` and the 0.125 (1/8) in `scale` differ from LeanGrad's 256 and
+0.003906 only because chapter 1's truth table has 8 rows.
 
 ## The real one
 

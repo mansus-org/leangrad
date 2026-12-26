@@ -126,49 +126,62 @@ entropy.
 
 When the model is perfect, KL(q ‖ p) and KL(p ‖ q) are both 0, and the order
 of the arguments looks like pedantry. It matters as soon as the model can't be
-perfect. Suppose the truth has two peaks, and the model is a single bump that
-can only choose its centre and its width. Which bump is best?
-Save as `python/mine/twokl.py`:
+perfect. Old Faithful, a geyser in Yellowstone, erupts at irregular intervals,
+and the waits between its eruptions have two peaks: short waits of around 54
+minutes and long ones of around 80. The data set below, which comes with R
+(Härdle, 1991), holds 272 of them. Suppose the model is a single bump that can
+only choose its centre and its width. Which bump is best?
+Save as `python/mine/twokl.py` (it downloads 4 KB the first time):
 
 ```python
+from pathlib import Path
+from urllib.request import urlretrieve
+
 import numpy as np
 
-x = np.arange(41)
+URL = "https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/datasets/faithful.csv"
+data = Path(__file__).with_name("faithful.csv")
+if not data.exists():
+    urlretrieve(URL, data)
+wait = np.loadtxt(data, delimiter=",", skiprows=1, usecols=2)      # minutes between eruptions
+x = np.arange(40, 101)                                              # the outcomes: 40 to 100 minutes
+q = np.array([np.sum(wait == v) for v in x]) / len(wait) + 1e-12   # the truth: how often each wait happened
+
 def bump(center, width):
     p = np.exp(-(((x - center) / width) ** 2) / 2) + 1e-12
     return p / p.sum()
 
-q = 0.5 * bump(10, 2) + 0.5 * bump(30, 2)        # the truth has two peaks
 kl = lambda a, b: np.sum(a * np.log(a / b))
-
-models = [(c, w) for c in range(41) for w in np.arange(1, 16, 0.5)]   # the model has only one
+valley = (x >= 62) & (x <= 70)
+models = [(c, w) for c in range(40, 101) for w in np.arange(1, 30.5, 0.5)]   # the model has one peak
 for name, cost in (("KL(q || p)", lambda p: kl(q, p)), ("KL(p || q)", lambda p: kl(p, q))):
     c, w = min(models, key=lambda m: cost(bump(*m)))
-    p = bump(c, w)
-    print(f"smallest {name}: center {c}, width {w}, chance of a value from 17 to 23: {p[17:24].sum():.3f}")
-print(f"under the truth: {q[17:24].sum():.3f}")
+    print(f"smallest {name}: center {c}, width {w}, chance of a wait from 62 to 70 minutes: {bump(c, w)[valley].sum():.3f}")
+print(f"in the data: {q[valley].sum():.3f}")
 ```
 
-The outcomes are the whole numbers 0 to 40. The program tries every centre and
-30 widths, and keeps the bump with the smallest KL in each direction. (The
-`1e-12` keeps every probability above 0, so that no KL comes out infinite.)
+The outcomes are the whole minutes from 40 to 100, and the truth q is how often
+each wait happened. The program tries every centre and 59 widths, and keeps the
+bump with the smallest KL in each direction. (The `1e-12` keeps every
+probability above 0, so that no KL comes out infinite.)
 
 ```
 $ uv run mine/twokl.py
-smallest KL(q || p): center 20, width 14.0, chance of a value from 17 to 23: 0.230
-smallest KL(p || q): center 10, width 2.0, chance of a value from 17 to 23: 0.001
-under the truth: 0.001
+smallest KL(q || p): center 71, width 15.5, chance of a wait from 62 to 70 minutes: 0.229
+smallest KL(p || q): center 79, width 5.0, chance of a wait from 62 to 70 minutes: 0.044
+in the data: 0.088
 ```
 
-The two "best" bumps have nothing in common. The first direction, KL(q ‖ p),
+The two "best" bumps have little in common. The first direction, KL(q ‖ p),
 averages over what *really* happens: its weights are the q_i. Missing something
 that happens is punished without limit, so the bump stretches until it covers
-both peaks, and pays for that by putting 23% of its probability in the valley,
-where under the truth almost nothing ever happens (0.001). The second,
-KL(p ‖ q), averages over what *the model* does: its weights are the p_i. Now
-the punishment falls on doing something that never happens, while leaving
-something out costs nothing, so the bump chooses one peak, sits on it with the
-truth's own width of 2, and forgets the other.
+both peaks, and pays for that by putting 23% of its probability on waits from 62
+to 70 minutes, the valley between the peaks, where the geyser waited only 8.8%
+of the time. The second, KL(p ‖ q), averages over what *the model* does: its
+weights are the p_i. Now the punishment falls on predicting waits that never
+happen, while leaving some out costs nothing, so the bump chooses one peak, the
+long waits, sits on it with a narrow width of 5, and forgets the short waits
+altogether.
 
 The book needs both directions, because they answer different questions.
 Training on text uses the first, since the text is a sample of q and the model
@@ -285,13 +298,16 @@ chapter 27 measures by how much when it builds the policy gradient on this.
 
 A **bigram** model predicts each character from the one before it. You can make
 one by counting or by learning, and the program below does both on the same
-text so that we can compare them. Save as `python/mine/counts.py`:
+text so that we can compare them: the opening of Charles Dickens's *A Tale of
+Two Cities* (1859), lower-cased, a sentence that repeats itself on purpose and
+so gives a table of pairs something to find. Save as `python/mine/counts.py`:
 
 ```python
 import numpy as np
 from leangrad import Tape, cpu, grad
 
-text = "the tape is data and the data is on the tape and the tape is read in reverse "
+text = ("it was the best of times, it was the worst of times, it was the age of wisdom, "   # Dickens, 1859
+        "it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, ")
 alphabet = sorted(set(text))
 V = len(alphabet)
 ids = np.array([alphabet.index(c) for c in text])
@@ -333,21 +349,23 @@ for step in range(3001):
 
 ```
 $ uv run mine/counts.py
-76 pairs, 13 characters
-uniform guess    2.5649 nats
-letter frequency 2.2928 nats
-pair counts      0.9441 nats
-after 't': {'a': 0.56, 'h': 0.44}
-step    0   2.5649 nats
-largest gradient difference 0.0e+00
-step  100   0.9701 nats
-step 1000   0.9464 nats
-step 3000   0.9449 nats
+170 pairs, 22 characters
+uniform guess    3.0910 nats
+letter frequency 2.6619 nats
+pair counts      1.1619 nats
+after 't': {' ': 0.47, 'h': 0.35, 'i': 0.12, 'y': 0.06}
+step    0   3.0910 nats
+largest gradient difference 7.8e-18
+step  100   1.2320 nats
+step 1000   1.1673 nats
+step 3000   1.1636 nats
 ```
 
-A uniform guess, which knows nothing, costs ln 13 = 2.56 nats per character.
-Knowing how often each letter occurs saves a little (2.29 nats), and knowing
-the previous character saves a lot (0.94).
+A uniform guess, which knows nothing, costs ln 22 = 3.09 nats per character.
+Knowing how often each letter occurs saves a little (2.66 nats), and knowing
+the previous character saves a lot (1.16). After a t, the table has learned
+that a space comes next 47% of the time ("it", "best", "worst") and an h 35% of
+the time ("the").
 
 The counted table is the maximum-likelihood answer: no table of bigram
 probabilities does better on this text. To see why, group the loss by the
@@ -356,22 +374,23 @@ rows can be chosen one at a time. A group, averaged over its own pairs, is a
 cross-entropy between the counted frequencies of what came next and that
 character's row, and since KL ≥ 0 it is smallest when the row equals the
 frequencies. Gradient descent was told nothing about counting, and it walks to
-the same number anyway: 0.9449 nats at step 3000, against 0.9441 for the
+the same number anyway: 1.1636 nats at step 3000, against 1.1619 for the
 counts. It approaches it without ever arriving, because a pair that never
 occurs should get probability 0, and softmax would need a logit of −∞ for that.
 
-At step 0 every logit is 0, so the model predicts 1/13 for every character,
-which is why its loss of 2.5649 nats equals the uniform guess. The program
+At step 0 every logit is 0, so the model predicts 1/22 for every character,
+which is why its loss of 3.0910 nats equals the uniform guess. The program
 builds "what you predicted, minus what happened" by hand from that same uniform
 prediction, and the tape's gradient matches it: the largest difference between
-the two is 0.0e+00, which is as exact as floating point gets.
+the two is 7.8e-18, rounding in the last of the sixteen or so digits a float64
+keeps.
 
 Small as it is, the second half of the program *is* a language model, trained
 the way the big ones are. Everything that follows replaces its one table,
 `embed(W, x)`, with a function that can look further back than one character.
 (Tables have a way of coming back; chapter 24 puts one inside a large model.)
 
-Don't be too impressed by the 0.94 nats, though. I measured it on the very text
+Don't be too impressed by the 1.16 nats, though. I measured it on the very text
 the table was counted from, and on new text a single pair the table never saw
 would cost infinite surprise. Exercise 3 tries one fix, and chapter 21 comes
 back to the problem.

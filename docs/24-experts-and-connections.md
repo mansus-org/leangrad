@@ -289,18 +289,36 @@ max(p(x) − q(x), 0) = p(x).
 
 <!-- figure: speculate | The big model's probabilities and the small one's, for one position. The overlap is accepted. The part the draft doesn't cover is where rejected tokens are drawn again. -->
 
-Save as `python/mine/draft.py`:
+The program below tries the rule on two real models of the next letter, both
+counted from *A Tale of Two Cities* (chapter 22's download): the big one has
+read the whole book, the small one only its first 2%. Each is a table of letter
+pairs, as in chapter 17, over the 26 letters and a space. Save as
+`python/mine/draft.py`:
 
 ```python
-import numpy as np
-from attend import softmax
+from pathlib import Path
+from urllib.request import urlretrieve
 
+import numpy as np
+
+URL = "https://www.gutenberg.org/cache/epub/98/pg98.txt"     # A Tale of Two Cities, as in chapter 22
+data = Path(__file__).with_name("pg98.txt")
+if not data.exists():
+    urlretrieve(URL, data)
+book = data.read_text(encoding="utf-8-sig").split("*** START")[1].split("*** END")[0].lower()
+letters = " abcdefghijklmnopqrstuvwxyz"                         # everything else becomes a space
+ids = np.array([letters.find(c) if c in letters else 0 for c in book])
+V = len(letters)
+
+def pairs(ids):
+    """A model of the next letter given the last one: counted pairs, row by row."""
+    counts = np.full((V, V), 0.5)
+    np.add.at(counts, (ids[:-1], ids[1:]), 1)
+    return counts / counts.sum(axis=1, keepdims=True)
+
+big = pairs(ids)                                 # has read the whole book
+small = pairs(ids[: len(ids) // 50])             # has read the first 2% of it
 rng = np.random.default_rng(0)
-V = 6                                            # a tiny vocabulary
-# row t: the next token's probabilities
-big = softmax(1.5 * rng.standard_normal((V, V)))
-# a cheap imitation
-small = softmax(np.log(big) + 0.5 * rng.standard_normal((V, V)))
 
 def step(last, G):
     """Draft G tokens with the small model, check them with one run of the big one."""
@@ -323,7 +341,6 @@ def step(last, G):
     return out + [int(rng.choice(V, p=big[last]))]
 
 if __name__ == "__main__":
-    np.set_printoptions(precision=3, suppress=True)
     for G in (1, 3, 5):
         text, runs = [0], 0
         while len(text) < 100000:
@@ -331,28 +348,31 @@ if __name__ == "__main__":
             runs += 1
         print(f"{G} drafted: {(len(text) - 1) / runs:.2f} tokens per run of the big model")
     text = np.array(text)
-    after0 = np.bincount(text[1:][text[:-1] == 0], minlength=V)
-    print("big model, after token 0 ", big[0])
-    print("what we generated        ", after0 / after0.sum())
-    print("small model              ", small[0])
+    t = letters.index("t")
+    after = np.bincount(text[1:][text[:-1] == t], minlength=V)
+    top = np.argsort(-big[t])[:5]
+    print("after 't':               ", "  ".join(f"{letters[i]!r}" for i in top))
+    print("big model                ", "  ".join(f"{big[t, i]:.3f}" for i in top))
+    print("what we generated        ", "  ".join(f"{after[i] / after.sum():.3f}" for i in top))
+    print("small model              ", "  ".join(f"{small[t, i]:.3f}" for i in top))
 ```
 
 ```
 $ uv run mine/draft.py
-1 drafted: 1.87 tokens per run of the big model
-3 drafted: 3.27 tokens per run of the big model
-5 drafted: 4.32 tokens per run of the big model
-big model, after token 0  [0.151 0.103 0.328 0.147 0.056 0.216]
-what we generated         [0.15  0.102 0.329 0.15  0.057 0.213]
-small model               [0.073 0.065 0.325 0.208 0.02  0.309]
+1 drafted: 1.90 tokens per run of the big model
+3 drafted: 3.43 tokens per run of the big model
+5 drafted: 4.65 tokens per run of the big model
+after 't':                'h'  ' '  'o'  'e'  'i'
+big model                 0.339  0.265  0.109  0.080  0.055
+what we generated         0.327  0.275  0.112  0.082  0.058
+small model               0.390  0.200  0.085  0.106  0.053
 ```
 
-With five guesses, the big model runs once per 4.3 tokens. And the text has the
+With five guesses, the big model runs once per 4.65 tokens. And the text has the
 big model's probabilities, up to sampling noise, even though the small model's
-are visibly different: after token 0 the big model gives token 3 a probability
-of 0.147, the generated text has it 0.15 of the time, and the small model would
-have said 0.208. A bad draft costs speed and leaves the text's distribution
-alone.
+are visibly different: after a t the big model writes h with probability 0.339,
+the generated text has it 0.327 of the time, and the small model would have
+said 0.390. A bad draft costs speed and leaves the text's distribution alone.
 
 How many tokens does a run give? If each guess is accepted with probability α,
 the first guess survives with probability α, the first two with α², and so on.
@@ -363,8 +383,11 @@ rejection, or the free one when all guesses pass), so G guesses give
     (1 − α^(G+1)) / (1 − α)     tokens per run
 
 More guesses help less and less, because one rejection throws away every guess
-after it: in the program, going from 1 guess to 3 added 1.40 tokens per run, and
-going from 3 to 5 added only 1.05. DeepSeek-V3's MTP block drafts one token and
+after it: in the program, going from 1 guess to 3 added 1.53 tokens per run, and
+going from 3 to 5 added only 1.22. There, a guess is accepted 89.9% of the time
+on average, Σ min(p, q) weighted by how often each letter comes before, and the
+formula gives 1.90, 3.43 and 4.67 tokens per run, against the 1.90, 3.43 and
+4.65 measured. DeepSeek-V3's MTP block drafts one token and
 is right 85% to 90% of the time, for which the formula gives 1.85 to 1.9 tokens
 per run; DeepSeek reports 1.8 times the speed. LongCat-2.0 drafts 3 tokens.
 DeepSeek-V4.1-Flash replaced MTP with a separate drafter of 5, which also
@@ -433,8 +456,9 @@ On paper (P) and in the Python interpreter (I).
    the streams equal? What if it is 8?
 4. Backpropagate through `sinkhorn` with chapter 5's engine, or by finite
    differences, and learn the 4 × 4 matrix closest to a given one.
-5. In `draft.py`, make the small model worse (0.5 → 2) and find the best number
-   of guesses if a draft costs a tenth of a big run.
+5. In `draft.py`, make the small model worse (let it read the first 0.1% of the
+   book) and find the best number of guesses if a draft costs a tenth of a big
+   run.
 6. Break the acceptance rule: accept whenever the guess is the big model's
    favourite token, and otherwise write the favourite. What does the text's
    distribution become? When would you want that?
