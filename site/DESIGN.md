@@ -91,7 +91,7 @@ The PDF and the EPUB embed them from `fonts/` (Atkinson pinned at weights 400,
   away with it. A square **Menu** button (2 px border) stays in the top right
   corner; it opens a panel from the right, edged by a 2 px rule, with the
   views (Book, Code, Glossary, Answers, Checking this book), every chapter by
-  part (the one shown in ink), and the theme as three buttons (System,
+  part with its number (the one shown in ink), and the theme as three buttons (System,
   Light, Dark). It is a `<details>`, so it opens without script; with
   script, Esc, a click outside it, or a link followed closes it. Until
   December 2026 a bar held the wordmark, the sections and a "Theme:" button,

@@ -38,7 +38,7 @@ body.rw { font-size: 1.0625rem; }
 
 .rw-main { max-width: 1500px; margin: 0; padding: 24px 0 0; min-width: 0; }  /* style.css keeps main to the reading width */
 .rw-title { font-size: clamp(1.75rem, 3vw, 2.5rem); margin: 0; }
-.rw-title .num { font-family: var(--display); font-stretch: 50%; font-weight: 700; letter-spacing: 0.03em; margin-right: 0.15em; }
+.rw-title .num { font-variant-numeric: tabular-nums; margin-right: 0.3em; }
 .rw-chapter-pct { margin: 6px 0 0; font-size: 0.9375rem; }
 .rw-section { font-size: 1.5rem; margin: 18px 0 12px; padding-top: 10px; border-top: 3px solid var(--ink); }
 
