@@ -414,6 +414,86 @@ Older networks that read one token after another had a span as long as the
 text, and a GPU running one had to finish token t before it could start on
 token t + 1.
 
+## Fill in the code
+
+One causal head, as `mine/attend.py` builds it: the scaled scores, the mask
+that hides the future, and the mix of values. The checks look at what each
+token may see: changing token 3 must leave tokens 0 to 2 as they were.
+
+```python exercise=attention file=mine/ex_attention.py
+import numpy as np
+
+def softmax(z):
+    e = np.exp(z - z.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+def attention(x, Wq, Wk, Wv):
+    """One causal head: each token mixes the values of itself and the tokens before it."""
+    q, k, v = x @ Wq, x @ Wk, x @ Wv              # [T, d_h] each
+    scores = ___                                  # [T, T], divided by the square root of d_h
+    future = np.triu(np.ones_like(scores), 1) == 1
+    p = softmax(___)                              # the future gets probability 0
+    return ___, p
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    x, Ws = rng.standard_normal((5, 8)), [rng.standard_normal((8, 4)) for _ in range(3)]
+    out, p = attention(x, *Ws)
+    print(p.round(2))
+```
+
+```python check=attention
+import numpy as np
+from ex_attention import attention
+
+rng = np.random.default_rng(0)
+x, Ws = rng.standard_normal((5, 8)), [rng.standard_normal((8, 4)) for _ in range(3)]
+out, p = attention(x, *Ws)
+
+def test_the_shapes():
+    assert out.shape == (5, 4) and p.shape == (5, 5)
+
+def test_each_row_adds_up_to_1_and_ignores_the_future():
+    assert np.allclose(p.sum(axis=1), 1) and np.all(np.triu(p, 1) == 0)
+
+def test_the_first_token_sees_only_itself():
+    assert np.allclose(out[0], x[0] @ Ws[2])
+
+def test_a_later_token_changes_nothing_before_it():
+    changed = x.copy()
+    changed[3] = rng.standard_normal(8)
+    assert np.allclose(attention(changed, *Ws)[0][:3], out[:3])
+
+def test_the_scores_are_scaled():
+    q, k = x @ Ws[0], x @ Ws[1]
+    s = q @ k.T / 2.0                             # d_h = 4
+    s = np.where(np.triu(np.ones((5, 5)), 1) == 1, -np.inf, s)
+    e = np.exp(s - s.max(axis=1, keepdims=True))
+    assert np.allclose(p, e / e.sum(axis=1, keepdims=True))
+```
+
+```python solution=attention
+import numpy as np
+
+def softmax(z):
+    e = np.exp(z - z.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+def attention(x, Wq, Wk, Wv):
+    """One causal head: each token mixes the values of itself and the tokens before it."""
+    q, k, v = x @ Wq, x @ Wk, x @ Wv              # [T, d_h] each
+    scores = q @ k.T / np.sqrt(k.shape[1])        # [T, T], divided by the square root of d_h
+    future = np.triu(np.ones_like(scores), 1) == 1
+    p = softmax(np.where(future, -np.inf, scores))   # the future gets probability 0
+    return p @ v, p
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    x, Ws = rng.standard_normal((5, 8)), [rng.standard_normal((8, 4)) for _ in range(3)]
+    out, p = attention(x, *Ws)
+    print(p.round(2))
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-19).

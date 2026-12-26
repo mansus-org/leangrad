@@ -332,6 +332,84 @@ and I find it one of the stranger facts in this book. Whatever the explanation
 turns out to be, the way to find out whether a network is memorizing its data
 is to measure its loss on data it hasn't seen.
 
+## Fill in the code
+
+The neuron of this chapter, in your hands: complete `predict` and `loss`, the
+two functions of `mine/neuron.py`, then check them. Untrained (every weight
+0), the neuron answers 0.5 everywhere, so its loss is 0.25; the rule written
+by hand scores about 0.000034.
+
+```python exercise=mse file=mine/ex_mse.py
+import numpy as np
+
+# The carry of a one-bit adder, as in mine/neuron.py: all eight cases, one per row.
+X = np.array([[a, b, c] for a in (0, 1) for b in (0, 1) for c in (0, 1)], dtype=float)
+y = (X.sum(axis=1) >= 2).astype(float)
+
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+def predict(w, b):
+    """The neuron's answer for each row of X, between 0 and 1."""
+    return ___
+
+def loss(w, b):
+    """The mean of the squared differences between the answers and y."""
+    d = ___
+    return ___
+
+if __name__ == "__main__":
+    print(f"untrained: {loss(np.zeros(3), 0.0):.6f}")
+    print(f"the rule:  {loss(np.array([10.0, 10.0, 10.0]), -15.0):.6f}")
+```
+
+```python check=mse
+import numpy as np
+from ex_mse import X, y, loss, predict
+
+def test_one_answer_per_row_between_0_and_1():
+    p = predict(np.array([1.0, -2.0, 0.5]), 0.3)
+    assert p.shape == (8,) and np.all((0 < p) & (p < 1))
+
+def test_untrained_it_answers_one_half():
+    assert np.allclose(predict(np.zeros(3), 0.0), 0.5)
+
+def test_untrained_its_loss_is_a_quarter():
+    assert abs(loss(np.zeros(3), 0.0) - 0.25) < 1e-12
+
+def test_the_loss_is_a_mean_not_a_sum():
+    w, b = np.array([0.3, -0.1, 0.2]), -0.4
+    d = 1 / (1 + np.exp(-(X @ w + b))) - y
+    assert abs(loss(w, b) - np.mean(d * d)) < 1e-12
+
+def test_the_rule_written_by_hand_is_nearly_right():
+    assert 3.3e-5 < loss(np.array([10.0, 10.0, 10.0]), -15.0) < 3.5e-5
+```
+
+```python solution=mse
+import numpy as np
+
+# The carry of a one-bit adder, as in mine/neuron.py: all eight cases, one per row.
+X = np.array([[a, b, c] for a in (0, 1) for b in (0, 1) for c in (0, 1)], dtype=float)
+y = (X.sum(axis=1) >= 2).astype(float)
+
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
+
+def predict(w, b):
+    """The neuron's answer for each row of X, between 0 and 1."""
+    return sigmoid(X @ w + b)
+
+def loss(w, b):
+    """The mean of the squared differences between the answers and y."""
+    d = predict(w, b) - y
+    return np.sum(d * d) / len(y)
+
+if __name__ == "__main__":
+    print(f"untrained: {loss(np.zeros(3), 0.0):.6f}")
+    print(f"the rule:  {loss(np.array([10.0, 10.0, 10.0]), -15.0):.6f}")
+```
+
 ## Warm-ups
 
 P for pen and paper, I for the Python interpreter (`uv run python` in the

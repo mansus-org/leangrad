@@ -536,6 +536,63 @@ code punctuation ("a ="), but no meaning yet:
 
     -- Tach prot leation. For the mone the net on a a = thing i p
 
+## Fill in the code
+
+The learning-rate schedule of `mine/schedule.py`: a straight warm-up to the
+peak, then half a cosine down to a tenth of it. The checks hold your
+`lr_at` to the book's at every step.
+
+```python exercise=schedule file=mine/ex_schedule.py
+import math
+
+def lr_at(step, peak=0.003, steps=600, warmup=30):
+    """A linear warm-up to `peak` over `warmup` steps, times a cosine that falls
+    from 1 at step 0 to 0.1 at `steps`."""
+    warm = ___
+    cosine = ___
+    return peak * warm * cosine
+
+if __name__ == "__main__":
+    for step in (1, 30, 300, 600):
+        print(f"step {step:3d}  learning rate {lr_at(step):.4f}")
+```
+
+```python check=schedule
+import math
+from ex_schedule import lr_at
+
+def test_it_starts_small_and_warms_up_in_a_straight_line():
+    assert lr_at(1) < lr_at(2) < lr_at(30)
+    assert math.isclose(lr_at(10) / lr_at(5), 2, rel_tol=0.01)
+
+def test_it_ends_at_a_tenth_of_the_peak():
+    assert math.isclose(lr_at(600), 0.0003, rel_tol=1e-9)
+
+def test_the_highest_rate_is_where_the_warm_up_ends():
+    assert max(range(1, 601), key=lr_at) == 30
+
+def test_it_is_the_books_schedule_at_every_step():
+    for step in range(0, 601):
+        warm = min(1.0, step / 30)
+        book = 0.003 * warm * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / 600)))
+        assert math.isclose(lr_at(step), book, rel_tol=1e-12, abs_tol=1e-15)
+```
+
+```python solution=schedule
+import math
+
+def lr_at(step, peak=0.003, steps=600, warmup=30):
+    """A linear warm-up to `peak` over `warmup` steps, times a cosine that falls
+    from 1 at step 0 to 0.1 at `steps`."""
+    warm = min(1.0, step / warmup)
+    cosine = 0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * step / steps))
+    return peak * warm * cosine
+
+if __name__ == "__main__":
+    for step in (1, 30, 300, 600):
+        print(f"step {step:3d}  learning rate {lr_at(step):.4f}")
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-20).

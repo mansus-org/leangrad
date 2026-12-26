@@ -513,6 +513,83 @@ the table was counted from, and on new text a single pair the table never saw
 would cost infinite surprise. Exercise 3 tries one fix, and chapter 21 comes
 back to the problem.
 
+## Fill in the code
+
+Softmax and cross-entropy as `mine/softmax.py` has them, plus the gradient
+this chapter derived: the probabilities minus the one-hot answer. The checks
+include logits of 1,000, which a softmax that skips subtracting the largest
+turns into nan.
+
+```python exercise=softmax file=mine/ex_softmax.py
+import numpy as np
+
+def softmax(z):
+    """Probabilities from logits. Adding one number to every logit changes
+    nothing, so subtract the largest first: then nothing overflows."""
+    e = ___
+    return ___
+
+def cross_entropy(z, right):
+    """Minus the log of the probability given to the right answer."""
+    return ___
+
+def gradient(z, right):
+    """d cross_entropy / dz: the probabilities minus the one-hot answer."""
+    return ___
+
+if __name__ == "__main__":
+    z = np.array([2.0, 0.5, -1.0, 0.0])
+    print(softmax(z).round(4), cross_entropy(z, 0), gradient(z, 0).round(4))
+```
+
+```python check=softmax
+import numpy as np
+from ex_softmax import cross_entropy, gradient, softmax
+
+z = np.array([2.0, 0.5, -1.0, 0.0])
+
+def test_probabilities_add_up_to_1():
+    p = softmax(z)
+    assert np.all(p > 0) and abs(p.sum() - 1) < 1e-12
+
+def test_it_is_the_softmax():
+    assert np.allclose(softmax(z), np.exp(z) / np.exp(z).sum())
+
+def test_large_logits_are_fine():
+    with np.errstate(over="raise", invalid="raise"):
+        assert np.allclose(softmax(z + 1000), softmax(z))
+
+def test_cross_entropy():
+    assert np.isclose(cross_entropy(z, 1), -np.log(np.exp(0.5) / np.exp(z).sum()))
+
+def test_the_gradient_matches_nudging():
+    h = 1e-6
+    nudged = [(cross_entropy(z + e, 2) - cross_entropy(z - e, 2)) / (2 * h) for e in h * np.eye(4)]
+    assert np.allclose(gradient(z, 2), nudged, atol=1e-8)
+```
+
+```python solution=softmax
+import numpy as np
+
+def softmax(z):
+    """Probabilities from logits. Adding one number to every logit changes
+    nothing, so subtract the largest first: then nothing overflows."""
+    e = np.exp(z - z.max())
+    return e / e.sum()
+
+def cross_entropy(z, right):
+    """Minus the log of the probability given to the right answer."""
+    return -np.log(softmax(z)[right])
+
+def gradient(z, right):
+    """d cross_entropy / dz: the probabilities minus the one-hot answer."""
+    return softmax(z) - np.eye(len(z))[right]
+
+if __name__ == "__main__":
+    z = np.array([2.0, 0.5, -1.0, 0.0])
+    print(softmax(z).round(4), cross_entropy(z, 0), gradient(z, 0).round(4))
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-17).

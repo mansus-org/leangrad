@@ -436,6 +436,74 @@ X.T @ G equals the nudged gradient: True
 Only the last product has W's shape, and it is also the right one: its six
 entries match the slopes measured by nudging each entry of W.
 
+## Fill in the code
+
+For Y = X·W and a loss whose gradient with respect to Y is G, this chapter
+found dL/dW = Xᵀ·G by asking which product has the shape of W. Do the same
+for both gradients, dL/dW and dL/dX; the checks nudge every entry.
+
+```python exercise=shapes file=mine/ex_shapes.py
+import numpy as np
+
+def grads(X, W, G):
+    """For Y = X @ W and dL/dY = G: (dL/dW, dL/dX), each the shape of its matrix."""
+    dW = ___
+    dX = ___
+    return dW, dX
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    X, W, G = rng.normal(size=(5, 3)), rng.normal(size=(3, 2)), rng.normal(size=(5, 2))
+    dW, dX = grads(X, W, G)
+    print("dL/dW", dW.shape, " dL/dX", dX.shape)      # (3, 2) and (5, 3)
+```
+
+```python check=shapes
+import numpy as np
+from ex_shapes import grads
+
+def nudged(L, M, h=1e-6):
+    out = np.zeros_like(M)
+    for i in np.ndindex(M.shape):
+        e = np.zeros_like(M)
+        e[i] = h
+        out[i] = (L(M + e) - L(M - e)) / (2 * h)
+    return out
+
+def setup(B, n, k, seed=0):
+    rng = np.random.default_rng(seed)
+    return rng.normal(size=(B, n)), rng.normal(size=(n, k)), rng.normal(size=(B, k))
+
+def test_each_gradient_has_the_shape_of_its_matrix():
+    X, W, G = setup(5, 3, 2)
+    dW, dX = grads(X, W, G)
+    assert dW.shape == W.shape and dX.shape == X.shape
+
+def test_dW_matches_nudging():
+    X, W, G = setup(5, 3, 2)
+    assert np.allclose(grads(X, W, G)[0], nudged(lambda W: np.sum(G * (X @ W)), W), atol=1e-6)
+
+def test_dX_matches_nudging():
+    X, W, G = setup(4, 6, 3, seed=1)
+    assert np.allclose(grads(X, W, G)[1], nudged(lambda X: np.sum(G * (X @ W)), X), atol=1e-6)
+```
+
+```python solution=shapes
+import numpy as np
+
+def grads(X, W, G):
+    """For Y = X @ W and dL/dY = G: (dL/dW, dL/dX), each the shape of its matrix."""
+    dW = X.T @ G
+    dX = G @ W.T
+    return dW, dX
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    X, W, G = rng.normal(size=(5, 3)), rng.normal(size=(3, 2)), rng.normal(size=(5, 2))
+    dW, dX = grads(X, W, G)
+    print("dL/dW", dW.shape, " dL/dX", dX.shape)      # (3, 2) and (5, 3)
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-3).

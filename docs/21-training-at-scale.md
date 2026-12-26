@@ -484,6 +484,85 @@ measurement at the very end. After a hundred experiments judged on the same
 held-out text, you have fitted your *choices* to it, and it has become training
 data without a single training step on it.
 
+## Fill in the code
+
+Adam's update, as `mine/adam.py` writes it: two moving averages, corrected
+because they start at 0, and a step of about `lr` whatever the gradient's
+scale. The checks run the chapter's two parameters, whose slopes differ a
+million times.
+
+```python exercise=adam file=mine/ex_adam.py
+import numpy as np
+
+def adam(lr, b1=0.9, b2=0.99, eps=1e-8):
+    """An update for a dict of parameters, called with step = 1, 2, 3, ..."""
+    m, v = {}, {}
+    def update(w, g, step):
+        for name in w:
+            m[name] = ___                     # a moving average of the gradient
+            v[name] = ___                     # ... and of its square
+            m_hat = ___                       # both start at 0: correct for it
+            v_hat = ___
+            w[name] = w[name] - lr * m_hat / (np.sqrt(v_hat) + eps)
+    return update
+
+if __name__ == "__main__":
+    w, update = {"steep": np.array(0.0), "flat": np.array(0.0)}, adam(0.01)
+    for step in range(1, 1001):
+        update(w, {"steep": 1000 * (w["steep"] - 1), "flat": 0.001 * (w["flat"] - 1)}, step)
+    print(w)
+```
+
+```python check=adam
+import numpy as np
+from ex_adam import adam
+
+def test_the_first_step_is_lr_whatever_the_scale():
+    w, update = {"a": np.array(0.0), "b": np.array(0.0)}, adam(0.01)
+    update(w, {"a": np.array(1000.0), "b": np.array(-0.001)}, 1)
+    assert np.isclose(w["a"], -0.01, rtol=1e-4) and np.isclose(w["b"], 0.01, rtol=1e-4)
+
+def test_both_slopes_reach_their_best_value():
+    w, update = {"steep": np.array(0.0), "flat": np.array(0.0)}, adam(0.01)
+    for step in range(1, 1001):
+        update(w, {"steep": 1000 * (w["steep"] - 1), "flat": 0.001 * (w["flat"] - 1)}, step)
+    assert abs(w["steep"] - 1) < 0.01 and abs(w["flat"] - 1) < 0.05
+
+def test_it_is_adam_step_for_step():
+    rng = np.random.default_rng(3)
+    w, update = {"x": np.zeros(4)}, adam(0.003)
+    m = v = np.zeros(4)
+    x = np.zeros(4)
+    for step in range(1, 30):
+        g = rng.normal(size=4)
+        update(w, {"x": g}, step)
+        m, v = 0.9 * m + 0.1 * g, 0.99 * v + 0.01 * g * g
+        x = x - 0.003 * (m / (1 - 0.9 ** step)) / (np.sqrt(v / (1 - 0.99 ** step)) + 1e-8)
+        assert np.allclose(w["x"], x)
+```
+
+```python solution=adam
+import numpy as np
+
+def adam(lr, b1=0.9, b2=0.99, eps=1e-8):
+    """An update for a dict of parameters, called with step = 1, 2, 3, ..."""
+    m, v = {}, {}
+    def update(w, g, step):
+        for name in w:
+            m[name] = b1 * m.get(name, 0.0) + (1 - b1) * g[name]        # a moving average of the gradient
+            v[name] = b2 * v.get(name, 0.0) + (1 - b2) * g[name] ** 2   # ... and of its square
+            m_hat = m[name] / (1 - b1 ** step)                          # both start at 0: correct for it
+            v_hat = v[name] / (1 - b2 ** step)
+            w[name] = w[name] - lr * m_hat / (np.sqrt(v_hat) + eps)
+    return update
+
+if __name__ == "__main__":
+    w, update = {"steep": np.array(0.0), "flat": np.array(0.0)}, adam(0.01)
+    for step in range(1, 1001):
+        update(w, {"steep": 1000 * (w["steep"] - 1), "flat": 0.001 * (w["flat"] - 1)}, step)
+    print(w)
+```
+
 ## Warm-ups
 
 On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-21).
