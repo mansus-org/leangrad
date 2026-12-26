@@ -286,6 +286,26 @@ At 512 MiB the GPU work dwarfs all of this, and the two backends tie
 decoding, which generates text one token at a time, runs on exactly that kind
 of kernel.
 
+## A third backend: WebGPU, in a browser
+
+The book's website runs these programs on the reader's own GPU, through
+WebGPU, the web's GPU API:
+[`python/src/leangrad/gpu/webgpu.py`](../python/src/leangrad/gpu/webgpu.py)
+is a third backend with the same two interfaces. Its terms are Vulkan's under
+other names: an adapter and a device, buffers, a compute pipeline per kernel,
+a bind group where Vulkan has a descriptor set, and a command encoder whose
+compute pass records the dispatches. The kernels are the same GLSL,
+translated to WGSL, WebGPU's shading language, by
+[`gpu/make_wgsl.py`](../gpu/make_wgsl.py).
+
+Three things differ, and each shows in the code. WebGPU has no push
+constants, so every dispatch gets a 16-byte uniform buffer with its m, n, k
+and u. It orders the dispatches of a compute pass by itself, so a program
+records no barriers: on the website `byhand.py` reports 2 dispatches and 0
+barriers. And reading a result back is asynchronous in a browser, so Python
+waits for it with Pyodide's `run_sync`, which needs a browser with JSPI
+(Chrome and Edge have it).
+
 ## Bugs I met on the way
 
 None of these is about speed, but each one fails in a way worth learning to

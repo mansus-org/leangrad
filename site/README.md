@@ -101,6 +101,25 @@ code in a worker, so a long run never freezes the page.
   checked against pinned SHA-256s, and the datasets: once, into `site/.cache/`.
   If that fails the build still finishes, without Run buttons.
 
+### The GPU in the page
+
+A program that opens a GPU (`from leangrad.gpu import vulkan`) runs on the
+reader's GPU through WebGPU: in the page, `leangrad.gpu.vulkan` and `kompute`
+are `python/src/leangrad/gpu/webgpu.py`, a third backend, so the book's code
+is unchanged. Its kernels are `gpu/wgsl/`, which `gpu/make_wgsl.py` writes
+from the GLSL (`tests/test_wgsl.py` checks they are up to date). Python waits
+for the GPU with JSPI, which Chrome and Edge have; elsewhere a GPU block says
+it needs them. A command in the text that runs an example
+(`uv run examples/perceptron.py --no-fuse`) gets a Run here button; the
+examples, the docs and the Lean sources sit at `/python/examples`, `/docs`
+and `/LeanGrad`, as in the repository, so their paths work. A block that
+calls a tape operation the engine lacks (the reader's `t.tanh` of chapter 7)
+says so instead of failing.
+
+On Chromium's software GPU (SwiftShader, headless) 42 of the engine's 43 GPU
+checks pass in the page; the other, rope, is off by 2e-4 there, within what
+WGSL allows sin and cos (2^-11) but not within the check's 1e-5.
+
 ### Exercises
 
 An exercise is three fenced blocks with one name, in the chapter's Markdown,

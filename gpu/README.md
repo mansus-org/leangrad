@@ -9,6 +9,7 @@ Python package loads the same runtime as a shared library.
 | `tape_vk.h`, `tape_vk.c` | a ~550-line Vulkan runtime: devices, buffers, pipelines, recording, barriers, runs | 11 |
 | `lean_vk.c` | glue that lets Lean call tape_vk (Lean's C API is explained at its top) | 11 |
 | `lean_kompute.cpp` | the same glue for the Kompute library, the comparison backend | 11 |
+| `make_wgsl.py`, `wgsl/` | the kernels in WGSL for WebGPU (the book's pages), made from the same GLSL: run it after changing a kernel | 11 |
 
 How kernels become something the GPU runs: `lakefile.lean` compiles each
 `kernels/*.comp` with `glslc` into SPIR-V (portable GPU bytecode), writes the

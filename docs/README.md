@@ -28,8 +28,10 @@ block that is a whole program has a Run button, and runs in your browser, with
 numpy and the book's engine. Files the book saves in `python/mine/` are kept
 in your browser, so later programs import your version. Chapters 1 to 7 and 17
 to 22 end with an exercise, code with blanks to fill in, and a Check button
-that tests it. What needs a GPU or a real model (most of Part II's kernels and
-Part IV's training runs) still runs on your own machine.
+that tests it. In Chrome and Edge the GPU programs run too, on your own GPU
+through WebGPU: chapter 11's by hand, and the perceptron, the transformer and
+its decoder, from a Run here button beside their commands. What needs a real
+model (Part IV's training runs) or PyTorch still runs on your own machine.
 
 The book's factual claims were checked twice, in December 2026. Claims about
 the code were read in the code and then confirmed by running it, and measured

@@ -74,8 +74,12 @@ DATA = {
 }
 
 AVAILABLE = set(sys.stdlib_module_names) | {"numpy", "leangrad", "pytest"}
-GPU = re.compile(r"^(?:kp|leangrad\.gpu)\b")
+DEVICES = {"vulkan", "kompute"}  # the backends that open a GPU; in the page, both are WebGPU
 BUILTINS = set(dir(builtins)) | {"__file__", "__name__"}
+# The engine's tape operations: a block that calls one it lacks (t.tanh) uses
+# what the reader adds to the engine themselves, in chapter 7.
+TAPE_OPS = set(re.findall(r"^    def (\w+)\(self", (REPO / "python" / "src" / "leangrad" / "tape.py").read_text(), re.M))
+YOURS: set[str] = set()  # modules saved by such blocks (xor.py): a block that imports one is the reader's too
 
 
 # ------------------------------------------------------------ the blocks
@@ -116,25 +120,44 @@ def saved_modules(docs: list[Path]) -> set[str]:
     return names
 
 
+def yours(docs: list[Path], mine: set[str]) -> set[str]:
+    """The modules saved by blocks that use an operation the reader adds,
+    in the book's order: a block importing one of them is one too."""
+    YOURS.clear()
+    for doc in docs:
+        text = doc.read_text()
+        for m in re.finditer(r"^```python\n(.*?)^```", text, re.S | re.M):
+            before = text[:m.start()].rstrip("\n").rsplit("\n\n", 1)[-1]
+            if (target := save_target(before)) and kind(m.group(1), mine) == "yours":
+                YOURS.add(Path(target).stem)
+    return set(YOURS)
+
+
 def kind(code: str, mine: set[str]) -> str:
     """"run" if the block is a whole program the browser can run; "gpu" if it
-    needs a GPU backend; "elsewhere" if it imports what the browser lacks;
-    "excerpt" if it is part of a program (it doesn't parse alone, or reads
-    names it doesn't define)."""
+    is one that opens a GPU (in the page, through WebGPU, where the browser
+    has it); "elsewhere" if it imports what the browser lacks; "yours" if it
+    calls a tape operation the reader adds to the engine; "excerpt" if it is
+    part of a program (it doesn't parse alone, or reads names it doesn't
+    define)."""
     try:
         tree = ast.parse(code)
     except SyntaxError:
         return "excerpt"
-    defined, read = set(), set()
+    defined, read, gpu = set(), set(), False
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             modules = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+            if isinstance(node, ast.ImportFrom) and node.module == "leangrad.gpu":
+                modules += [f"leangrad.gpu.{a.name}" for a in node.names]
             for module in modules:
-                if GPU.match(module):
-                    return "gpu"
-                if module.split(".")[0] not in AVAILABLE | mine and not (isinstance(node, ast.ImportFrom) and node.level):
+                parts = module.split(".")
+                gpu |= parts[:2] == ["leangrad", "gpu"] and len(parts) > 2 and parts[2] in DEVICES
+                if parts[0] not in AVAILABLE | mine and not (isinstance(node, ast.ImportFrom) and node.level):
                     return "elsewhere"
             defined |= {(a.asname or a.name).split(".")[0] for a in node.names}
+            if {m.split(".")[0] for m in modules} & YOURS:
+                return "yours"
         elif isinstance(node, ast.Name):
             (defined if isinstance(node.ctx, (ast.Store, ast.Del)) else read).add(node.id)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -145,7 +168,23 @@ def kind(code: str, mine: set[str]) -> str:
             defined.add(node.name)
         elif isinstance(node, (ast.Global, ast.Nonlocal)):
             defined |= set(node.names)
-    return "excerpt" if read - defined - BUILTINS else "run"
+    if read - defined - BUILTINS:
+        return "excerpt"
+    return "yours" if beyond_the_engine(tree) else "gpu" if gpu else "run"
+
+
+def beyond_the_engine(tree: ast.Module) -> bool:
+    """The block makes the engine's tape (t = Tape(), Tape from leangrad) and
+    calls an operation on it the engine doesn't have: one the reader adds."""
+    engine_tape = any(isinstance(n, ast.ImportFrom) and n.module == "leangrad" and any(a.name == "Tape" for a in n.names)
+                      for n in ast.walk(tree))
+    makes_t = any(isinstance(n, ast.Assign) and any(isinstance(x, ast.Name) and x.id == "t" for x in n.targets)
+                  and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id == "Tape"
+                  for n in ast.walk(tree))
+    return engine_tape and makes_t and any(
+        isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)
+        and n.func.value.id == "t" and n.func.attr not in TAPE_OPS and not n.func.attr.startswith("_")
+        for n in ast.walk(tree))
 
 
 def mark(state) -> None:
@@ -168,14 +207,35 @@ def mark(state) -> None:
 def attributes(meta: dict, code: str, mine: set[str]) -> str:
     """The data- attributes of a Python block's <pre>, for site/run.js."""
     how = kind(code, mine)
-    if how != "run":
-        return f' data-norun="{how}"' if how in ("gpu", "elsewhere") else ""
-    out = " data-run"
+    if how not in ("run", "gpu"):
+        return f' data-norun="{how}"' if how in ("elsewhere", "yours") else ""
+    out = " data-run" + (" data-gpu" if how == "gpu" else "")
     if save := meta.get("save"):
         out += f' data-file="{save}"'
     if args := meta.get("args"):
         out += f' data-args="{html_escape(json.dumps(args))}"'
     return out
+
+
+def commands(out: str) -> str:
+    """`uv run examples/perceptron.py --no-fuse` in the text names a program
+    the page can run (on the GPU, through WebGPU): mark it for run.js, with
+    the file it runs and its arguments. Before breakable_paths, which would
+    break the command's path; commands with a --group need what the browser lacks."""
+    def one(m: re.Match) -> str:
+        try:
+            args = shlex.split(html_unescape(m.group(2)))
+        except ValueError:
+            return m.group(0)
+        if any(a.startswith(("[", "<")) or not a.isascii() for a in args):   # a usage line (--beta β), not a command
+            return m.group(0)
+        return (f'<code data-command="python/{m.group(1)}" data-args="{html_escape(json.dumps(args))}">'
+                f'uv run {m.group(1)}{m.group(2)}</code>')
+    return re.sub(r"<code>uv run (examples/\w+\.py)((?: [^<]*)?)</code>", one, out)
+
+
+def html_unescape(s: str) -> str:
+    return s.replace("&quot;", '"').replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 
 def html_escape(s: str) -> str:
@@ -267,8 +327,14 @@ def vendor(out: Path) -> tuple[str, dict[str, str]]:
     with zipfile.ZipFile(out / "run" / "leangrad.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted((engine / "leangrad").rglob("*.py")):
             z.write(f, f.relative_to(engine))
-    with zipfile.ZipFile(out / "run" / "docs.zip", "w", zipfile.ZIP_DEFLATED) as z:  # some programs read the book
-        for f in sorted((REPO / "docs").glob("*.md")):                               # (../docs from python/)
+    with zipfile.ZipFile(out / "run" / "gpu.zip", "w", zipfile.ZIP_DEFLATED) as z:   # the GPU in the page: the kernels
+        for f in sorted((REPO / "gpu" / "wgsl").glob("*.wgsl")):                     # in WGSL, and the engine's checks
+            z.write(f, f.relative_to(REPO))
+        z.write(REPO / "python" / "tests" / "test_engine.py", "book/tests/test_engine.py")
+    with zipfile.ZipFile(out / "run" / "repo.zip", "w", zipfile.ZIP_DEFLATED) as z:  # as in the repository, at /:
+        for f in [*sorted((REPO / "docs").glob("*.md")),                             # the chapters (../docs from
+                  *sorted((REPO / "LeanGrad").rglob("*.lean")),                      # python/), and what the examples
+                  *sorted((REPO / "python" / "examples").glob("*.py"))]:             # read and run
             z.write(f, f.relative_to(REPO))
     (out / "data").mkdir(exist_ok=True)
     readme = ["Copies of the data the book's programs download, so they can run in the browser.\n"]
