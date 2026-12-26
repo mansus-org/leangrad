@@ -29,6 +29,15 @@ h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
 h3 { font-size: 1.25rem; font-weight: 700; margin-block: 2rem 0.5rem; }
 p, ul, ol, dl, table, figure, pre { margin-block: 0 1.1rem; }
 li { margin-block: 0.3rem; }
+/* The text is justified, as a book's is; hyphens and a balanced last line keep a
+   narrow column from opening gaps. Headings, captions, tables, code, and the
+   labels and lists the site draws itself (part, contents, menu) stay as they are,
+   and so do the lines that say where the code is (.code-refs: "Read:", "Run:")
+   and references that print their URL (.cites). */
+.view p:not([class]), .readme p:not([class]), .view ul:not([class]) > li:not([class]),
+.view ol:not([class]) > li:not([class]), .readme ul:not([class]) > li:not([class]), .readme ol:not([class]) > li:not([class]) {
+  text-align: justify; -webkit-hyphens: auto; hyphens: auto; text-wrap: pretty;
+}
 strong { font-weight: 700; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; overflow-wrap: anywhere; } /* long URLs wrap instead of widening the page */
 a:hover { text-decoration-thickness: 2px; }

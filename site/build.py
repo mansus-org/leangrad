@@ -332,7 +332,29 @@ def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = 
 
     # Only outside links and code blocks: <pre> blocks and existing <a>s stay as they are.
     pieces = re.split(r"(<pre[ >].*?</pre>|<a [^>]*>.*?</a>)", out, flags=re.DOTALL)
-    return "".join(p if i % 2 else link_code(p) for i, p in enumerate(pieces))
+    return reference_lines(breakable_paths("".join(p if i % 2 else link_code(p) for i, p in enumerate(pieces))))
+
+
+def reference_lines(out: str) -> str:
+    """"Read:", "Run:", "Lean:" and the like say where the code is: mostly
+    code, so they stay left-aligned when the prose around them is justified
+    (justifying would stretch the spaces inside a command). So do references
+    that print their URL."""
+    out = re.sub(r"<(p|li)((?: [^>]*)?)><strong>((?:From )?(?:Read|Run|Code|Write|Lean|Python)):</strong>",
+                 lambda m: f'<{m.group(1)} class="code-refs"{m.group(2)}><strong>{m.group(3)}:</strong>', out)
+    # A reference that prints its URL ("Further reading") stays left-aligned too:
+    # a long address can't be split nicely, and the line before it would gape.
+    return re.sub(r"<li((?: [^>]*)?)>(?=(?:(?!</?li[ >]).)*?>https?://)", r'<li class="cites"\1>', out, flags=re.S)
+
+
+def breakable_paths(out: str) -> str:
+    """A path in inline code may break after a slash (<wbr>, which copying
+    ignores), so a justified line doesn't open gaps before a long one. After
+    link_code, which reads the code's text; code blocks are left alone."""
+    def one(m: re.Match) -> str:
+        return "<code>" + re.sub(r"/(?=[^/])", "/<wbr>", m.group(1)) + "</code>"
+    pieces = re.split(r"(<pre[ >].*?</pre>)", out, flags=re.DOTALL)
+    return "".join(p if i % 2 else re.sub(r"<code>([^<\n]+)</code>", one, p) for i, p in enumerate(pieces))
 
 
 def figure(name: str, caption: str, label: str, site: Site, view: tuple[str, str], attrs: str = "") -> str:
