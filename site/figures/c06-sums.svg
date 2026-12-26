@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" width="680" height="300" role="img" aria-label="The relative error of a float32 sum against the number of terms, with the two estimates">
+<title>The relative error of a float32 sum against the number of terms, with the two estimates</title>
+<defs><marker id="c06-sums-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c06-sums-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c06-sums-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="70" y1="250" x2="640" y2="250" class="rule"/>
+<text x="62" y="254" class="small" text-anchor="end">1e-10</text>
+<line x1="70" y1="204" x2="640" y2="204" class="rule"/>
+<text x="62" y="208" class="small" text-anchor="end">1e-8</text>
+<line x1="70" y1="158" x2="640" y2="158" class="rule"/>
+<text x="62" y="162" class="small" text-anchor="end">1e-6</text>
+<line x1="70" y1="112" x2="640" y2="112" class="rule"/>
+<text x="62" y="116" class="small" text-anchor="end">1e-4</text>
+<line x1="70" y1="66" x2="640" y2="66" class="rule"/>
+<text x="62" y="70" class="small" text-anchor="end">1e-2</text>
+<line x1="70" y1="20" x2="640" y2="20" class="rule"/>
+<text x="62" y="24" class="small" text-anchor="end">1e0</text>
+<line x1="70" y1="20" x2="70" y2="250" class="rule"/>
+<text x="70" y="268" class="small" text-anchor="middle">1e1</text>
+<line x1="184" y1="20" x2="184" y2="250" class="rule"/>
+<text x="184" y="268" class="small" text-anchor="middle">1e2</text>
+<line x1="298" y1="20" x2="298" y2="250" class="rule"/>
+<text x="298" y="268" class="small" text-anchor="middle">1e3</text>
+<line x1="412" y1="20" x2="412" y2="250" class="rule"/>
+<text x="412" y="268" class="small" text-anchor="middle">1e4</text>
+<line x1="526" y1="20" x2="526" y2="250" class="rule"/>
+<text x="526" y="268" class="small" text-anchor="middle">1e5</text>
+<line x1="640" y1="20" x2="640" y2="250" class="rule"/>
+<text x="640" y="268" class="small" text-anchor="middle">1e6</text>
+<line x1="70" y1="250" x2="640" y2="250" class="thin"/>
+<line x1="70" y1="20" x2="70" y2="250" class="thin"/>
+<text x="355" y="286" class="small" text-anchor="middle">number of terms n</text>
+<text x="34" y="140" class="small" text-anchor="middle">error</text>
+<polyline points="70.0,163.1 96.3,157.8 126.0,151.8 155.3,145.9 184.0,140.1 212.3,134.4 241.0,128.6 269.5,122.9 298.0,117.1 326.5,111.4 355.0,105.6 383.5,99.9 412.0,94.1 440.5,88.4 469.0,82.6 497.5,76.9 526.0,71.1 554.5,65.4 583.0,59.6 611.5,53.9 640.0,48.1" class="rule"/>
+<polyline points="70.0,174.6 96.3,172.0 126.0,169.0 155.3,166.0 184.0,163.1 212.3,160.3 241.0,157.4 269.5,154.5 298.0,151.6 326.5,148.7 355.0,145.9 383.5,143.0 412.0,140.1 440.5,137.2 469.0,134.4 497.5,131.5 526.0,128.6 554.5,125.7 583.0,122.9 611.5,120.0 640.0,117.1" class="rule"/>
+<text x="628.6" y="45.2" class="small" text-anchor="end">n·6e-8</text>
+<text x="628.6" y="112.6" class="small" text-anchor="end">√n·6e-8</text>
+<polyline points="70.0,197.0 96.3,182.9 126.0,178.0 155.3,209.6 184.0,185.5 212.3,174.5 241.0,173.4 269.5,171.8 298.0,172.7 326.5,154.9 355.0,156.2 383.5,163.9 412.0,160.1 440.5,158.8 469.0,143.1 497.5,154.7 526.0,148.8 554.5,218.7 583.0,149.9 611.5,132.2 640.0,134.8" class="heavy"/>
+<circle cx="70.0" cy="197.0" r="3.5" class="solid"/>
+<circle cx="96.3" cy="182.9" r="3.5" class="solid"/>
+<circle cx="126.0" cy="178.0" r="3.5" class="solid"/>
+<circle cx="155.3" cy="209.6" r="3.5" class="solid"/>
+<circle cx="184.0" cy="185.5" r="3.5" class="solid"/>
+<circle cx="212.3" cy="174.5" r="3.5" class="solid"/>
+<circle cx="241.0" cy="173.4" r="3.5" class="solid"/>
+<circle cx="269.5" cy="171.8" r="3.5" class="solid"/>
+<circle cx="298.0" cy="172.7" r="3.5" class="solid"/>
+<circle cx="326.5" cy="154.9" r="3.5" class="solid"/>
+<circle cx="355.0" cy="156.2" r="3.5" class="solid"/>
+<circle cx="383.5" cy="163.9" r="3.5" class="solid"/>
+<circle cx="412.0" cy="160.1" r="3.5" class="solid"/>
+<circle cx="440.5" cy="158.8" r="3.5" class="solid"/>
+<circle cx="469.0" cy="143.1" r="3.5" class="solid"/>
+<circle cx="497.5" cy="154.7" r="3.5" class="solid"/>
+<circle cx="526.0" cy="148.8" r="3.5" class="solid"/>
+<circle cx="554.5" cy="218.7" r="3.5" class="solid"/>
+<circle cx="583.0" cy="149.9" r="3.5" class="solid"/>
+<circle cx="611.5" cy="132.2" r="3.5" class="solid"/>
+<circle cx="640.0" cy="134.8" r="3.5" class="solid"/>
+</svg>

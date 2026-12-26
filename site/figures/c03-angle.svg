@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 230" width="680" height="230" role="img" aria-label="Four pairs of 2-d vectors with the angle between them and their cosine similarity">
+<title>Four pairs of 2-d vectors with the angle between them and their cosine similarity</title>
+<defs><marker id="c03-angle-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c03-angle-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c03-angle-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="5" y1="90" x2="155" y2="90" class="rule"/>
+<line x1="80" y1="15" x2="80" y2="165" class="rule"/>
+<line x1="80" y1="90" x2="105" y2="115" class="ink" marker-end="url(#c03-angle-ink)"/>
+<line x1="80" y1="90" x2="130" y2="140" class="thin" marker-end="url(#c03-angle-thin)"/>
+<text x="80" y="190" class="small link" text-anchor="middle">same signs</text>
+<text x="80" y="208" class="small" text-anchor="middle">θ = 0°, cosine 1.000</text>
+<text x="95" y="119" class="mono" text-anchor="middle">x</text>
+<text x="138" y="154" class="mono" text-anchor="middle">y</text>
+<line x1="170" y1="90" x2="320" y2="90" class="rule"/>
+<line x1="245" y1="15" x2="245" y2="165" class="rule"/>
+<line x1="245" y1="90" x2="270" y2="115" class="ink" marker-end="url(#c03-angle-ink)"/>
+<line x1="245" y1="90" x2="270" y2="65" class="thin" marker-end="url(#c03-angle-thin)"/>
+<text x="245" y="190" class="small link" text-anchor="middle">unrelated</text>
+<text x="245" y="208" class="small" text-anchor="middle">θ = 90°, cosine 0.000</text>
+<text x="278" y="129" class="mono" text-anchor="middle">x</text>
+<text x="278" y="59" class="mono" text-anchor="middle">y</text>
+<line x1="335" y1="90" x2="485" y2="90" class="rule"/>
+<line x1="410" y1="15" x2="410" y2="165" class="rule"/>
+<line x1="410" y1="90" x2="435" y2="115" class="ink" marker-end="url(#c03-angle-ink)"/>
+<line x1="410" y1="90" x2="360" y2="40" class="thin" marker-end="url(#c03-angle-thin)"/>
+<text x="410" y="190" class="small link" text-anchor="middle">opposed</text>
+<text x="410" y="208" class="small" text-anchor="middle">θ = 180°, cosine −1.000</text>
+<text x="443" y="129" class="mono" text-anchor="middle">x</text>
+<text x="352" y="34" class="mono" text-anchor="middle">y</text>
+<line x1="500" y1="90" x2="650" y2="90" class="rule"/>
+<line x1="575" y1="15" x2="575" y2="165" class="rule"/>
+<line x1="575" y1="90" x2="650" y2="90" class="ink" marker-end="url(#c03-angle-ink)"/>
+<line x1="575" y1="90" x2="625" y2="40" class="thin" marker-end="url(#c03-angle-thin)"/>
+<text x="575" y="190" class="small link" text-anchor="middle">a slant</text>
+<text x="575" y="208" class="small" text-anchor="middle">θ = 45°, cosine 0.707</text>
+<text x="658" y="104" class="mono" text-anchor="middle">x</text>
+<text x="633" y="34" class="mono" text-anchor="middle">y</text>
+</svg>

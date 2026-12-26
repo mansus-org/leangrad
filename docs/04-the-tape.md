@@ -13,7 +13,7 @@ for every model would be miserable (and for a transformer, a career). A
 program can do it instead, exactly, from the code that computes the loss; that
 is **automatic differentiation**. To differentiate a computation, though, the
 program has to see it, as a value it can inspect, and an ordinary numpy program
-keeps no such value: chapter 1's neuron hands you 0.091368 and no record of how
+keeps no such value: chapter 1's neuron hands you 0.250000 and no record of how
 it got there.
 
 ## The idea
@@ -136,26 +136,72 @@ $ uv run mine/mytape.py
 %2 = leaf w
 %3 = leaf b
 %4 = matvec %0 %2 
-%5 = expand %3 64
+%5 = expand %3 8
 %6 = add %4 %5 
 %7 = sigmoid %6 
 %8 = sub %7 %1 
 %9 = mul %8 %8 
 %10 = sum %9 
-%11 = scale %10 0.015625
-tape: 0.091368   by hand: 0.091368
+%11 = scale %10 0.125
+tape: 0.250000   by hand: 0.250000
 ```
 
-Both numbers on the last line are 0.091368, the loss chapter 1 printed for the
-untrained neuron, and the tape has twelve nodes, as LeanGrad's does. The 64 in
-`expand` and the 0.015625 (1/64) in `scale` differ from LeanGrad's 256 and
-0.003906 only because chapter 1's data has 64 examples.
+Both numbers on the last line are 0.250000, the loss chapter 1 printed for the
+untrained neuron, and the tape has twelve nodes, as LeanGrad's does. The 8 in
+`expand` and the 0.125 (1/8) in `scale` differ from LeanGrad's 256 and
+0.003906 only because chapter 1's truth table has 8 rows.
 
 ## The real one
 
 Open `python/src/leangrad/tape.py` next to yours. It has more operations, for
 the transformer of Part III, and its leaves come in two kinds: `input` for data
 and `param` for what we train.
+
+Here is chapter 1's neuron on the real tape, the same twelve nodes as yours
+with a shape on every line. Save it as `python/mine/realtape.py`:
+
+```python
+import numpy as np
+import neuron as n
+from leangrad import Tape, cpu
+
+def build(B, features):
+    t = Tape()
+    X, y = t.input("X", (B, features)), t.input("y", (B,))
+    w, b = t.param("w", (features,)), t.param("b", ())
+    z = t.add(t.matvec(X, w), t.expand(b, (B,)))
+    d = t.sub(t.sigmoid(z), y)
+    return t, t.scale(1 / B, t.sum(t.mul(d, d))), w, b
+
+if __name__ == "__main__":
+    t, loss, w, b = build(*n.X.shape)
+    print(t.pretty())
+    out = cpu.run(t, {"X": n.X, "y": n.y, "w": n.w, "b": np.array(n.b)})
+    print(f"loss {out[loss]:.6f}")
+```
+
+```
+$ uv run mine/realtape.py
+%0 = input X : [8, 3]
+%1 = input y : [8]
+%2 = param w : [3]
+%3 = param b : []
+%4 = matvec %0 %2 : [8]
+%5 = expand %3 : [8]
+%6 = add %4 %5 : [8]
+%7 = sigmoid %6 : [8]
+%8 = sub %7 %1 : [8]
+%9 = mul %8 %8 : [8]
+%10 = sum %9 : []
+%11 = scale 0.125 %10 : []
+loss 0.250000
+```
+
+This is the listing from the start of the chapter, for 8 examples and 3
+features instead of 256 and 16. Where yours printed `expand %3 8`, the real
+tape prints the shape of the result, `[8]`, and it has checked every one of
+these shapes as the node was recorded. The loss that `cpu.run` computes from it
+is chapter 1's untrained 0.250000.
 
 Every node in it also has a shape, checked by the builder. In yours, a wrong
 shape shows up as a numpy error when the tape runs, or worse, broadcasts into a

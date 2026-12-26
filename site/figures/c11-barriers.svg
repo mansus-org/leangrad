@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 190" width="680" height="190" role="img" aria-label="The same dispatches in two orders, with the barriers the rule inserts">
+<title>The same dispatches in two orders, with the barriers the rule inserts</title>
+<defs><marker id="c11-barriers-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c11-barriers-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c11-barriers-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<text x="40" y="26" class="small" text-anchor="start">one chain, then the other: 5 barriers</text>
+<rect x="40" y="40" width="56" height="30" class="soft"/>
+<text x="68" y="60" class="mono" text-anchor="middle">b1</text>
+<rect x="120" y="40" width="56" height="30" class="soft"/>
+<text x="148" y="60" class="mono" text-anchor="middle">b2</text>
+<line x1="108" y1="32" x2="108" y2="78" class="heavy"/>
+<rect x="200" y="40" width="56" height="30" class="soft"/>
+<text x="228" y="60" class="mono" text-anchor="middle">b3</text>
+<line x1="188" y1="32" x2="188" y2="78" class="heavy"/>
+<rect x="280" y="40" width="56" height="30" class="soft"/>
+<text x="308" y="60" class="mono" text-anchor="middle">c1</text>
+<rect x="360" y="40" width="56" height="30" class="soft"/>
+<text x="388" y="60" class="mono" text-anchor="middle">c2</text>
+<line x1="348" y1="32" x2="348" y2="78" class="heavy"/>
+<rect x="440" y="40" width="56" height="30" class="soft"/>
+<text x="468" y="60" class="mono" text-anchor="middle">c3</text>
+<line x1="428" y1="32" x2="428" y2="78" class="heavy"/>
+<rect x="520" y="40" width="56" height="30" class="soft"/>
+<text x="548" y="60" class="mono" text-anchor="middle">d</text>
+<line x1="508" y1="32" x2="508" y2="78" class="heavy"/>
+<text x="40" y="102" class="small" text-anchor="start">alternating: 3 barriers</text>
+<rect x="40" y="116" width="56" height="30" class="soft"/>
+<text x="68" y="136" class="mono" text-anchor="middle">b1</text>
+<rect x="120" y="116" width="56" height="30" class="soft"/>
+<text x="148" y="136" class="mono" text-anchor="middle">c1</text>
+<rect x="200" y="116" width="56" height="30" class="soft"/>
+<text x="228" y="136" class="mono" text-anchor="middle">b2</text>
+<line x1="188" y1="108" x2="188" y2="154" class="heavy"/>
+<rect x="280" y="116" width="56" height="30" class="soft"/>
+<text x="308" y="136" class="mono" text-anchor="middle">c2</text>
+<rect x="360" y="116" width="56" height="30" class="soft"/>
+<text x="388" y="136" class="mono" text-anchor="middle">b3</text>
+<line x1="348" y1="108" x2="348" y2="154" class="heavy"/>
+<rect x="440" y="116" width="56" height="30" class="soft"/>
+<text x="468" y="136" class="mono" text-anchor="middle">c3</text>
+<rect x="520" y="116" width="56" height="30" class="soft"/>
+<text x="548" y="136" class="mono" text-anchor="middle">d</text>
+<line x1="508" y1="108" x2="508" y2="154" class="heavy"/>
+</svg>

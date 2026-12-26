@@ -52,6 +52,29 @@ the surprise of a fair coin landing either way: −log₂ ½ = 1. Since
 log₂ x = ln x / ln 2, you turn nats into bits by dividing by ln 2 ≈ 0.693. I
 quote losses in nats, because that is what `np.log` gives you.
 
+To see the underflow and the units on a text of a thousand tokens, each given probability 0.1, save it as `python/mine/surprise.py`:
+
+```python
+import numpy as np
+
+p = np.full(1000, 0.1)                           # a text of 1,000 tokens, each given probability 0.1
+print("product of the probabilities:", np.prod(p))
+print(f"sum of the surprises: {-np.log(p).sum():.1f} nats = {-np.log2(p).sum():.1f} bits")
+for chance in (0.5, 0.1, 0.001):
+    print(f"p = {chance:<5} surprise {-np.log(chance):.2f} nats, {-np.log2(chance):.2f} bits")
+```
+
+```
+$ uv run mine/surprise.py
+product of the probabilities: 0.0
+sum of the surprises: 2302.6 nats = 3321.9 bits
+p = 0.5   surprise 0.69 nats, 1.00 bits
+p = 0.1   surprise 2.30 nats, 3.32 bits
+p = 0.001 surprise 6.91 nats, 9.97 bits
+```
+
+The product of the thousand probabilities is 10⁻¹⁰⁰⁰, far below the smallest float64, so numpy returns 0.0; the sum of their surprises is an ordinary 2302.6 nats. A fair coin costs one bit, and every tenfold drop in probability adds 3.32 bits.
+
 ## Entropy, cross-entropy, KL
 
 A **distribution** is a list of probabilities, one for each possible outcome,
@@ -122,53 +145,94 @@ log 4.)
 The uniform guess pays 0.059 nats per outcome on top of the 1.040 nats of
 entropy.
 
-## The two directions of KL
-
-When the model is perfect, KL(q ‖ p) and KL(p ‖ q) are both 0, and the order
-of the arguments looks like pedantry. It matters as soon as the model can't be
-perfect. Suppose the truth has two peaks, and the model is a single bump that
-can only choose its centre and its width. Which bump is best?
-Save as `python/mine/twokl.py`:
+To compute the table's three numbers, and to try the inequality on random models, save it as `python/mine/entropy.py`:
 
 ```python
 import numpy as np
 
-x = np.arange(41)
+q, p = np.array([1 / 2, 1 / 4, 1 / 4]), np.full(3, 1 / 3)
+entropy = -np.sum(q * np.log(q))
+cross = -np.sum(q * np.log(p))
+print(f"H(q)      {entropy:.3f} nats = {entropy / np.log(2):.1f} bits")
+print(f"H(q, p)   {cross:.3f} nats")
+print(f"KL(q||p)  {cross - entropy:.3f} nats")
+
+rng = np.random.default_rng(0)
+models = rng.dirichlet(np.ones(3), 100_000)      # 100,000 other models of the three outcomes
+kl = -(q * np.log(models)).sum(axis=1) - entropy
+print(f"of {len(kl):,} random models, the smallest KL is {kl.min():.1e} and {np.sum(kl < 0)} are below 0")
+```
+
+```
+$ uv run mine/entropy.py
+H(q)      1.040 nats = 1.5 bits
+H(q, p)   1.099 nats
+KL(q||p)  0.059 nats
+of 100,000 random models, the smallest KL is 1.5e-06 and 0 are below 0
+```
+
+The first three lines are the table. The last tries KL ≥ 0 on 100,000 random models of the three outcomes: none comes out below 0, and the closest to q has a KL of 1.5·10⁻⁶.
+
+## The two directions of KL
+
+When the model is perfect, KL(q ‖ p) and KL(p ‖ q) are both 0, and the order
+of the arguments looks like pedantry. It matters as soon as the model can't be
+perfect. Old Faithful, a geyser in Yellowstone, erupts at irregular intervals,
+and the waits between its eruptions have two peaks: short waits of around 54
+minutes and long ones of around 80. The data set below, which comes with R
+(Härdle, 1991), holds 272 of them. Suppose the model is a single bump that can
+only choose its centre and its width. Which bump is best?
+Save as `python/mine/twokl.py` (it downloads 4 KB the first time):
+
+```python
+from pathlib import Path
+from urllib.request import urlretrieve
+
+import numpy as np
+
+URL = "https://raw.githubusercontent.com/vincentarelbundock/Rdatasets/master/csv/datasets/faithful.csv"
+data = Path(__file__).with_name("faithful.csv")
+if not data.exists():
+    urlretrieve(URL, data)
+wait = np.loadtxt(data, delimiter=",", skiprows=1, usecols=2)      # minutes between eruptions
+x = np.arange(40, 101)                                              # the outcomes: 40 to 100 minutes
+q = np.array([np.sum(wait == v) for v in x]) / len(wait) + 1e-12   # the truth: how often each wait happened
+
 def bump(center, width):
     p = np.exp(-(((x - center) / width) ** 2) / 2) + 1e-12
     return p / p.sum()
 
-q = 0.5 * bump(10, 2) + 0.5 * bump(30, 2)        # the truth has two peaks
 kl = lambda a, b: np.sum(a * np.log(a / b))
-
-models = [(c, w) for c in range(41) for w in np.arange(1, 16, 0.5)]   # the model has only one
+valley = (x >= 62) & (x <= 70)
+models = [(c, w) for c in range(40, 101) for w in np.arange(1, 30.5, 0.5)]   # the model has one peak
 for name, cost in (("KL(q || p)", lambda p: kl(q, p)), ("KL(p || q)", lambda p: kl(p, q))):
     c, w = min(models, key=lambda m: cost(bump(*m)))
-    p = bump(c, w)
-    print(f"smallest {name}: center {c}, width {w}, chance of a value from 17 to 23: {p[17:24].sum():.3f}")
-print(f"under the truth: {q[17:24].sum():.3f}")
+    print(f"smallest {name}: center {c}, width {w}, chance of a wait from 62 to 70 minutes: {bump(c, w)[valley].sum():.3f}")
+print(f"in the data: {q[valley].sum():.3f}")
 ```
 
-The outcomes are the whole numbers 0 to 40. The program tries every centre and
-30 widths, and keeps the bump with the smallest KL in each direction. (The
-`1e-12` keeps every probability above 0, so that no KL comes out infinite.)
+The outcomes are the whole minutes from 40 to 100, and the truth q is how often
+each wait happened. The program tries every centre and 59 widths, and keeps the
+bump with the smallest KL in each direction. (The `1e-12` keeps every
+probability above 0, so that no KL comes out infinite.)
 
 ```
 $ uv run mine/twokl.py
-smallest KL(q || p): center 20, width 14.0, chance of a value from 17 to 23: 0.230
-smallest KL(p || q): center 10, width 2.0, chance of a value from 17 to 23: 0.001
-under the truth: 0.001
+smallest KL(q || p): center 71, width 15.5, chance of a wait from 62 to 70 minutes: 0.229
+smallest KL(p || q): center 79, width 5.0, chance of a wait from 62 to 70 minutes: 0.044
+in the data: 0.088
 ```
 
-The two "best" bumps have nothing in common. The first direction, KL(q ‖ p),
+The two "best" bumps have little in common. The first direction, KL(q ‖ p),
 averages over what *really* happens: its weights are the q_i. Missing something
 that happens is punished without limit, so the bump stretches until it covers
-both peaks, and pays for that by putting 23% of its probability in the valley,
-where under the truth almost nothing ever happens (0.001). The second,
-KL(p ‖ q), averages over what *the model* does: its weights are the p_i. Now
-the punishment falls on doing something that never happens, while leaving
-something out costs nothing, so the bump chooses one peak, sits on it with the
-truth's own width of 2, and forgets the other.
+both peaks, and pays for that by putting 23% of its probability on waits from 62
+to 70 minutes, the valley between the peaks, where the geyser waited only 8.8%
+of the time. The second, KL(p ‖ q), averages over what *the model* does: its
+weights are the p_i. Now the punishment falls on predicting waits that never
+happen, while leaving some out costs nothing, so the bump chooses one peak, the
+long waits, sits on it with a narrow width of 5, and forgets the short waits
+altogether.
 
 The book needs both directions, because they answer different questions.
 Training on text uses the first, since the text is a sample of q and the model
@@ -250,6 +314,38 @@ gradient near 1, where a sigmoid behind a squared error would have given it one
 near 0. That is why language models use the cross-entropy and not the squared
 error.
 
+To check the gradient by nudging, and to see what saturation does to the squared error, save it as `python/mine/softmax.py`:
+
+```python
+import numpy as np
+
+def softmax(z):
+    e = np.exp(z - z.max())
+    return e / e.sum()
+
+z, right = np.array([2.0, 0.5, -1.0, 0.0]), 0
+loss = lambda z: -np.log(softmax(z)[right])
+nudged = [(loss(z + e) - loss(z - e)) / 2e-5 for e in 1e-5 * np.eye(4)]
+print("p            ", softmax(z).round(4))
+print("p - onehot   ", (softmax(z) - np.eye(4)[right]).round(4))
+print("by nudging   ", np.round(nudged, 4))
+print("same p after adding 100 to every logit:", np.allclose(softmax(z), softmax(z + 100)))
+
+s = 1 / (1 + np.exp(8.0))                        # a sigmoid that says yes with probability 0.0003; the answer is yes
+print(f"sure and wrong: squared error gives {(s - 1) * s * (1 - s):.4f}, cross-entropy gives {s - 1:.4f}")
+```
+
+```
+$ uv run mine/softmax.py
+p             [0.7101 0.1584 0.0354 0.0961]
+p - onehot    [-0.2899  0.1584  0.0354  0.0961]
+by nudging    [-0.2899  0.1584  0.0354  0.0961]
+same p after adding 100 to every logit: True
+sure and wrong: squared error gives -0.0003, cross-entropy gives -0.9997
+```
+
+The formula `p − onehot` and the nudged slopes agree to the four digits printed. Adding 100 to every logit leaves the probabilities as they were, which is why `softmax` can subtract the largest logit first. The last line is the contrast with chapter 2: a model that says yes with probability 0.0003 when the answer is yes gets a gradient of −0.0003 under the squared error, which has all but stopped listening, and −0.9997 under the cross-entropy.
+
 ## The gradient of an average you can only sample
 
 Chapter 27 needs one more tool, and it is easier to meet here than in the
@@ -281,17 +377,55 @@ notation of expectations, E[∇log p] = 0. Such a constant is called a
 **baseline**. A well-chosen one makes the sample average much less noisy, and
 chapter 27 measures by how much when it builds the policy gradient on this.
 
+Four tokens are few enough to work out the exact gradient and compare it with sampled estimates; save it as `python/mine/logderiv.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+z = np.array([1.0, 0.0, -1.0, 2.0])              # logits of four tokens
+r = np.array([1.0, 3.0, 0.0, 2.0])               # the reward of each token; it does not depend on z
+p = np.exp(z) / np.exp(z).sum()
+exact = p * (r - p @ r)                          # the gradient of sum(p * r) with respect to z, worked out
+
+def estimate(samples, baseline):
+    tokens = rng.choice(4, samples, p=p)
+    dlogp = np.eye(4)[tokens] - p                # the gradient of log p(token) with respect to z
+    return ((r[tokens] - baseline)[:, None] * dlogp).mean(axis=0)
+
+if __name__ == "__main__":
+    print("exact       ", exact.round(3))
+    for baseline in (0.0, p @ r):
+        runs = np.array([estimate(100, baseline) for _ in range(2000)])
+        error = np.sqrt(np.mean(np.sum((runs - exact) ** 2, axis=1)))
+        print(f"baseline {baseline:.2f}: average of 2000 estimates {runs.mean(axis=0).round(3)}, typical error {error:.3f}")
+```
+
+```
+$ uv run mine/logderiv.py
+exact        [-0.186  0.106 -0.057  0.138]
+baseline 0.00: average of 2000 estimates [-0.186  0.105 -0.057  0.138], typical error 0.131
+baseline 1.79: average of 2000 estimates [-0.186  0.104 -0.057  0.139], typical error 0.063
+```
+
+The gradient is taken with respect to the logits, where ∇log p of a drawn token is onehot minus p, the formula of the last section. Averaged over 2,000 estimates, both versions land on the exact gradient, as the trick promises. A single estimate from 100 samples is off by 0.131 without a baseline and by 0.063 with the average reward subtracted: the same answer on average, with half the noise.
+
+<!-- figure: c17-baseline | The first entry of the gradient, estimated 2,000 times from 100 samples each. Both piles are centred on the exact value (the line); subtracting the average reward as a baseline narrows the pile. -->
+
 ## Build it: the smallest language model
 
 A **bigram** model predicts each character from the one before it. You can make
 one by counting or by learning, and the program below does both on the same
-text so that we can compare them. Save as `python/mine/counts.py`:
+text so that we can compare them: the opening of Charles Dickens's *A Tale of
+Two Cities* (1859), lower-cased, a sentence that repeats itself on purpose and
+so gives a table of pairs something to find. Save as `python/mine/counts.py`:
 
 ```python
 import numpy as np
 from leangrad import Tape, cpu, grad
 
-text = "the tape is data and the data is on the tape and the tape is read in reverse "
+text = ("it was the best of times, it was the worst of times, it was the age of wisdom, "   # Dickens, 1859
+        "it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, ")
 alphabet = sorted(set(text))
 V = len(alphabet)
 ids = np.array([alphabet.index(c) for c in text])
@@ -333,21 +467,23 @@ for step in range(3001):
 
 ```
 $ uv run mine/counts.py
-76 pairs, 13 characters
-uniform guess    2.5649 nats
-letter frequency 2.2928 nats
-pair counts      0.9441 nats
-after 't': {'a': 0.56, 'h': 0.44}
-step    0   2.5649 nats
-largest gradient difference 0.0e+00
-step  100   0.9701 nats
-step 1000   0.9464 nats
-step 3000   0.9449 nats
+170 pairs, 22 characters
+uniform guess    3.0910 nats
+letter frequency 2.6619 nats
+pair counts      1.1619 nats
+after 't': {' ': 0.47, 'h': 0.35, 'i': 0.12, 'y': 0.06}
+step    0   3.0910 nats
+largest gradient difference 7.8e-18
+step  100   1.2320 nats
+step 1000   1.1673 nats
+step 3000   1.1636 nats
 ```
 
-A uniform guess, which knows nothing, costs ln 13 = 2.56 nats per character.
-Knowing how often each letter occurs saves a little (2.29 nats), and knowing
-the previous character saves a lot (0.94).
+A uniform guess, which knows nothing, costs ln 22 = 3.09 nats per character.
+Knowing how often each letter occurs saves a little (2.66 nats), and knowing
+the previous character saves a lot (1.16). After a t, the table has learned
+that a space comes next 47% of the time ("it", "best", "worst") and an h 35% of
+the time ("the").
 
 The counted table is the maximum-likelihood answer: no table of bigram
 probabilities does better on this text. To see why, group the loss by the
@@ -356,22 +492,23 @@ rows can be chosen one at a time. A group, averaged over its own pairs, is a
 cross-entropy between the counted frequencies of what came next and that
 character's row, and since KL ≥ 0 it is smallest when the row equals the
 frequencies. Gradient descent was told nothing about counting, and it walks to
-the same number anyway: 0.9449 nats at step 3000, against 0.9441 for the
+the same number anyway: 1.1636 nats at step 3000, against 1.1619 for the
 counts. It approaches it without ever arriving, because a pair that never
 occurs should get probability 0, and softmax would need a logit of −∞ for that.
 
-At step 0 every logit is 0, so the model predicts 1/13 for every character,
-which is why its loss of 2.5649 nats equals the uniform guess. The program
+At step 0 every logit is 0, so the model predicts 1/22 for every character,
+which is why its loss of 3.0910 nats equals the uniform guess. The program
 builds "what you predicted, minus what happened" by hand from that same uniform
 prediction, and the tape's gradient matches it: the largest difference between
-the two is 0.0e+00, which is as exact as floating point gets.
+the two is 7.8e-18, rounding in the last of the sixteen or so digits a float64
+keeps.
 
 Small as it is, the second half of the program *is* a language model, trained
 the way the big ones are. Everything that follows replaces its one table,
 `embed(W, x)`, with a function that can look further back than one character.
 (Tables have a way of coming back; chapter 24 puts one inside a large model.)
 
-Don't be too impressed by the 0.94 nats, though. I measured it on the very text
+Don't be too impressed by the 1.16 nats, though. I measured it on the very text
 the table was counted from, and on new text a single pair the table never saw
 would cost infinite surprise. Exercise 3 tries one fix, and chapter 21 comes
 back to the problem.

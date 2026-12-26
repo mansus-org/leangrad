@@ -54,6 +54,15 @@ machine is. The references of the new chapters were resolved through the arXiv A
 and Crossref (4 DOIs); each number quoted from a paper was checked in its
 abstract and, where the abstract doesn't give it, in the paper's text.
 
+Also late in December 2026, the programs of chapters 1, 2, 3, 10, 17, 18, 22
+and 24 that ran on made-up data were changed to run on real data: the truth
+table of a one-bit adder's carry, NOAA's Mauna Loa CO2 record, UCI's Skin
+Segmentation pixels, the Collatz sequence, R's Old Faithful waiting times, and
+*A Tale of Two Cities* from Project Gutenberg. They ran on the same Intel N100
+as Part IV's new programs (numpy only, so the output doesn't depend on the
+machine beyond rounding), and `python/tests/test_programs.py` replays them all
+from the text.
+
 ## Claims the checks changed
 
 | was | now | evidence |
@@ -202,9 +211,15 @@ same output again.
 
 | chapter | claim | check 1 | check 2 |
 |---|---|---|---|
+| 1 | the carry is 1 when at least two of the three bits are 1 | the truth table in `neuron.py` | binary addition by hand: 1 + 1 + 0 = 10 |
+| 1 | Mauna Loa 2019 to 2024: 72 months, 408.7 to 426.9 ppm; the seasonal part's variance 4.7 ppm², 0.26 left by a line | NOAA's data file, through `fit.py` | NOAA's seasonally adjusted column |
+| 2 | Skin Segmentation: 245,057 pixels, 50,859 of them skin, from FERET and PAL face images; CC BY 4.0 | the data file, counted | the UCI repository's page |
+| 2 | exact steps reach a loss of 0.0555 after 10,000 | `noise.py`'s gradient, run | none |
+| 3 | the CO2 table's two terms: the yearly level, and the seasons (highest in May, lowest in September and October) | the singular vectors, printed | the monthly means of NOAA's seasonal part |
 | 6 | the optimal h is about ε^(1/3) ≈ 5·10⁻⁶ | arithmetic | the measured agreement at h = 10⁻⁵ |
 | 6 | tolerances: 10⁻⁵ in tests, 10⁻⁴ in the benchmark | `test_engine.py` | `bench/perceptron.py` |
 | 10 | the outputs of `lockstep.py`; 128 KB of registers are 512 for each of 64 lanes | run; arithmetic | rerun |
+| 10 | Collatz: 6, 7 and 27 take 8, 16 and 111 rounds | `lockstep.py`'s loop | a plain Python loop |
 | 11 | the runtime's functions named in the table | `tape_vk.c` | they run in every program the checks execute |
 | 12 | `sum` uses one workgroup of 256 | `sum.comp` | the plan dispatches one group |
 | 12 | subgroups of 64 here, 8 on llvmpipe | `vulkaninfo` for both devices | the tests run on both |
@@ -217,6 +232,8 @@ same output again.
 | 16 | each matmul's VJPs are the other two | re-derived | the gradient checks |
 | 16 | the outputs of `misses.py`; about 3.5 · n³/√M reads | run; arithmetic | the reads follow 2n³/t while three tiles fit |
 | 17 | the outputs of `twokl.py` | run | rerun |
+| 17 | Old Faithful: 272 waits, peaks near 54 and 80 minutes | the data file | R's documentation of `faithful` |
+| 17, 18, 22, 24 | the opening sentence and the text of *A Tale of Two Cities* | Project Gutenberg's file | the sentence's familiar wording |
 | 18 | the outputs of `vocab.py` (it reads chapters 1 to 4 and 9, so they move with the text) | run | rerun |
 | 18 | Qwen's token table: 254M of 0.75B numbers | the model's config.json | the log's parameter count |
 | 19 | the outputs of `scale.py` and `depth.py` | run | the variance of q·k is d: derived |
@@ -228,6 +245,7 @@ same output again.
 | 21 | Chinchilla: 70B parameters, 1.4T tokens | the paper | about 20 tokens per parameter: arithmetic |
 | 22 | five dispatches per token | `infer.py` | none |
 | 22 | 44 tokens/s; 0.8 s and 22.5 s for 1,000 tokens; 28 requests | arithmetic | recomputed by a script |
+| 22 | "th" is followed by an e 64% of the time in the book | `topk.py` at temperature 1 | counted directly: 64.4% |
 | 23 | cache sizes per token and layer: 2,048, 32,768 and 576 numbers | the models' config.json files | DeepSeek-V2's formula, d_c + d_r |
 | 23 | V3.2 and V4 read 135M and 34M or 4M numbers per query at 1M tokens | arithmetic from the config files | DeepSeek-V4's PyTorch code (block sizes, index width, top k) |
 | 23 | LSA: 16 + 1,024 + 1,008 tokens; 83%, 93%, 4.5%, and the timings | LongCat's paper | none: one team's measurements |
@@ -236,6 +254,7 @@ same output again.
 | 24 | experts, streams and drafts of each model | config.json files | the papers and model pages |
 | 24 | unconstrained streams reached a gain of about 3,000; mHC costs 6.7% | the mHC paper | none: one team's measurements |
 | 24 | accept-or-redraw reproduces p exactly | the algebra in the text | `draft.py`, 100,000 tokens |
+| 24 | acceptance 89.9%; the formula's 1.90, 3.43 and 4.67 tokens per run | computed from `draft.py`'s two tables | `draft.py` measures 1.90, 3.43 and 4.65 |
 | 25 | what the cleaning removed: 60,000 chats to 57,644 | the run's log | the four counts add up |
 | 26 | 1.27M answer tokens of 1.89M | the data files | the distillation log |
 | 26 | the 23 tokens of "What is 2 + 2?", with the answer from 20 | `encode` in `data.py`, run | the positions `distill.py` selects |

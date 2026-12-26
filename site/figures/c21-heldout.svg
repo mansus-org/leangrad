@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-label="Loss on the fitted text and on unseen text as the context grows">
+<title>Loss on the fitted text and on unseen text as the context grows</title>
+<defs><marker id="c21-heldout-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c21-heldout-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c21-heldout-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="50" y1="230" x2="500" y2="230" class="rule"/>
+<text x="42" y="234" class="small" text-anchor="end">1</text>
+<line x1="50" y1="194" x2="500" y2="194" class="rule"/>
+<text x="42" y="198" class="small" text-anchor="end">1.5</text>
+<line x1="50" y1="158" x2="500" y2="158" class="rule"/>
+<text x="42" y="162" class="small" text-anchor="end">2</text>
+<line x1="50" y1="122" x2="500" y2="122" class="rule"/>
+<text x="42" y="126" class="small" text-anchor="end">2.5</text>
+<line x1="50" y1="86" x2="500" y2="86" class="rule"/>
+<text x="42" y="90" class="small" text-anchor="end">3</text>
+<line x1="50" y1="50" x2="500" y2="50" class="rule"/>
+<text x="42" y="54" class="small" text-anchor="end">3.5</text>
+<line x1="50" y1="230" x2="500" y2="230" class="thin"/>
+<line x1="70" y1="230" x2="70" y2="234" class="thin"/>
+<text x="70" y="250" class="small" text-anchor="middle">0</text>
+<line x1="206.667" y1="230" x2="206.667" y2="234" class="thin"/>
+<text x="206.667" y="250" class="small" text-anchor="middle">1</text>
+<line x1="343.333" y1="230" x2="343.333" y2="234" class="thin"/>
+<text x="343.333" y="250" class="small" text-anchor="middle">2</text>
+<line x1="480" y1="230" x2="480" y2="234" class="thin"/>
+<text x="480" y="250" class="small" text-anchor="middle">3</text>
+<text x="275" y="270" class="small" text-anchor="middle">characters of context</text>
+<text x="10" y="24" class="small" text-anchor="start">nats per character</text>
+<polyline points="70.0,77.3 206.7,154.3 343.3,196.0 480.0,203.4" class="ink"/>
+<circle cx="70.0" cy="77.3" r="4.5" class="solid"/>
+<circle cx="206.7" cy="154.3" r="4.5" class="solid"/>
+<circle cx="343.3" cy="196.0" r="4.5" class="solid"/>
+<circle cx="480.0" cy="203.4" r="4.5" class="solid"/>
+<text x="508" y="207.42" class="small" text-anchor="start">the text it was fitted to</text>
+<polyline points="70.0,78.2 206.7,89.5 343.3,85.7 480.0,67.4" class="heavy"/>
+<circle cx="70.0" cy="78.2" r="4.5" class="hollow"/>
+<circle cx="206.7" cy="89.5" r="4.5" class="hollow"/>
+<circle cx="343.3" cy="85.7" r="4.5" class="hollow"/>
+<circle cx="480.0" cy="67.4" r="4.5" class="hollow"/>
+<text x="508" y="71.3808" class="small" text-anchor="start">text it never saw</text>
+</svg>

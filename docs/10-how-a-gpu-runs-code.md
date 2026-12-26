@@ -82,20 +82,79 @@ and i + 1 touch neighbouring addresses, so rule 1 holds here without any effort
 on our part; the matrix product of chapter 16 has to pick a thread layout for
 each of its loads to get the same.
 
+Rule 1 can be counted, as the lines were in chapter 8. This program asks how many
+128-byte cache lines the 64 lanes of a subgroup touch together when lane i
+reads `a[index(i)]`. Save it as `python/mine/coalesce.py`:
+
+```python
+import numpy as np
+
+line, lanes, n = 128, 64, 1 << 20            # bytes in a GPU cache line; lanes of a subgroup; floats in a
+i = np.arange(n)
+patterns = {
+    "a[i]": i,
+    "a[2 * i]": 2 * i % n,
+    "a[8 * i]": 8 * i % n,
+    "a[32 * i]": 32 * i % n,
+    "a[i * 1024 % n]": i * 1024 % n,
+    "a[random]": np.random.default_rng(0).permutation(n),
+}
+
+def lines_per_subgroup(index):
+    """Cache lines that the 64 lanes of a subgroup touch together, on average over the subgroups."""
+    lines = np.sort(index.reshape(-1, lanes) * 4 // line, axis=1)
+    return 1 + (np.diff(lines, axis=1) != 0).sum(axis=1).mean()
+
+if __name__ == "__main__":
+    print("lane i reads      lines per subgroup   share of the bytes moved that are used")
+    for name, index in patterns.items():
+        lines = lines_per_subgroup(index)
+        print(f"{name:16} {lines:19.1f} {lanes * 4 / (lines * line):38.1%}")
+```
+
+```
+$ uv run mine/coalesce.py
+lane i reads      lines per subgroup   share of the bytes moved that are used
+a[i]                             2.0                                 100.0%
+a[2 * i]                         4.0                                  50.0%
+a[8 * i]                        16.0                                  12.5%
+a[32 * i]                       64.0                                   3.1%
+a[i * 1024 % n]                 64.0                                   3.1%
+a[random]                       63.9                                   3.1%
+```
+
+Lane i reading `a[i]` touches 2 lines, which are the 256 bytes the subgroup
+asked for. Every doubling of the stride doubles the lines, and from a stride of
+32 floats (one line) on every lane has a line of its own: 64 lines moved for 256
+bytes wanted, 3.1% of the traffic used. `a[i * 1024 % n]` and a random order
+come to the same, so the order in which threads take their indices counts for
+as much as the arithmetic they do with them.
+
 ## The cost of divergence
 
 An `if` that splits a subgroup costs the sum of its two sides, and a loop is
 worse: if each lane needs a different number of rounds, the subgroup keeps
 going until its *last* lane is done, and the lanes that finished early wait
 with their results. Measuring the waste needs no GPU, because the rule is all a
-simulation has to know. Save this as `python/mine/lockstep.py`:
+simulation has to know. The loop to simulate is a famous one: the Collatz
+sequence, which halves a number if it is even, triples it and adds 1 if it is
+odd, and stops at 1. How many rounds that takes jumps around from one number to
+the next (6 takes 8 rounds, 7 takes 16, 27 takes 111), and nobody has proved
+that it always ends, though it has for every number anyone has tried. Each of
+65,536 lanes runs it for its own number. Save this as
+`python/mine/lockstep.py`:
 
 ```python
 import numpy as np
 
-rng = np.random.default_rng(0)
 lanes = 1 << 16
-steps = rng.geometric(1 / 20, lanes)             # rounds each lane's loop needs: 20 on average
+n = np.arange(1, lanes + 1)                      # lane i works on the number i + 1
+steps = np.zeros(lanes, dtype=int)               # rounds its loop needs: n -> n/2 or 3n + 1, until 1
+while (n > 1).any():
+    going = n > 1
+    n = np.where(going, np.where(n % 2 == 0, n // 2, 3 * n + 1), n)
+    steps += going
+print(f"rounds per lane: {steps.mean():.1f} on average, {steps.min()} to {steps.max()}")
 
 print("subgroup   rounds run   lanes doing useful work")
 for size in (1, 8, 32, 64):
@@ -109,23 +168,24 @@ print(f"64, sorted {groups.max(axis=1).mean():10.1f} {steps.sum() / (groups.max(
 
 ```
 $ uv run mine/lockstep.py
+rounds per lane: 103.2 on average, 0 to 339
 subgroup   rounds run   lanes doing useful work
-       1         20.0            100%
-       8         53.6             37%
-      32         79.6             25%
-      64         93.1             21%
-64, sorted       20.1             99%
+       1        103.2            100%
+       8        160.0             65%
+      32        196.7             52%
+      64        214.9             48%
+64, sorted      103.4            100%
 ```
 
-Each lane needs 20 rounds on average, and a lane on its own runs exactly that.
-In a subgroup of 64 it is nearly certain that some lane is unlucky, so the
-whole subgroup runs 93 rounds and four fifths of the arithmetic units produce
-nothing. The wider the subgroup, the bigger the waste: lanes do useful work 37%
-of the time in subgroups of 8, 25% in subgroups of 32 (the width of an NVIDIA
-warp) and 21% in subgroups of 64 (a wave on this GPU).
+Each lane needs 103 rounds on average, and a lane on its own runs exactly that.
+In a subgroup of 64 it is nearly certain that some lane has a long sequence, so
+the whole subgroup runs 215 rounds and half of the arithmetic units produce
+nothing. The wider the subgroup, the bigger the waste: lanes do useful work 65%
+of the time in subgroups of 8, 52% in subgroups of 32 (the width of an NVIDIA
+warp) and 48% in subgroups of 64 (a wave on this GPU).
 
 The last line does exactly the same work, only with similar lanes sorted next
-to each other first, and the useful share climbs from 21% to 99%. Of everything
+to each other first, and the useful share climbs from 48% to nearly 100%. Of everything
 in this chapter, this is the result I'd keep. A GPU program is rarely fixed by
 making each thread cleverer, and often by *arranging the data* so that
 neighbours want to do the same thing. (It is also why language models and GPUs
@@ -156,6 +216,41 @@ subgroups, rounded down:
 | 32 | 16 | yes |
 | 60 | 8 | not quite |
 | 130 | 3 | no: idle more than two thirds of the time |
+
+The table is a division, and the share of time the unit computes is one more.
+Save this as `python/mine/occupancy.py`:
+
+```python
+wait, work = 500, 50                         # cycles until a read returns; cycles of arithmetic between reads
+registers = 512                              # vector registers of one compute unit (128 KB / 256 bytes)
+
+def busy(needs):
+    """Share of the time the unit computes when its subgroups each need `needs` registers."""
+    fit = registers // needs
+    return min(1, fit * work / (wait + work))
+
+if __name__ == "__main__":
+    print(f"hiding a wait of {wait} cycles behind {work} cycles of work takes {-(-(wait + work) // work)} subgroups")
+    for needs in (16, 32, 60, 130, 256):
+        print(f"{needs:4d} registers: {registers // needs:2d} subgroups fit, the unit is busy {busy(needs):4.0%} of the time")
+```
+
+```
+$ uv run mine/occupancy.py
+hiding a wait of 500 cycles behind 50 cycles of work takes 11 subgroups
+  16 registers: 32 subgroups fit, the unit is busy 100% of the time
+  32 registers: 16 subgroups fit, the unit is busy 100% of the time
+  60 registers:  8 subgroups fit, the unit is busy  73% of the time
+ 130 registers:  3 subgroups fit, the unit is busy  27% of the time
+ 256 registers:  2 subgroups fit, the unit is busy  18% of the time
+```
+
+<!-- figure: c10-occupancy | The share of the time a compute unit computes, against the registers a kernel needs, when a read takes 500 cycles and 50 cycles of arithmetic come between reads. The steps are the whole numbers of subgroups that fit. Up to 46 registers the 11 that are needed fit, and past it the unit starts to wait. -->
+
+The rows for 32, 60 and 130 registers are the table's, and the last column adds
+what the table only hinted at: 73% busy at 60 registers, 27% at 130. Below 32
+more subgroups fit than the wait needs, and the extra ones buy nothing, so a
+kernel that has 32 registers to spend loses nothing by using them.
 
 A variable you keep alive across a memory read therefore has a price, even
 though registers are the fastest memory there is, and the price is paid in

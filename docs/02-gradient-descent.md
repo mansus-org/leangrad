@@ -1,6 +1,7 @@
 # 2. Derivatives and gradient descent
 
-Chapter 1 left the untrained neuron at a loss of 0.091368 and the teacher at 0.
+Chapter 1 left the untrained neuron at a loss of 0.25, and a rule written by
+hand at 0.000034.
 Closing that gap means making L smaller without being able to see the shape of
 the function. Someone coming down a hill in thick fog solves the same problem
 by feeling which way the ground slopes underfoot, taking a small step downhill,
@@ -58,6 +59,43 @@ Every step multiplies the distance to the minimum by the same factor,
 | 0.9 | −0.8 | 2.678: jumps across the minimum each time, still converges |
 | 1.1 | −1.2 | −15.58: each jump lands further away |
 
+The table takes a few lines to reproduce, with the first steps of each path,
+and one more row: lr = 1.0, which sits on the boundary that the next paragraph
+names. Save it as `python/mine/stepsize.py`:
+
+```python
+import numpy as np
+
+def descend(lr, steps=10):
+    w, path = 0.0, [0.0]
+    for _ in range(steps):
+        w = w - lr * 2 * (w - 3)                 # the slope of (w - 3)**2 + 1
+        path.append(w)
+    return np.array(path)
+
+if __name__ == "__main__":
+    print("lr    factor per step   w after 1, 2, 3 and 10 steps")
+    for lr in (0.1, 0.5, 0.9, 1.0, 1.1):
+        p = descend(lr)
+        print(f"{lr:3.1f}   {1 - 2 * lr:15.1f}   {p[1]:7.2f} {p[2]:7.2f} {p[3]:7.2f} {p[10]:8.2f}")
+```
+
+```
+$ uv run mine/stepsize.py
+lr    factor per step   w after 1, 2, 3 and 10 steps
+0.1               0.8      0.60    1.08    1.46     2.68
+0.5               0.0      3.00    3.00    3.00     3.00
+0.9              -0.8      5.40    1.08    4.54     2.68
+1.0              -1.0      6.00    0.00    6.00     0.00
+1.1              -1.2      6.60   -1.32    8.18   -15.58
+```
+
+<!-- figure: c02-stepsize | The ten steps of the program, from w = 0 toward the minimum at w = 3. Left: learning rates below the edge, where the distance shrinks by a fixed factor each step (0.9 overshoots and comes back). Right: at 1.0 the path never closes in, and above it each jump is longer than the last. -->
+
+The rows for 0.1, 0.5, 0.9 and 1.1 are the table's. At lr = 1.0 the factor is
+−1: w jumps between 6 and 0 for ever, always 3 away from the minimum, so for
+this parabola 1.0 is the edge, and anything above it moves away.
+
 For a parabola with curvature c (its second derivative, the slope of the slope:
 here 2), descent converges when lr < 2/c. A real loss has a different curvature
 in every direction, and a single learning rate has to suit them all: the most
@@ -87,6 +125,64 @@ coins all landing heads. Dauphin et al. (2014) argue that most of the flat
 points you meet at a high loss are saddles instead. Gradient descent slows down
 near a saddle, but any small push toward a downhill direction grows.
 
+Both claims in numbers. The first part runs gradient descent on x² − y², a
+saddle (up along x, down along y), from a point a hair off the ridge, at y =
+10⁻⁶. The second makes up flat points: the curvatures of a flat point in n
+directions are the eigenvalues of a symmetric n × n matrix, and here the
+matrices are random. It counts how often all n are positive. Save it as
+`python/mine/saddle.py`:
+
+```python
+import numpy as np
+
+def descend(start, lr=0.1, steps=100):
+    p, path = np.array(start, dtype=float), []
+    for _ in range(steps + 1):
+        path.append(p.copy())
+        p = p - lr * np.array([2 * p[0], -2 * p[1]])   # the gradient of x**2 - y**2
+    return np.array(path)
+
+def chance_all_up(n, rng, samples=100_000):
+    A = rng.normal(size=(samples, n, n))
+    return (np.linalg.eigvalsh(A + A.transpose(0, 2, 1)) > 0).all(axis=1).mean()
+
+if __name__ == "__main__":
+    path = descend([1.0, 1e-6])
+    print("a saddle, x² − y²: up along x, down along y")
+    for step in (0, 25, 50, 75, 100):
+        x, y = path[step]
+        print(f"step {step:3d}   x {x:9.2e}   y {y:9.2e}   height {x * x - y * y:10.2e}")
+
+    rng = np.random.default_rng(0)
+    print("\nrandom curvatures at a flat point: chance that all go up")
+    for n in (1, 2, 3, 4):
+        print(f"{n} directions: {chance_all_up(n, rng):6.1%}   (coin tosses: {0.5 ** n:6.1%})")
+```
+
+```
+$ uv run mine/saddle.py
+a saddle, x² − y²: up along x, down along y
+step   0   x  1.00e+00   y  1.00e-06   height   1.00e+00
+step  25   x  3.78e-03   y  9.54e-05   height   1.43e-05
+step  50   x  1.43e-05   y  9.10e-03   height  -8.28e-05
+step  75   x  5.39e-08   y  8.68e-01   height  -7.54e-01
+step 100   x  2.04e-10   y  8.28e+01   height  -6.86e+03
+
+random curvatures at a flat point: chance that all go up
+1 directions:  49.8%   (coin tosses:  50.0%)
+2 directions:  14.9%   (coin tosses:  25.0%)
+3 directions:   2.5%   (coin tosses:  12.5%)
+4 directions:   0.3%   (coin tosses:   6.2%)
+```
+
+<!-- figure: c02-saddle | Left: the distances |x| and |y| from the saddle on a log scale. |x| shrinks by 0.8 per step; |y| starts at 10⁻⁶ and grows by 1.2 per step, and the two cross at about step 35. Right: the chance that a random flat point is a minimum (solid) against n fair coins all landing heads (hollow). -->
+
+Descent crawls while y is tiny, since the slope along y is 2y: after 25 steps y
+is still 10⁻⁴. Then y grows 1.2 times per step and the point leaves the saddle
+in a rush, with a height of −6.9·10³ at step 100. Random flat points are minima
+less often than coin tosses would make them, and the chance falls fast with
+every direction added (0.3% against 6.2% at four).
+
 What training finds in practice is a point that is low enough, and not
 necessarily *the* lowest one. Which point it finds depends on where it starts:
 two training runs from different random weights end with different weights and
@@ -108,7 +204,7 @@ both. Save it as `python/mine/descend.py`:
 
 ```python
 import numpy as np
-from neuron import X, b_true, loss, predict, w, w_true, y, b
+from neuron import X, loss, predict, w, y, b
 
 def gradient(w, b):
     s = predict(w, b)
@@ -121,14 +217,15 @@ def nudged(w, b, h=1e-5):
     return np.array(gw), (loss(w, b + h) - loss(w, b - h)) / (2 * h)
 
 if __name__ == "__main__":
-    print("formula:", gradient(w, b)[0], gradient(w, b)[1])
-    print("nudging:", nudged(w, b)[0], nudged(w, b)[1])
+    print("formula:", *gradient(w, b)[0], gradient(w, b)[1])
+    print("nudging:", *nudged(w, b)[0], nudged(w, b)[1])
     for step in range(1001):
         if step % 250 == 0:
             print(f"step {step:4d}  loss {loss(w, b):.2e}")
         gw, gb = gradient(w, b)
         w, b = w - 4.0 * gw, b - 4.0 * gb
     print("learned", w.round(3), round(b, 3))
+    print("predictions", predict(w, b).round(3))
 ```
 
 `gradient` is the three formulas above, written in numpy. `nudged` measures the
@@ -138,20 +235,31 @@ the loop.
 
 ```
 $ uv run mine/descend.py
-formula: [-0.06875512  0.06177932 -0.01131214] -0.031237005225505227
-nudging: [-0.06875512  0.06177932 -0.01131214] -0.031237005224116206
-step    0  loss 9.14e-02
-step  250  loss 2.11e-11
-step  500  loss 1.40e-19
-step  750  loss 9.26e-28
-step 1000  loss 7.17e-32
-learned [ 1.5 -2.   0.5] 0.5
+formula: -0.0625 -0.0625 -0.0625 0.0
+nudging: -0.062499999997633886 -0.062499999997633886 -0.062499999997633886 0.0
+step    0  loss 2.50e-01
+step  250  loss 7.17e-03
+step  500  loss 3.32e-03
+step  750  loss 2.13e-03
+step 1000  loss 1.56e-03
+learned [6.095 6.095 6.095] -9.066
+predictions [0.    0.049 0.049 0.958 0.049 0.958 0.958 1.   ]
 ```
 
-The formula and the nudging agree to about ten digits. In 1,000 steps the loss
-falls from 9.14e-02 to 7.17e-32, and training recovers the teacher's weights
-from the data alone. Look at the signs, too: ∂L/∂w₁ is negative, so descent
-*increases* w₁, toward the teacher's 1.5.
+The formula and the nudging agree to about eleven digits. Look at the numbers,
+too. The three weights get the same slope, because the carry treats a, b and c
+alike, and it is negative, so descent raises all three. b gets a slope of
+exactly 0 at the start: the table has as many 1s as 0s, and with every
+prediction at ½ the two pulls cancel.
+
+In 1,000 steps the loss falls from 0.25 to 0.0016. The learned weights are
+three equal numbers, and b is minus 1.49 times one of them, so the neuron
+carries when 6.095·(a + b + c) − 9.066 > 0, that is, when a + b + c > 1.49:
+training has found the rule from the eight examples alone. The predictions say
+the same, close to 0 on the four rows with a carry of 0 and close to 1 on the
+other four. The loss never reaches 0. As in chapter 1, only larger weights bring
+the sigmoid closer to 0 and 1, so training keeps making them larger, more and
+more slowly.
 
 Nudging is too slow to train with. `nudged` needs two loss evaluations per
 parameter: 8 here, and two million per step for a model with a million
@@ -159,6 +267,40 @@ parameters. `gradient` costs about as much as one or two evaluations, however
 many parameters there are. Closing that gap for any model is the job of
 chapters 4 and 5, which build a program that computes what `gradient` computes,
 working from the code of the loss instead of from a formula on paper.
+
+The claim at the top of the chapter was that a small step changes L by about
+−lr·|∇L|². Here it is checked on chapter 1's neuron, for one step from the
+untrained point at five learning rates. Save it as `python/mine/firstorder.py`:
+
+```python
+import numpy as np
+import neuron as n
+from descend import gradient
+
+gw, gb = gradient(n.w, n.b)
+g2 = gw @ gw + gb * gb
+
+if __name__ == "__main__":
+    print("lr      change of L    predicted by the slope   ratio")
+    for lr in (0.01, 0.1, 1, 4, 40):
+        change = n.loss(n.w - lr * gw, n.b - lr * gb) - n.loss(n.w, n.b)
+        print(f"{lr:5g}   {change:12.6f}   {-lr * g2:20.6f}   {change / (-lr * g2):5.2f}")
+```
+
+```
+$ uv run mine/firstorder.py
+lr      change of L    predicted by the slope   ratio
+ 0.01      -0.000117              -0.000117    1.00
+  0.1      -0.001165              -0.001172    0.99
+    1      -0.010959              -0.011719    0.94
+    4      -0.033917              -0.046875    0.72
+   40       0.101531              -0.468750   -0.22
+```
+
+At 0.01 and 0.1 the change of L and the straight line's prediction agree to
+within 1%. At 1 the line is 6% off, at 4 (the rate of the training above) 28%
+too hopeful, and at 40 the step makes L worse, where the slope promised a big
+gain: the line is a good picture only near the point.
 
 ## A gradient from a few examples
 
@@ -170,23 +312,43 @@ word for random.
 
 It works because a random sample gets the average right on average: the
 mini-batch gradient is the exact one plus noise with no preferred direction,
-and the size of that noise falls as 1/√B, where B is the batch size. Save as
-`python/mine/noise.py`:
+and the size of that noise falls as 1/√B, where B is the batch size.
+
+Eight examples are too few to see this, so the next program uses a bigger real
+data set with the same three inputs. Bhatt and Dhall (2009) sampled 245,057
+pixels from photographs of faces of people of different ages, sexes and
+origins, and labelled each as skin or not. A pixel's three numbers are its
+blue, green and red, from 0 to 255, and the neuron has to say whether it is
+skin. The program scales them to −0.5 … 0.5 and adds a fourth input that is
+always 1, whose weight plays the part of b. Save as `python/mine/noise.py` (it
+downloads 3.4 MB from the UCI Machine Learning Repository the first time):
 
 ```python
+import zipfile
+from pathlib import Path
+from urllib.request import urlretrieve
+
 import numpy as np
 
-rng = np.random.default_rng(0)
-w_true = np.array([1.5, -2.0, 0.5])
-X = rng.uniform(-1, 1, (100_000, 3))
+URL = "https://archive.ics.uci.edu/static/public/229/skin+segmentation.zip"
+data = Path(__file__).with_name("skin.zip")
+if not data.exists():
+    urlretrieve(URL, data)
+pixels = np.loadtxt(zipfile.ZipFile(data).open("Skin_NonSkin.txt"))   # blue, green, red, 1 = skin / 2 = not
+X = np.column_stack([pixels[:, :3] / 255 - 0.5, np.ones(len(pixels))])   # the 1 plays the part of b
+y = (pixels[:, 3] == 1).astype(float)
 sigmoid = lambda z: 1 / (1 + np.exp(-z))
-y = sigmoid(X @ w_true)
+rng = np.random.default_rng(0)
 
 def gradient(w, rows):
     s = sigmoid(X[rows] @ w)
     return X[rows].T @ (2 / len(rows) * (s - y[rows]) * s * (1 - s))
 
-w = np.zeros(3)
+def loss(w):
+    return np.mean((sigmoid(X @ w) - y) ** 2)
+
+print(f"{len(X)} pixels, {y.mean():.1%} of them skin")
+w = np.zeros(4)
 full = gradient(w, np.arange(len(X)))
 print("examples   typical error of the gradient")
 for B in (1, 16, 256, 4096):
@@ -194,39 +356,42 @@ for B in (1, 16, 256, 4096):
     print(f"{B:8d}   {np.sqrt(np.mean(np.square(errors))) / np.linalg.norm(full):6.1%}")
 
 for B, steps in ((len(X), 60), (64, 60), (64, 2000)):
-    w = np.zeros(3)
+    w = np.zeros(4)
     for _ in range(steps):
         w = w - 4.0 * gradient(w, rng.integers(0, len(X), B) if B < len(X) else np.arange(B))
-    print(f"batch {B:6d}, {steps:4d} steps: {B * steps:9,d} examples read, distance to the teacher {np.linalg.norm(w - w_true):.1e}")
+    right = np.mean((sigmoid(X @ w) > 0.5) == y)
+    print(f"batch {B:6d}, {steps:5d} steps: {B * steps:10,d} examples read, loss {loss(w):.4f}, right {right:.1%}")
 ```
 
 ```
 $ uv run mine/noise.py
+245057 pixels, 20.8% of them skin
 examples   typical error of the gradient
-       1   161.2%
-      16    39.7%
-     256    10.1%
-    4096     2.5%
-batch 100000,   60 steps: 6,000,000 examples read, distance to the teacher 1.0e-01
-batch     64,   60 steps:     3,840 examples read, distance to the teacher 1.1e-01
-batch     64, 2000 steps:   128,000 examples read, distance to the teacher 2.6e-15
+       1   150.6%
+      16    37.5%
+     256     9.3%
+    4096     2.4%
+batch 245057,    60 steps: 14,703,420 examples read, loss 0.0978, right 88.7%
+batch     64,    60 steps:      3,840 examples read, loss 0.0986, right 85.8%
+batch     64,  2000 steps:    128,000 examples read, loss 0.0573, right 94.2%
 ```
 
 16 times more examples make the gradient 4 times more accurate (the error goes
-from 39.7% to 10.1%, and again from 10.1% to 2.5%). That is the 1/√B at work,
+from 37.5% to 9.3%, and again from 9.3% to 2.4%). That is the 1/√B at work,
 and it makes extra examples a poor bargain; the three training runs show what
-to do instead. After 60 steps, batches of 64 are about as close to the teacher
-as the exact gradient, having read 1,500 times fewer examples. For the price of
-one exact step you can take 1,500 rough ones. Take 2,000 and you end 2.6e-15
-from the teacher, having read 128,000 examples: about 47 times fewer than the
-60 exact steps read to get within 1.0e-01.
+to do instead. After 60 steps, batches of 64 have reached about the loss of the
+exact gradient (0.0986 against 0.0978), having read 3,800 times fewer pixels.
+For the price of one exact step you can take 3,800 rough ones. Take 2,000 and
+the loss is 0.0573, with 94.2% of the pixels classified right, having read
+115 times fewer pixels than the 60 exact steps. (Exact steps get there too, in
+the end: after 10,000 of them, the loss is 0.0555.)
 
 With *one* example the noise is larger than the gradient itself (an error of
-161.2%), and still the steps go the right way on average. Here SGD even reaches
-the exact answer, but only because the teacher fits every example perfectly, so
-the noise fades as we get close. With real data it doesn't fade: the weights
-end up jittering around the minimum, and the cure is to lower the learning rate
-toward the end of training (chapter 21).
+150.6%), and still the steps go the right way on average. The noise doesn't fade
+as training goes on, though. No weights get every pixel right, so different
+pixels pull in different directions even at the minimum, and the weights end up
+jittering around it. The cure is to lower the learning rate toward the end of
+training (chapter 21).
 
 Large batches have one more thing going for them: a GPU does 64 examples nearly
 as fast as one (Part II). In practice, the batch size is mostly a question of
@@ -309,7 +474,7 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-2).
 ## Exercises
 
 1. Train for 200 steps with lr = 0.1, 1, 4, 16, 64 and 256. I measured
-   final losses of 1.8e-02, 1.0e-04, 9.1e-10, 3.3e-31, 5.5e-03 and 3.4e-02.
+   final losses of 1.6e-01, 3.9e-02, 9.2e-03, 1.9e-03, 4.1e-04 and 5.0e-01.
    Explain the shape of that list with the table above.
 2. Start from `w = np.full(3, 20.0)`. Why does training barely move at first?
    (Look at s · (1 − s) when s is close to 0 or 1.) This is called
@@ -322,4 +487,5 @@ On paper (P) and in the Python interpreter (I). [Answers](answers.md#chapter-2).
 - Goodfellow, Bengio and Courville, *Deep Learning*, chapter 4, "Numerical Computation", which covers gradient-based optimization. <https://www.deeplearningbook.org/contents/numerical.html>
 - Ruder, "An overview of gradient descent optimization algorithms", 2016: from plain gradient descent to Adam. <https://arxiv.org/abs/1609.04747>
 - Dauphin et al., "Identifying and attacking the saddle point problem in high-dimensional non-convex optimization", NeurIPS 2014. <https://arxiv.org/abs/1406.2572>
+- Bhatt and Dhall, "Skin segmentation", UCI Machine Learning Repository, 2009. The pixels of `noise.py`. <https://doi.org/10.24432/C5T30C>
 - Goh, "Why momentum really works", *Distill*, 2017, with figures you can play with. <https://distill.pub/2017/momentum/>

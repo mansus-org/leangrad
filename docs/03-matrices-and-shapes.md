@@ -88,12 +88,75 @@ product in more than one way:
   Here that looks like a curiosity; chapter 16 shows that this reading is the
   closest to how fast kernels compute a product.
 
+Here are the three readings, written out in numpy and compared with `@` on a
+random pair of small integer matrices (integers, so that equal can mean exactly
+equal). Save it as `python/mine/readings.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+A, B = rng.integers(-3, 4, (3, 4)), rng.integers(-3, 4, (4, 2))
+by_entries = np.array([[A[i] @ B[:, j] for j in range(2)] for i in range(3)])
+by_columns = np.stack([A @ B[:, j] for j in range(2)], axis=1)
+by_outer_products = sum(np.outer(A[:, p], B[p]) for p in range(4))
+
+if __name__ == "__main__":
+    print(A @ B)
+    for name, other in (("entry by entry", by_entries), ("column by column", by_columns),
+                        ("a sum of 4 outer products", by_outer_products)):
+        print(f"{name:26} equal to A @ B: {np.array_equal(A @ B, other)}")
+```
+
+```
+$ uv run mine/readings.py
+[[  3  -2]
+ [-12 -16]
+ [  7  11]]
+entry by entry             equal to A @ B: True
+column by column           equal to A @ B: True
+a sum of 4 outer products  equal to A @ B: True
+```
+
+All three give the same matrix, to the last digit. The first tells you what an
+entry means; the third, the sum of outer products, is the reading chapter 16
+builds kernels from.
+
 Order matters: A·B and B·A are different, and usually only one of them even has
 matching shapes. Grouping doesn't change the result, since
 (A·B)·C = A·(B·C), but it can change the cost enormously. If A is
 `[1000, 1000]`, B is `[1000, 1000]` and x is a vector, (A·B)·x costs about a
 billion multiplications and A·(B·x) two million. Reverse mode (chapter 5) is,
 at heart, the habit of picking the cheap grouping.
+
+The same grouping, at the sizes just mentioned. The program counts the
+multiplications that each one needs from the shapes alone, and checks that both
+give the same vector. Save it as `python/mine/grouping.py`:
+
+```python
+import numpy as np
+
+n = 1000
+rng = np.random.default_rng(0)
+A, B, x = rng.normal(size=(n, n)), rng.normal(size=(n, n)), rng.normal(size=n)
+multiplications = lambda m, k, cols=1: m * k * cols      # [m, k] times [k, cols]
+
+if __name__ == "__main__":
+    print(f"(A·B)·x: {multiplications(n, n, n) + multiplications(n, n):,} multiplications")
+    print(f"A·(B·x): {2 * multiplications(n, n):,} multiplications")
+    print("same answer:", np.allclose((A @ B) @ x, A @ (B @ x)))
+```
+
+```
+$ uv run mine/grouping.py
+(A·B)·x: 1,001,000,000 multiplications
+A·(B·x): 2,000,000 multiplications
+same answer: True
+```
+
+The first grouping spends about 500 times as many multiplications as the
+second, for the same vector. (Same as a number, not bit for bit: the two orders
+round differently, as chapter 6 explains.)
 
 We'll use one more rule constantly: transposing a product reverses its order,
 **(A·B)ᵀ = Bᵀ·Aᵀ**. The shapes show that the order can't stay as it was. With
@@ -104,16 +167,56 @@ A `[m, k]` and B `[k, n]`, (A·B)ᵀ is `[n, m]`, and so is Bᵀ·Aᵀ, `[n, k]`
 
 Addition, ⊙ (entry-by-entry multiplication) and functions like the sigmoid
 work on each entry alone, so the shapes must be equal. Yet `predict` in
-chapter 1 computes `X @ w + b`, 64 dot products plus the scalar b, and numpy
-accepts it: without a word, it repeats b 64 times, once per example, and adds
+chapter 1 computes `X @ w + b`, 8 dot products plus the scalar b, and numpy
+accepts it: without a word, it repeats b 8 times, once per example, and adds
 the copies. This is **broadcasting**. It saves typing, and numpy will apply it
 as readily to two arrays you never meant to combine.
 
 LeanGrad makes the repetition a step of its own, `expand`, because the
 repetition has a derivative, and a step you can't see is one whose derivative
-you can forget. You have already computed this one: b was copied 64 times, so
-its gradient is the sum of the 64 entries of g, the `np.sum(g)` in chapter 2's
+you can forget. You have already computed this one: b was copied 8 times, so
+its gradient is the sum of the 8 entries of g, the `np.sum(g)` in chapter 2's
 `gradient` (chapter 5 derives the rule).
+
+Both sides of broadcasting. The first part subtracts the targets from 8
+predictions twice: once with `y` as the vector it is, and once as a column,
+`y[:, None]`, a shape that looks as reasonable to subtract. The strides line
+asks numpy how it stores a repeated number, and the last lines show what
+LeanGrad does with the mistake. Save it as `python/mine/broadcast.py`:
+
+```python
+import numpy as np
+from neuron import b, b_rule, predict, w_rule, y
+from leangrad import Tape
+
+if __name__ == "__main__":
+    p = predict(w_rule / 10, b_rule / 10)            # the rule, softened: 8 predictions, not all equal
+    for name, target in (("p - y", y), ("p - y[:, None]", y[:, None])):
+        d = p - target
+        print(f"{name:15} shape {str(d.shape):9} mean square {np.mean(d * d):.6f}")
+    print("b broadcast to 8 entries has strides", np.broadcast_to(np.float64(b), (8,)).strides)
+
+    t = Tape()
+    try:
+        t.sub(t.input("p", (8,)), t.input("y", (8, 1)))
+    except ValueError as error:
+        print("LeanGrad:", error)
+```
+
+```
+$ uv run mine/broadcast.py
+p - y           shape (8,)      mean square 0.115222
+p - y[:, None]  shape (8, 8)    mean square 0.286461
+b broadcast to 8 entries has strides (0,)
+LeanGrad: sub: incompatible shapes (8,) and (8, 1)
+```
+
+numpy accepts the column and quietly compares every prediction with every
+target, an [8, 8] array. The loss that comes out is a valid number, 0.286461
+where the right one is 0.115222, and nothing warns you. A stride of 0 means
+that stepping to the next entry moves nowhere: b is not copied 8 times, one
+number is read at 8 places. LeanGrad refuses the mistake on the line that
+records it.
 
 ## Length and angle
 
@@ -132,6 +235,44 @@ way, zero when they are at right angles (**orthogonal**), and negative when
 they oppose. The agreement the dot product measures is therefore the cosine of
 an angle, scaled by the two lengths. Divide by both lengths and only cos θ is
 left: the *cosine similarity*.
+
+Four pairs of 2-d vectors: the three from the dot-product section and a slanted
+one. The program gets each angle from the directions of the two vectors alone,
+without the dot product, and then sets x · y beside |x|·|y|·cos θ. Save it as
+`python/mine/angle.py`:
+
+```python
+import numpy as np
+
+pairs = {"same signs": ([1, -1], [2, -2]), "unrelated": ([1, -1], [1, 1]),
+         "opposed": ([1, -1], [-2, 2]), "a slant": ([3, 0], [2, 2])}
+turn = lambda v: np.arctan2(v[1], v[0])       # the direction of a 2-d vector, from the axes
+length = np.linalg.norm
+
+if __name__ == "__main__":
+    print("pair          x·y   |x||y|cos θ   θ        cosine similarity")
+    for name, (x, y) in pairs.items():
+        theta = turn(y) - turn(x)
+        by_angle = np.round(length(x) * length(y) * np.cos(theta), 4) + 0.0
+        similarity = np.dot(x, y) / (length(x) * length(y))
+        print(f"{name:11} {np.dot(x, y):5d}   {by_angle:11.4f}   {abs(np.degrees(theta)):5.1f}°   {similarity:8.3f}")
+```
+
+```
+$ uv run mine/angle.py
+pair          x·y   |x||y|cos θ   θ        cosine similarity
+same signs      4        4.0000     0.0°      1.000
+unrelated       0        0.0000    90.0°      0.000
+opposed        -4       -4.0000   180.0°     -1.000
+a slant         6        6.0000    45.0°      0.707
+```
+
+<!-- figure: c03-angle | The four pairs of the program: x (solid arrow) and y (thin arrow) from the origin, with the angle between them and the cosine similarity. -->
+
+The two columns agree on every row: the dot product is the two lengths times
+the cosine of the angle between the vectors. Divide the lengths out, as the
+last column does, and only the angle is left: 1 for the same direction, 0 at a
+right angle and −1 for opposite ones.
 
 ## Rank
 
@@ -162,27 +303,37 @@ there is (the Eckart–Young theorem), and what you lose is exactly the terms yo
 left out: the squared length of the error, |error|², is the sum of the
 remaining s².
 
-### Build it: two matrices, one of them simple
+### Build it: a real table, and noise
 
-Save as `python/mine/rank.py`:
+The first matrix below is built from two outer products, to see the SVD find
+them. The second is real: the Mauna Loa CO2 record of chapter 1, laid out as a
+table with a row for each year from 1959 to 2024 and a column for each month,
+minus its average. The third is random numbers of the same shape. Save as
+`python/mine/rank.py`:
 
 ```python
+from pathlib import Path
+from urllib.request import urlretrieve
+
 import numpy as np
 
-rng = np.random.default_rng(0)
 A = np.outer([1, 2, 3], [1, 0, -1, 2]) + np.outer([0, 1, 1], [2, 1, 0, 0])
 print(A)
 print("singular values:", np.linalg.svd(A, compute_uv=False).round(3) + 0)
 
-n = 200
-i, j = np.mgrid[0:n, 0:n] / n
-smooth = np.exp(-8 * (i - j)**2)          # each row is a slightly shifted copy of its neighbour
-noise = rng.normal(size=(n, n))
-print("\nrelative error of the best approximation of rank r")
-print("r          1      2      4      8     16     64")
-for name, M in (("smooth", smooth), ("noise", noise)):
+URL = "https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.txt"
+data = Path(__file__).with_name("co2_mm_mlo.txt")       # chapter 1's fit.py may have it already
+if not data.exists():
+    urlretrieve(URL, data)
+rows = np.loadtxt(data, comments="#")
+table = rows[(rows[:, 0] >= 1959) & (rows[:, 0] <= 2024), 3].reshape(-1, 12)   # a row per year, a column per month
+co2 = table - table.mean()
+noise = np.random.default_rng(0).normal(size=co2.shape)
+print(f"\n{co2.shape[0]} years x {co2.shape[1]} months: relative error of the best approximation of rank r")
+print("r          1      2      3      4      6")
+for name, M in (("CO2", co2), ("noise", noise)):
     s = np.linalg.svd(M, compute_uv=False)
-    print(f"{name:6}", " ".join(f"{np.sqrt((s[r:]**2).sum() / (s**2).sum()):6.1%}" for r in (1, 2, 4, 8, 16, 64)))
+    print(f"{name:6}", " ".join(f"{np.sqrt((s[r:]**2).sum() / (s**2).sum()):6.1%}" for r in (1, 2, 3, 4, 6)))
 ```
 
 ```
@@ -192,18 +343,23 @@ $ uv run mine/rank.py
  [ 5  1 -3  6]]
 singular values: [10.645  0.83   0.   ]
 
-relative error of the best approximation of rank r
-r          1      2      4      8     16     64
-smooth  53.5%  21.4%   1.6%   0.0%   0.0%   0.0%
-noise   99.0%  98.1%  96.2%  92.7%  86.2%  52.8%
+66 years x 12 months: relative error of the best approximation of rank r
+r          1      2      3      4      6
+CO2      5.8%   0.8%   0.7%   0.6%   0.4%
+noise   91.1%  83.1%  75.9%  69.0%  55.7%
 ```
 
 The first matrix looks full, but it was made from two outer products, and the
-SVD finds exactly two terms in it: singular values 10.645 and 0.83, then 0. Of
-the two 200 × 200 matrices, the smooth one is almost entirely its first 4
-terms, so 1,600 numbers do the work of 40,000, with an error of 1.6%. The
-random one has no structure to exploit, and with 64 of its 200 terms you still
-miss half of it.
+SVD finds exactly two terms in it: singular values 10.645 and 0.83, then 0.
+
+The CO2 table is almost entirely its first two terms, and they are easy to
+read. In the first, the month part is the same for all twelve months, and the
+year part rises from 1959 to 2024: it is each year's level, the rising trend.
+In the second, the year part is about the same for every year, and the month
+part is the seasons, highest in May and lowest in September and October. Two
+terms, (66 + 12) × 2 = 156 numbers, do the work of the table's 792, with an
+error of 0.8%. The random table has no such structure: with 6 of its 12 terms
+you still miss more than half of it.
 
 That contrast comes back later: chapter 23 compresses keys and values this way,
 and chapter 30 trains low-rank changes to a model and then asks whether the
@@ -237,6 +393,48 @@ gives G·Wᵀ for X. Shapes don't *prove* these
 formulas, but they catch nearly every way of writing them wrong. Both products
 come back in chapter 5, where they make the backward pass of a linear layer
 cost about twice its forward pass.
+
+The shape argument, tried out. The program forms the three candidate formulas
+for the gradient of W in Y = X·W for a small X, with a G standing for ∂L/∂Y,
+and then compares the product that fits with a gradient found by nudging each
+entry of W. (L is the sum of all entries of G ⊙ (X·W), whose ∂L/∂Y is G by
+construction.) Save it as `python/mine/shapes.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+B, n, k = 5, 3, 2
+X, W, G = rng.normal(size=(B, n)), rng.normal(size=(n, k)), rng.normal(size=(B, k))
+L = lambda W: np.sum(G * (X @ W))                  # a loss whose dL/dY is exactly G
+
+if __name__ == "__main__":
+    print(f"W has shape {W.shape}; X is {X.shape}, G is {G.shape}")
+    for name, product in (("X @ G", lambda: X @ G), ("G.T @ X", lambda: G.T @ X), ("X.T @ G", lambda: X.T @ G)):
+        try:
+            print(f"{name:8} has shape {product().shape}")
+        except ValueError:
+            print(f"{name:8} does not fit")
+    h, nudged = 1e-5, np.zeros_like(W)
+    for i in range(n):
+        for j in range(k):
+            e = np.zeros_like(W)
+            e[i, j] = h
+            nudged[i, j] = (L(W + e) - L(W - e)) / (2 * h)
+    print("X.T @ G equals the nudged gradient:", np.allclose(X.T @ G, nudged, atol=1e-8))
+```
+
+```
+$ uv run mine/shapes.py
+W has shape (3, 2); X is (5, 3), G is (5, 2)
+X @ G    does not fit
+G.T @ X  has shape (2, 3)
+X.T @ G  has shape (3, 2)
+X.T @ G equals the nudged gradient: True
+```
+
+Only the last product has W's shape, and it is also the right one: its six
+entries match the slopes measured by nudging each entry of W.
 
 ## Warm-ups
 

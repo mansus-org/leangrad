@@ -177,6 +177,45 @@ W1 and W3 are [d, f] and W2 is [f, d], for a hidden size f (128 in the tiny
 model), so each token's d numbers are widened to f and then brought back to d.
 The silu half decides, entry by entry, how much of the other half passes.
 
+To see what RMSNorm does and what each sub-layer lets one token change in another, save it as `python/mine/sublayers.py`:
+
+```python
+import numpy as np
+from attend import attention
+
+def rmsnorm(x):
+    return x / np.sqrt((x ** 2).mean(axis=-1, keepdims=True) + 1e-5)
+
+def swiglu(h, W1, W3, W2):
+    a = h @ W1
+    return (a / (1 + np.exp(-a)) * (h @ W3)) @ W2    # silu(a) = a * sigmoid(a)
+
+rng = np.random.default_rng(0)
+T, d, f = 5, 8, 16
+x = rng.standard_normal((T, d)) * [[1], [10], [0.1], [3], [1]]    # tokens of very different sizes
+rms = lambda m: np.sqrt((m ** 2).mean(axis=1))
+print("row sizes before rmsnorm:", rms(x).round(2), " after:", rms(rmsnorm(x)).round(3))
+
+Wq, Wk, Wv = (rng.standard_normal((d, d)) for _ in range(3))
+W1, W3, W2 = (rng.standard_normal(s) for s in ((d, f), (d, f), (f, d)))
+layers = {"attention": lambda x: attention(rmsnorm(x), Wq, Wk, Wv)[0],
+          "feed-forward": lambda x: swiglu(rmsnorm(x), W1, W3, W2)}
+other = x.copy()
+other[1] = rng.standard_normal(d)                # another token at position 1
+for name, layer in layers.items():
+    moved = np.flatnonzero(abs(layer(other) - layer(x)).max(axis=1) > 1e-9)
+    print(f"{name:12} outputs that change with token 1: {moved}")
+```
+
+```
+$ uv run mine/sublayers.py
+row sizes before rmsnorm: [ 0.66 11.2   0.07  2.    0.69]  after: [1.    1.    0.999 1.    1.   ]
+attention    outputs that change with token 1: [1 2 3 4]
+feed-forward outputs that change with token 1: [1]
+```
+
+RMSNorm brings rows whose sizes run from 0.07 to 11.2 to size 1 (the smallest ends at 0.999, because of the ε inside the root). The last two lines are the difference between the sub-layers. Replace token 1, and attention changes the outputs of tokens 1 to 4, which can all look back at it, and leaves token 0, which can't. The feed-forward layer changes the output of token 1 and of no other.
+
 **Costs.** For a model with N parameters, a forward pass costs about 2N
 FLOPs per token (a multiply and an add per weight), and training about 6N:
 the forward pass plus a backward pass that needs two matrix products for each
@@ -200,6 +239,49 @@ everywhere, until it suddenly jumps. With a softmax every key has some
 influence on the result, and gradient descent can find out which should have
 more. Chapter 1 made the same trade, for the same reason, when it put a
 sigmoid in place of a step.
+
+To ask four keys for the value of the third at four sharpnesses, save it as `python/mine/dictionary.py`:
+
+```python
+import numpy as np
+from attend import softmax
+
+rng = np.random.default_rng(0)
+d = 16
+keys = rng.standard_normal((4, d))
+values = np.array([0.0, 10.0, 20.0, 30.0])       # what each key holds
+query = keys[2]                                  # ask for the third entry
+
+def weights(sharpness, keys=keys):
+    return softmax(sharpness * keys @ query / np.sqrt(d))
+
+def lookup(sharpness, keys=keys):
+    return weights(sharpness, keys) @ values
+
+def slope(sharpness):
+    """How much the answer changes per unit that key 0 moves toward the query."""
+    nudged = keys.copy()
+    nudged[0] += 0.001 * query
+    return (lookup(sharpness, nudged) - lookup(sharpness)) / 0.001
+
+if __name__ == "__main__":
+    print("sharpness   weights on the four keys   value returned   size of the change per nudge of key 0")
+    for sharpness in (0.1, 0.5, 1, 4):
+        print(f"{sharpness:9} {weights(sharpness).round(2)}{lookup(sharpness):15.1f}{abs(slope(sharpness)):22.5f}")
+```
+
+```
+$ uv run mine/dictionary.py
+sharpness   weights on the four keys   value returned   size of the change per nudge of key 0
+      0.1 [0.22 0.21 0.35 0.23]           15.9               1.39253
+      0.5 [0.07 0.06 0.77 0.1 ]           19.0               2.75434
+        1 [0.01 0.01 0.97 0.02]           19.9               0.67533
+        4 [0. 0. 1. 0.]           20.0               0.00000
+```
+
+The sharpness multiplies the scores, as a longer vector would (see the next section). At 0.1 the answer is a blend of all four values, 15.9. At 4 it is the third value alone, 20.0, and the ordinary dictionary is back. The last column is why the softness matters: nudge key 0 toward the query and the answer moves at sharpness 0.5, where the weights are still spread out, but not at all at 4, where nothing short of a different best match changes the answer and there is no slope for gradient descent to follow.
+
+<!-- figure: c19-dictionary | The weight on the matching key, and the size of the answer's change when another key is nudged, as the sharpness grows. The slope is largest while the lookup is still soft and gone once it is hard. -->
 
 The comparison also explains why q, k and v are three different projections:
 what a token is looking for, what it can be found by and what it hands over

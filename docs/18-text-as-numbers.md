@@ -122,12 +122,12 @@ Since the program reads the book, your numbers will move as the book does:
 
 ```
 $ uv run mine/vocab.py
-50,836 characters to learn from
+74,804 characters to learn from
     0 merges: 1.00 characters per token, 1.00 on other text
-  100 merges: 1.59 characters per token, 1.61 on other text
-  300 merges: 2.05 characters per token, 1.97 on other text
- 1000 merges: 2.94 characters per token, 2.50 on other text
-the longest without punctuation: ['the gradient ', '            cas', 'import numpy as ', '            case ', 'import numpy as np']
+  100 merges: 1.58 characters per token, 1.59 on other text
+  300 merges: 2.02 characters per token, 1.97 on other text
+ 1000 merges: 2.87 characters per token, 2.54 on other text
+the longest without punctuation: ['outer product', 'the gradient ', 'multiplication', 'import numpy as ', 'import numpy as np']
 e in bytes: [101]
 é in bytes: [195, 169]
 € in bytes: [226, 130, 172]
@@ -147,9 +147,9 @@ its speakers several times as many tokens.
 **The stopping point.** Each merge makes texts shorter, and each helps less
 than the one before. The last column of the output is the one to trust, because
 it measures a chapter the merges were never counted on: there, 1,000 of them
-give 2.50 characters per token instead of 2.94. The final merges learned this
-text rather than English (`import numpy as np` is no English phrase, but it is
-the first line of every program you type in chapters 1 to 4). A tokenizer can overfit (chapter 1) in the same way as
+give 2.54 characters per token instead of 2.87. The final merges learned this
+text rather than English (`import numpy as np` is no English phrase, but every
+program you type in chapters 1 to 4 has it). A tokenizer can overfit (chapter 1) in the same way as
 a model.
 
 More merges would shorten texts further, but a larger vocabulary has a price at
@@ -200,6 +200,37 @@ log k, and e^(log k) = k. The gradient, softmax minus one-hot, is computed in
 one kernel (`cross_entropy.comp`).
 
 <!-- figure: lm | From text to a loss. Characters become token numbers, each number picks a row of the embedding table, the model turns those rows into one logit per vocabulary entry, softmax makes probabilities, and the loss is −log of the probability given to the right next character. -->
+
+To try the lookup, the overflow and the perplexity, save it as `python/mine/lookup.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+V, d = 164, 64
+E = rng.standard_normal((V, d))
+ids = np.array([5, 17, 5])
+print("rows of E equal one-hot times E:", np.array_equal(E[ids], np.eye(V)[ids] @ E))
+
+logits = 1000 + rng.standard_normal(V)
+with np.errstate(all="ignore"):
+    naive = np.exp(logits) / np.exp(logits).sum()
+safe = np.exp(logits - logits.max())
+print("softmax of logits near 1000:", naive[:3], " after subtracting the largest:", (safe / safe.sum())[:3].round(4))
+
+for loss in (np.log(V), 2.71):
+    print(f"loss {loss:.2f} nats: perplexity {np.exp(loss):.1f}, {loss / np.log(2):.2f} bits per character")
+```
+
+```
+$ uv run mine/lookup.py
+rows of E equal one-hot times E: True
+softmax of logits near 1000: [nan nan nan]  after subtracting the largest: [0.0006 0.0104 0.0014]
+loss 5.10 nats: perplexity 164.0, 7.36 bits per character
+loss 2.71 nats: perplexity 15.0, 3.91 bits per character
+```
+
+`E[ids]` gives the same rows as the one-hot product, without multiplying by all those zeros. Near 1000, `exp` overflows to infinity, and infinity over infinity is `nan`; after subtracting the largest logit the probabilities are ordinary numbers. The last two lines are perplexities: guessing among 164 characters has a perplexity of 164, and the 2.71 nats of chapter 20 is 15, or 3.91 bits per character.
 
 ## Warm-ups
 
