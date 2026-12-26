@@ -11,7 +11,7 @@ tr { break-inside: avoid; }
 .cover a, .toc a { text-decoration: none; }
 .toc { break-before: page; }
 .toc h3 { margin: 1.1em 0 0.3em; font-family: Book, sans-serif; font-weight: 600; font-size: 1.25em; letter-spacing: -0.01em; bookmark-level: none; }
-.toc p { margin: 0.15em 0; }
+.toc p { margin: 0.15em 0; text-align: left; -webkit-hyphens: manual; hyphens: manual; } /* titles, whole, before their leaders */
 .toc a::after { content: leader(". ") target-counter(attr(href), page); }
 .chapter { page: chapter; break-before: page; }
 .chapter > h1 { string-set: chapter attr(data-running); bookmark-label: attr(data-running); }

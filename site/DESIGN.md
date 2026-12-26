@@ -78,8 +78,9 @@ dithered.
   difference.
 - Scale: body 1.125rem with 1.6 line height, weight 420; section heads
   1.75 to 2.25rem; chapter titles up to 3.5rem with the number up to 7.5rem;
-  small 0.9375rem. Measure about 65 characters, left-aligned (no justifying:
-  inline code would open gaps).
+  small 0.9375rem. Measure about 65 characters. The text is justified, on the
+  website, in the PDF and in the EPUB, with automatic hyphens (and a balanced
+  last line on the website) so a line with long inline code doesn't open gaps.
 
 The website loads both families from Google Fonts, as revolution does.
 The PDF and the EPUB embed them from `fonts/` (Atkinson pinned at weights 400,
