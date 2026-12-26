@@ -52,6 +52,29 @@ the surprise of a fair coin landing either way: −log₂ ½ = 1. Since
 log₂ x = ln x / ln 2, you turn nats into bits by dividing by ln 2 ≈ 0.693. I
 quote losses in nats, because that is what `np.log` gives you.
 
+To see the underflow and the units on a text of a thousand tokens, each given probability 0.1, save it as `python/mine/surprise.py`:
+
+```python
+import numpy as np
+
+p = np.full(1000, 0.1)                           # a text of 1,000 tokens, each given probability 0.1
+print("product of the probabilities:", np.prod(p))
+print(f"sum of the surprises: {-np.log(p).sum():.1f} nats = {-np.log2(p).sum():.1f} bits")
+for chance in (0.5, 0.1, 0.001):
+    print(f"p = {chance:<5} surprise {-np.log(chance):.2f} nats, {-np.log2(chance):.2f} bits")
+```
+
+```
+$ uv run mine/surprise.py
+product of the probabilities: 0.0
+sum of the surprises: 2302.6 nats = 3321.9 bits
+p = 0.5   surprise 0.69 nats, 1.00 bits
+p = 0.1   surprise 2.30 nats, 3.32 bits
+p = 0.001 surprise 6.91 nats, 9.97 bits
+```
+
+The product of the thousand probabilities is 10⁻¹⁰⁰⁰, far below the smallest float64, so numpy returns 0.0; the sum of their surprises is an ordinary 2302.6 nats. A fair coin costs one bit, and every tenfold drop in probability adds 3.32 bits.
+
 ## Entropy, cross-entropy, KL
 
 A **distribution** is a list of probabilities, one for each possible outcome,
@@ -121,6 +144,34 @@ log 4.)
 
 The uniform guess pays 0.059 nats per outcome on top of the 1.040 nats of
 entropy.
+
+To compute the table's three numbers, and to try the inequality on random models, save it as `python/mine/entropy.py`:
+
+```python
+import numpy as np
+
+q, p = np.array([1 / 2, 1 / 4, 1 / 4]), np.full(3, 1 / 3)
+entropy = -np.sum(q * np.log(q))
+cross = -np.sum(q * np.log(p))
+print(f"H(q)      {entropy:.3f} nats = {entropy / np.log(2):.1f} bits")
+print(f"H(q, p)   {cross:.3f} nats")
+print(f"KL(q||p)  {cross - entropy:.3f} nats")
+
+rng = np.random.default_rng(0)
+models = rng.dirichlet(np.ones(3), 100_000)      # 100,000 other models of the three outcomes
+kl = -(q * np.log(models)).sum(axis=1) - entropy
+print(f"of {len(kl):,} random models, the smallest KL is {kl.min():.1e} and {np.sum(kl < 0)} are below 0")
+```
+
+```
+$ uv run mine/entropy.py
+H(q)      1.040 nats = 1.5 bits
+H(q, p)   1.099 nats
+KL(q||p)  0.059 nats
+of 100,000 random models, the smallest KL is 1.5e-06 and 0 are below 0
+```
+
+The first three lines are the table. The last tries KL ≥ 0 on 100,000 random models of the three outcomes: none comes out below 0, and the closest to q has a KL of 1.5·10⁻⁶.
 
 ## The two directions of KL
 
@@ -263,6 +314,38 @@ gradient near 1, where a sigmoid behind a squared error would have given it one
 near 0. That is why language models use the cross-entropy and not the squared
 error.
 
+To check the gradient by nudging, and to see what saturation does to the squared error, save it as `python/mine/softmax.py`:
+
+```python
+import numpy as np
+
+def softmax(z):
+    e = np.exp(z - z.max())
+    return e / e.sum()
+
+z, right = np.array([2.0, 0.5, -1.0, 0.0]), 0
+loss = lambda z: -np.log(softmax(z)[right])
+nudged = [(loss(z + e) - loss(z - e)) / 2e-5 for e in 1e-5 * np.eye(4)]
+print("p            ", softmax(z).round(4))
+print("p - onehot   ", (softmax(z) - np.eye(4)[right]).round(4))
+print("by nudging   ", np.round(nudged, 4))
+print("same p after adding 100 to every logit:", np.allclose(softmax(z), softmax(z + 100)))
+
+s = 1 / (1 + np.exp(8.0))                        # a sigmoid that says yes with probability 0.0003; the answer is yes
+print(f"sure and wrong: squared error gives {(s - 1) * s * (1 - s):.4f}, cross-entropy gives {s - 1:.4f}")
+```
+
+```
+$ uv run mine/softmax.py
+p             [0.7101 0.1584 0.0354 0.0961]
+p - onehot    [-0.2899  0.1584  0.0354  0.0961]
+by nudging    [-0.2899  0.1584  0.0354  0.0961]
+same p after adding 100 to every logit: True
+sure and wrong: squared error gives -0.0003, cross-entropy gives -0.9997
+```
+
+The formula `p − onehot` and the nudged slopes agree to the four digits printed. Adding 100 to every logit leaves the probabilities as they were, which is why `softmax` can subtract the largest logit first. The last line is the contrast with chapter 2: a model that says yes with probability 0.0003 when the answer is yes gets a gradient of −0.0003 under the squared error, which has all but stopped listening, and −0.9997 under the cross-entropy.
+
 ## The gradient of an average you can only sample
 
 Chapter 27 needs one more tool, and it is easier to meet here than in the
@@ -293,6 +376,41 @@ since the probabilities always add up to 1, whatever the parameters; in the
 notation of expectations, E[∇log p] = 0. Such a constant is called a
 **baseline**. A well-chosen one makes the sample average much less noisy, and
 chapter 27 measures by how much when it builds the policy gradient on this.
+
+Four tokens are few enough to work out the exact gradient and compare it with sampled estimates; save it as `python/mine/logderiv.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+z = np.array([1.0, 0.0, -1.0, 2.0])              # logits of four tokens
+r = np.array([1.0, 3.0, 0.0, 2.0])               # the reward of each token; it does not depend on z
+p = np.exp(z) / np.exp(z).sum()
+exact = p * (r - p @ r)                          # the gradient of sum(p * r) with respect to z, worked out
+
+def estimate(samples, baseline):
+    tokens = rng.choice(4, samples, p=p)
+    dlogp = np.eye(4)[tokens] - p                # the gradient of log p(token) with respect to z
+    return ((r[tokens] - baseline)[:, None] * dlogp).mean(axis=0)
+
+if __name__ == "__main__":
+    print("exact       ", exact.round(3))
+    for baseline in (0.0, p @ r):
+        runs = np.array([estimate(100, baseline) for _ in range(2000)])
+        error = np.sqrt(np.mean(np.sum((runs - exact) ** 2, axis=1)))
+        print(f"baseline {baseline:.2f}: average of 2000 estimates {runs.mean(axis=0).round(3)}, typical error {error:.3f}")
+```
+
+```
+$ uv run mine/logderiv.py
+exact        [-0.186  0.106 -0.057  0.138]
+baseline 0.00: average of 2000 estimates [-0.186  0.105 -0.057  0.138], typical error 0.131
+baseline 1.79: average of 2000 estimates [-0.186  0.104 -0.057  0.139], typical error 0.063
+```
+
+The gradient is taken with respect to the logits, where ∇log p of a drawn token is onehot minus p, the formula of the last section. Averaged over 2,000 estimates, both versions land on the exact gradient, as the trick promises. A single estimate from 100 samples is off by 0.131 without a baseline and by 0.063 with the average reward subtracted: the same answer on average, with half the noise.
+
+<!-- figure: c17-baseline | The first entry of the gradient, estimated 2,000 times from 100 samples each. Both piles are centred on the exact value (the line); subtracting the average reward as a baseline narrows the pile. -->
 
 ## Build it: the smallest language model
 

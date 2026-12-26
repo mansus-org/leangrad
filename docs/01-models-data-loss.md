@@ -49,6 +49,49 @@ proportion to how far you stretch it. A big error gets a strong pull back
 towards the target, and a small one a gentle pull. The absolute value has a
 kink at 0 and pulls as hard on a tiny error as on a large one.
 
+Both rules in numbers. The first part prices an error under each rule and
+measures its pull by nudging, the way chapter 2 measures a slope. The second
+asks which single answer is best for five numbers, 1, 2, 3, 4 and 100, one of
+which is wild. Save it as `python/mine/squares.py`:
+
+```python
+import numpy as np
+
+costs = {"squared": np.square, "absolute": np.abs}
+pull = lambda cost, e, h=1e-6: (cost(e + h) - cost(e - h)) / (2 * h)
+
+if __name__ == "__main__":
+    print("error   squared: cost  pull   absolute: cost  pull")
+    for e in (0.01, 0.2, 0.4, 3.0):
+        s, a = costs.values()
+        print(f"{e:5.2f}   {s(e):15.4f}  {pull(s, e):4.2f}   {a(e):15.2f}  {pull(a, e):4.2f}")
+
+    data = np.array([1.0, 2.0, 3.0, 4.0, 100.0])
+    guesses = np.linspace(0, 110, 11001)
+    for name, cost in costs.items():
+        best = guesses[np.argmin([cost(data - g).mean() for g in guesses])]
+        print(f"best single answer, {name} error: {best:.2f}")
+```
+
+```
+$ uv run mine/squares.py
+error   squared: cost  pull   absolute: cost  pull
+ 0.01            0.0001  0.02              0.01  1.00
+ 0.20            0.0400  0.40              0.20  1.00
+ 0.40            0.1600  0.80              0.40  1.00
+ 3.00            9.0000  6.00              3.00  1.00
+best single answer, squared error: 22.00
+best single answer, absolute error: 3.00
+```
+
+<!-- figure: c01-squares | The two costs of an error, squared and absolute, with the pull (the slope) of each marked at an error of 0.4. The square's pull grows with the error; the absolute value pulls the same everywhere except at 0, where it has a kink. -->
+
+The squared pull is twice the error: 3.00 is pulled 300 times harder than 0.01,
+where the absolute error pulls with 1.00 whichever it is. The wild 100 drags
+the best answer under the squared error to 22.00 (the mean of the five), and
+leaves the absolute error at 3.00 (their median), because to it 100 is one
+mistake whatever its size.
+
 The square can also be derived from an assumption about the data, the way
 chapter 17 derives losses. If the targets are the truth plus bell-shaped noise,
 the parameters with the least squared error are also the ones that make the
@@ -87,6 +130,54 @@ will ever find them.
 Stacking is worth doing only because of the sigmoid between the layers. Without
 a curved function there, two layers with the weight matrices B and then A
 compute A·(B·x), which is (A·B)·x: a single layer again, with the weights A·B.
+
+XOR needs a middle layer, and three neurons are enough. Here they are with
+weights I chose, no training: the sigmoid of 20 times a sum is nearly a step,
+so each neuron says "yes" or "no". Save it as `python/mine/layers.py`:
+
+```python
+import numpy as np
+
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]], dtype=float)
+xor = np.array([0, 1, 1, 0])
+
+def hidden(X):
+    either = sigmoid(20 * X[:, 0] + 20 * X[:, 1] - 10)    # roughly: x1 or x2
+    both = sigmoid(20 * X[:, 0] + 20 * X[:, 1] - 30)      # roughly: x1 and x2
+    return np.stack([either, both], axis=1)
+
+def answer(X):
+    h = hidden(X)
+    return sigmoid(20 * h[:, 0] - 20 * h[:, 1] - 10)      # the first but not the second
+
+if __name__ == "__main__":
+    print(" x1  x2  either  both  answer")
+    for x, h, a in zip(X, hidden(X), answer(X)):
+        print(f"{x[0]:3.0f} {x[1]:3.0f}  {h[0]:6.2f} {h[1]:5.2f}  {a:6.2f}")
+
+    rng = np.random.default_rng(0)
+    A, B, v = rng.normal(size=(2, 2)), rng.normal(size=(2, 2)), rng.normal(size=2)
+    print("two layers without a sigmoid are one layer:", np.allclose(A @ (B @ v), (A @ B) @ v))
+```
+
+```
+$ uv run mine/layers.py
+ x1  x2  either  both  answer
+  0   0    0.00  0.00    0.00
+  0   1    1.00  0.00    1.00
+  1   0    1.00  0.00    1.00
+  1   1    1.00  1.00    0.00
+two layers without a sigmoid are one layer: True
+```
+
+<!-- figure: c01-xor | Left: the four XOR inputs in the plane, where no line has the two 1s (solid) on one side and the two 0s (hollow) on the other. Right: the same four points in the hidden neurons' features, where one line does. -->
+
+The two hidden neurons turn the four inputs into new features, "either" and
+"both", and in those the answer is a flat boundary: the output neuron says yes
+to "either" and no to "both", and the table comes out 0, 1, 1, 0. The last line
+is the collapse from the paragraph above, checked on random matrices: without
+the sigmoids the two layers are one.
 
 ## Build it: a neuron in twenty lines
 

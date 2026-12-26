@@ -162,6 +162,51 @@ The second cost is reading, and the simplest way to read less is a **sliding
 window**: each token sees only the last w tokens. Stacked layers still pass
 information along, w tokens further in each layer.
 
+To see how far one token reaches through stacked layers with a window of 3, save it as `python/mine/window.py`:
+
+```python
+import numpy as np
+from attend import softmax
+
+rng = np.random.default_rng(0)
+T, d, w, layers = 16, 8, 3, 4                    # each token sees itself and the 2 before it
+Ws = [[rng.standard_normal((d, d)) / np.sqrt(d) for _ in range(3)] for _ in range(layers)]
+near = np.tril(np.ones((T, T))) - np.tril(np.ones((T, T)), -w)   # 1 where the key is within the window
+
+def layer(x, Wq, Wk, Wv):
+    scores = (x @ Wq) @ (x @ Wk).T / np.sqrt(d)
+    return x + softmax(np.where(near == 1, scores, -np.inf)) @ (x @ Wv)
+
+def noticed():
+    """After each layer, the positions whose vector changed when token 0 did."""
+    x = rng.standard_normal((T, d))
+    changed = x.copy()
+    changed[0] = rng.standard_normal(d)          # another first token
+    found = []
+    for W in Ws:
+        x, changed = layer(x, *W), layer(changed, *W)
+        found.append(np.flatnonzero(abs(changed - x).max(axis=1) > 1e-12))
+    return found
+
+if __name__ == "__main__":
+    print(f"window {w}, token 0 changed; positions that notice, after each layer:")
+    for n, positions in enumerate(noticed(), 1):
+        print(f"  {n} layers: positions {positions.min()} to {positions.max()}")
+```
+
+```
+$ uv run mine/window.py
+window 3, token 0 changed; positions that notice, after each layer:
+  1 layers: positions 0 to 2
+  2 layers: positions 0 to 4
+  3 layers: positions 0 to 6
+  4 layers: positions 0 to 8
+```
+
+The first token is replaced, and the program lists the positions whose vectors change. A window of 3 reaches 2 positions further with each layer: positions 0 to 2 after one layer, 0 to 8 after four. Nothing outside that range can have heard of the change.
+
+<!-- figure: c23-window | Which positions notice a change to token 0, after each layer, with a window of 3. Each layer reaches two positions further. -->
+
 With the window alone, a trained model falls apart as soon as the first tokens
 slide out. The softmax is to blame: its weights must sum to 1, so a head with
 nothing to say still has to park its weight somewhere, and models learn to park
@@ -178,6 +223,35 @@ attention** multiplies the head's output by a sigmoid, a gate between 0 and 1
 that can close.
 
 <!-- figure: attention-patterns | What each token reads, in four designs. Full attention grows with the square of the text. The other three keep the newest tokens and add a way to reach the rest: the first tokens, a chosen few, or everything in a coarser form. -->
+
+To see the total weight of a head with a sink, for scores that match nothing, one token or several, save it as `python/mine/sink.py`:
+
+```python
+import numpy as np
+
+def weights(scores, z=0.0):
+    """Attention weights with a sink: the softmax has one more entry, z, that holds no value."""
+    e = np.exp(np.append(scores, z))
+    return (e / e.sum())[:-1]
+
+cases = {"nothing matches": np.array([-6.0, -7.0, -6.5, -8.0]),
+         "one clear match": np.array([-6.0, 3.0, -6.5, -8.0]),
+         "many matches": np.array([2.0, 2.5, 3.0, 2.2])}
+print("case               sum of weights, plain softmax   with a sink at z = 0")
+for name, scores in cases.items():
+    plain = np.exp(scores) / np.exp(scores).sum()
+    print(f"{name:18}{plain.sum():20.2f}{weights(scores).sum():28.3f}")
+```
+
+```
+$ uv run mine/sink.py
+case               sum of weights, plain softmax   with a sink at z = 0
+nothing matches                   1.00                       0.005
+one clear match                   1.00                       0.953
+many matches                      1.00                       0.980
+```
+
+A plain softmax makes the weights add up to 1 whatever the scores, even when nothing matches. With the sink at z = 0, a head whose scores are all far below it passes on a total weight of 0.005, and a head with a clear match or several passes on 0.95 or more, as before: the sink only matters when there is nothing to say.
 
 ## Build it: choosing what to read
 
@@ -487,11 +561,68 @@ softmax puts everything on one token and its gradient vanishes. **QK-norm**
 normalizes q and k first (RMSNorm on each), which bounds every score. Qwen3 does
 it, and V4 normalizes its queries and entries too.
 
+To see how large the scores get as q and k grow, with and without normalizing them first, save it as `python/mine/qknorm.py`:
+
+```python
+import numpy as np
+from attend import softmax
+
+rng = np.random.default_rng(0)
+d = 64
+rmsnorm = lambda x: x / np.sqrt((x ** 2).mean(axis=-1, keepdims=True) + 1e-5)
+
+print("size of q and k   largest score   largest weight   after QK-norm: score, weight")
+for size in (1, 4, 16):
+    q = size * rng.standard_normal((1000, d))
+    k = size * rng.standard_normal((1000, 16, d))
+    raw = np.einsum("nd,njd->nj", q, k) / np.sqrt(d)
+    unit = np.einsum("nd,njd->nj", rmsnorm(q), rmsnorm(k)) / np.sqrt(d)
+    print(f"{size:15}{raw.max():16.1f}{softmax(raw).max(axis=1).mean():15.2f}{unit.max():17.1f}{softmax(unit).max(axis=1).mean():10.2f}")
+```
+
+```
+$ uv run mine/qknorm.py
+size of q and k   largest score   largest weight   after QK-norm: score, weight
+              1             4.7           0.25              3.8      0.25
+              4            64.9           0.91              3.8      0.24
+             16           992.3           0.99              3.7      0.24
+```
+
+The scores are divided by √d, as in chapter 19, and the keys are random, so no weight deserves to be large. Even so, with entries 4 times larger the biggest score is 64.9 and the largest weight 0.91, and at 16 times the softmax is nearly a one-hot (0.99), with next to no gradient. After RMSNorm on q and k the largest score stays near 3.8 whatever the size, and it cannot exceed √d = 8.
+
 A model trained on 4,096 positions has never seen the angles of position
 100,000. **YaRN** stretches RoPE: it slows the slow rotations down (on chapter
 19's clock, the hour hand), so that long distances land on angles the model
 knows, and leaves the fast ones, which tell neighbours apart, as they are. Kimi
 K2's config has it with a factor of 32: 4,096 · 32 = 131,072.
+
+One rule where the real YaRN blends is enough to see what stretching does; save it as `python/mine/yarn.py`:
+
+```python
+import numpy as np
+
+dh, trained, factor = 64, 4096, 32
+theta = 10000.0 ** (-2 * np.arange(dh // 2) / dh)        # radians per token, for each pair of columns
+slow = theta * trained < 2 * np.pi                       # pairs that never made a full turn in training
+stretched = np.where(slow, theta / factor, theta)        # a simple YaRN: slow only the slow pairs down
+
+print("pair   turns in training   turns at 131,072: plain   stretched")
+for i in (0, 8, 16, 24, 31):
+    turns = lambda angle, n: angle[i] * n / (2 * np.pi)
+    print(f"{i:4}{turns(theta, trained):18.3f}{turns(theta, 131072):25.3f}{turns(stretched, 131072):12.3f}")
+```
+
+```
+$ uv run mine/yarn.py
+pair   turns in training   turns at 131,072: plain   stretched
+   0           651.899                20860.757   20860.757
+   8            65.190                 2086.076    2086.076
+  16             6.519                  208.608     208.608
+  24             0.652                   20.861       0.652
+  31             0.087                    2.782       0.087
+```
+
+Pairs 0 to 16 turn hundreds of times within the 4,096 positions of training, so the rule leaves them alone. Pair 31 turns 0.087 of a turn in training; plain RoPE would have it turn 2.78 turns at position 131,072, an angle the model has never met. With its speed divided by 32 it is back at 0.087, and so is pair 24 at 0.652. (The real YaRN blends the two rules over a range of pairs instead of switching at one.)
 
 ## The designs side by side
 

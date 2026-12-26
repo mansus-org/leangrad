@@ -30,6 +30,50 @@ products.
 
 <!-- figure: fusion | Why fusion halves the time of this step. Unfused, X is read by the forward matvec and again by the backward mattvec. Fused, each row is read once and everything between the two reads happens in registers. -->
 
+The claim is easy to test on the CPU. The program below builds the perceptron's
+tape for 1,000 rows, runs it with `cpu.run`, which reads X in `matvec` and again in
+the backward `matTvec`, and then does the same step in one loop over the rows,
+reading each row once. Save it as `python/mine/onepass.py`:
+
+```python
+import numpy as np
+from leangrad import Tape, cpu, grad
+
+B, n = 1000, 16
+t = Tape()
+X, y = t.input("X", (B, n)), t.input("y", (B,))
+w, b = t.param("w", (n,)), t.param("b", ())
+d = t.sub(t.sigmoid(t.add(t.matvec(X, w), t.expand(b, (B,)))), y)
+loss = t.scale(1 / B, t.sum(t.mul(d, d)))
+outputs = [loss, *grad(t, loss, [w, b])]
+
+rng = np.random.default_rng(0)
+env = {"X": rng.uniform(-1, 1, (B, n)), "y": rng.uniform(0, 1, B), "w": rng.uniform(-1, 1, n), "b": np.array(0.3)}
+vals = cpu.run(t, env)                       # the tape, node by node: X is read by matvec, and again by matTvec
+
+L, db, dw = 0.0, 0.0, np.zeros(n)
+for row, target in zip(env["X"], env["y"]):  # one pass: each row is read once, and forgotten
+    s = 1 / (1 + np.exp(-(row @ env["w"] + env["b"])))
+    e = s - target
+    g = 2 / B * e * s * (1 - s)              # everything between the two products needs only this row
+    L, db, dw = L + e * e / B, db + g, dw + g * row
+
+if __name__ == "__main__":
+    print(f"rows of X read: {2 * B:,} by the tape, {B:,} by one pass")
+    print(f"loss {vals[loss]:.6f}, one pass {L:.6f}")
+    print(f"gradients agree: {np.allclose(dw, vals[outputs[1]], rtol=1e-9, atol=1e-12) and np.isclose(db, vals[outputs[2]], rtol=1e-9, atol=1e-12)}")
+```
+
+```
+$ uv run mine/onepass.py
+rows of X read: 2,000 by the tape, 1,000 by one pass
+loss 0.146857, one pass 0.146857
+gradients agree: True
+```
+
+The loop never holds more than one row of X and a few scalars, and it gets the
+loss and both gradients that the tape gets from two passes.
+
 ## Fusion in general
 
 Ours is one case of a transformation that every array compiler does. In
@@ -57,6 +101,48 @@ The third and fifth rows are the ones that stop a fused pass: a sum over all
 rows can *end* a fused group, but it can never sit in its middle. Softmax inside
 attention stops a pass in the same way, and getting past it takes a new
 algorithm (chapter 35, item 3).
+
+A sum in the middle looks like a hard stop, but an algorithm can get around it.
+Attention needs a softmax over all scores, then a weighted sum of value rows.
+The program below does that in one pass, keeping a running maximum and a running
+total, and re-expressing what it has gathered whenever the maximum grows. Save
+it as `python/mine/online.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+scores = rng.normal(0, 3, 1000)              # q . k_i for 1,000 keys
+V = rng.normal(0, 1, (1000, 4))              # one value row for each key
+
+p = np.exp(scores - scores.max())
+wanted = (p / p.sum()) @ V                   # the usual way: all the scores first, then their total
+
+m, total, out = -np.inf, 0.0, np.zeros(4)    # one pass, keeping only a running maximum and total
+for s, v in zip(scores, V):
+    m_new = max(m, s)
+    scale = np.exp(m - m_new)                # what was gathered under the old maximum, re-expressed under the new
+    total = total * scale + np.exp(s - m_new)
+    out = out * scale + np.exp(s - m_new) * v
+    m = m_new
+
+if __name__ == "__main__":
+    print("usual way: ", wanted.round(6))
+    print("one pass:  ", (out / total).round(6))
+    print(f"agree: {np.allclose(out / total, wanted, rtol=1e-9, atol=1e-12)}; numbers kept between rows: {len(scores):,} against {2 + len(out)}")
+```
+
+```
+$ uv run mine/online.py
+usual way:  [-0.271774 -0.105444 -0.430754  0.317657]
+one pass:   [-0.271774 -0.105444 -0.430754  0.317657]
+agree: True; numbers kept between rows: 1,000 against 6
+```
+
+The two results agree, and the pass keeps 6 numbers (the maximum, the total and
+four accumulators) where the usual way keeps all 1,000 scores. The total is not
+known until the last row, but it never has to be: the output is divided by it
+once, at the end.
 
 An allowed fusion still has to pay for itself, because it saves memory traffic
 by spending registers. A larger kernel body keeps more values alive, so fewer

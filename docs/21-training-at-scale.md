@@ -160,6 +160,36 @@ weight shrinks at the same rate.
 Biases and the scales of the norms are usually left out. There are few of them,
 and pulling a scale toward 0 switches its layer off.
 
+To watch both kinds of decay on a weight with large gradients and one with small ones, save it as `python/mine/decay.py`:
+
+```python
+import numpy as np
+from adam import adam
+
+lam, lr = 0.1, 0.01
+print("size of the final weights, both started at 1; decay 0.1; the data pulls neither one anywhere")
+for name in ("Adam, decay added to the gradient", "AdamW, decay outside the division"):
+    w, update = {"large gradients": np.array(1.0), "small gradients": np.array(1.0)}, adam(lr)
+    for step in range(1, 1001):
+        sign = (-1) ** step                      # the data's gradient flips sign: no net pull on w
+        g = {"large gradients": sign * 1000.0, "small gradients": sign * 0.001}
+        if name.startswith("Adam,"):
+            g = {k: g[k] + lam * w[k] for k in w}
+        update(w, g, step)
+        if name.startswith("AdamW"):
+            w = {k: v * (1 - lr * lam) for k, v in w.items()}
+    print(f"{name:35}", {k: round(abs(float(v)), 3) for k, v in w.items()})
+```
+
+```
+$ uv run mine/decay.py
+size of the final weights, both started at 1; decay 0.1; the data pulls neither one anywhere
+Adam, decay added to the gradient   {'large gradients': 1.017, 'small gradients': 0.0}
+AdamW, decay outside the division   {'large gradients': 0.374, 'small gradients': 0.374}
+```
+
+The data's gradient flips sign at every step, so it pulls neither weight anywhere and only sets the size of v. With the decay inside the gradient, Adam divides it by √v: the weight with gradients of 1,000 hardly feels it and stays near 1, while the one with gradients of 0.001 is pulled to 0. AdamW shrinks both by the same factor per step, which would be (1 − lr·λ)¹⁰⁰⁰ = 0.368 for a weight left alone; the 0.374 is that plus the wobble the sign flips leave.
+
 ## The schedule as a formula
 
 The gradient of a batch is noisy, so with a fixed step size the weights never
@@ -175,6 +205,43 @@ At s = 0 the cosine is 1 and this is the peak. At s = 1 it is −1 and this is
 `low`. In between, the rate leaves the peak slowly, falls fastest in the middle
 and flattens out again as it reaches `low`. The figure above is this curve for
 the distillation run of chapter 26, with `low` set to 10% of the peak.
+
+To watch noisy gradients jitter around a minimum, with a fixed learning rate and with this section's cosine, save it as `python/mine/jitter.py`:
+
+```python
+import numpy as np
+
+def lr_at(s, peak=0.1, low=0.01):
+    return low + 0.5 * (peak - low) * (1 + np.cos(np.pi * s))
+
+def distance(schedule, steps=1000, runs=2000):
+    """Root mean square distance from the minimum of w² after each step, with noisy gradients."""
+    rng = np.random.default_rng(0)
+    w, out = np.full(runs, 3.0), []
+    for step in range(steps):
+        w = w - schedule(step / steps) * (2 * w + rng.standard_normal(runs))
+        out.append(np.sqrt(np.mean(w ** 2)))
+    return np.array(out)
+
+if __name__ == "__main__":
+    fixed, cosine = distance(lambda s: 0.1), distance(lr_at)
+    print("step    fixed lr 0.1    cosine from 0.1 to 0.01")
+    for step in (10, 100, 500, 1000):
+        print(f"{step:4}{fixed[step - 1]:15.3f}{cosine[step - 1]:15.3f}")
+```
+
+```
+$ uv run mine/jitter.py
+step    fixed lr 0.1    cosine from 0.1 to 0.01
+  10          0.359          0.359
+ 100          0.161          0.159
+ 500          0.167          0.122
+1000          0.165          0.051
+```
+
+The loss is w² and every gradient carries noise of size 1. Each line is the typical distance from the minimum over 2,000 runs, from a start at 3. The two arrive together (0.359 after 10 steps). Then the fixed rate stops improving at about 0.165, where the noise of a step is as large as what the step gains, while the cosine keeps going down with its rate, to 0.051.
+
+<!-- figure: c21-jitter | Distance from the minimum of w² with noisy gradients, over 2,000 runs. A fixed learning rate levels off; the cosine, which lowers the rate, keeps closing in. -->
 
 ## Sixteen bits, two ways
 
@@ -355,6 +422,61 @@ anywhere else. While both losses fall, the model is learning. When the training
 loss falls and the held-out one doesn't, it is memorizing (overfitting,
 chapter 1), and the cures are more data, a smaller model, or stopping. Chapter
 20's table shows the beginning of it.
+
+To watch the two losses part, fit models that remember more and more of the text before each character on the first 80% of the Zen of Python (`import this`), and score them on the last 20%, save it as `python/mine/heldout.py`:
+
+```python
+import codecs
+import contextlib
+import io
+from collections import Counter
+import numpy as np
+
+with contextlib.redirect_stdout(io.StringIO()):
+    import this
+text = codecs.decode(this.s, "rot13")            # the Zen of Python: about 850 characters
+cut = int(len(text) * 0.8)
+train, test = text[:cut], text[cut:]
+alphabet = sorted(set(text))
+
+def fit(order):
+    """Counts of what follows each context of `order` characters in the training text."""
+    seen = {}
+    for i in range(order, len(train)):
+        seen.setdefault(train[i - order:i], Counter())[train[i]] += 1
+    return seen
+
+def loss(seen, order, part, alpha=0.1):
+    """Mean surprise of `part`, in nats; every character gets a head start of alpha."""
+    total = 0
+    for i in range(order, len(part)):
+        counts = seen.get(part[i - order:i], Counter())
+        p = (counts[part[i]] + alpha) / (sum(counts.values()) + alpha * len(alphabet))
+        total -= np.log(p)
+    return total / (len(part) - order)
+
+def losses(order):
+    seen = fit(order)
+    return loss(seen, order, train), loss(seen, order, test)
+
+if __name__ == "__main__":
+    print("context   training text   held-out text")
+    for order in range(4):
+        print(f"{order:7}{losses(order)[0]:14.2f}{losses(order)[1]:16.2f}")
+```
+
+```
+$ uv run mine/heldout.py
+context   training text   held-out text
+      0          3.12            3.11
+      1          2.05            2.95
+      2          1.47            3.00
+      3          1.37            3.26
+```
+
+A model with no context is a letter frequency, and it does as well on text it hasn't seen as on text it has (3.12 and 3.11). With each character of context the training loss falls (2.05, 1.47, 1.37), but the held-out loss stops falling after the first (2.95, 3.00) and then rises to 3.26: the longer contexts have memorized the training text. Every character gets a head start of 0.1, so that one the table never saw doesn't cost infinity (chapter 17). The text is short, so the numbers are crude; the pattern is what to look for in a real run.
+
+<!-- figure: c21-heldout | Loss on the text a model was fitted to and on text it never saw, as the model remembers more context. The two part after one character. -->
 
 If you use the held-out text to choose settings, keep a third set as well, as
 chapter 1 does: its validation set is for choosing, and its test set for one

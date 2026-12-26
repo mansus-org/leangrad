@@ -30,6 +30,48 @@ need w₂ + b > 0 and w₁ + b > 0, so together w₁ + w₂ + 2b > 0. Rows 1 and
 need b ≤ 0 and w₁ + w₂ + b ≤ 0, so together w₁ + w₂ + 2b ≤ 0. The two can't
 both hold, so no choice of w₁, w₂ and b gets all four rows right.
 
+The proof can be checked the blunt way. The program draws a million random
+neurons, a w₁, w₂ and b each, and counts how many of the four rows each one
+answers right (a neuron says 1 when its sum is above 0). Save it as
+`python/mine/nolines.py`:
+
+```python
+import numpy as np
+
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]], dtype=float)
+xor = np.array([0, 1, 1, 0])
+
+def rows_right(w1, w2, b):
+    """For each neuron (w1, w2, b), how many of the four rows it answers right."""
+    z = np.outer(w1, X[:, 0]) + np.outer(w2, X[:, 1]) + b[:, None]
+    return ((z > 0) == (xor == 1)).sum(axis=1)
+
+if __name__ == "__main__":
+    rng = np.random.default_rng(0)
+    w1, w2, b = rng.normal(0, 3, (3, 1_000_000))
+    right = rows_right(w1, w2, b)
+    print("rows right   neurons out of 1,000,000")
+    for k in range(5):
+        print(f"{k:10d}   {(right == k).sum():9,d}")
+```
+
+```
+$ uv run mine/nolines.py
+rows right   neurons out of 1,000,000
+         0           0
+         1     127,010
+         2     745,675
+         3     127,315
+         4           0
+```
+
+<!-- figure: c07-nolines | How many of the four XOR rows each of a million random neurons answers right. The counts for 0 and 4 are empty; the proof rules both out. -->
+
+Not one of the million gets all four rows right, as the proof says. None gets
+all four wrong either (the same two sums rule that out too), and the best any
+of them does is 3 of 4. That is what the single neuron's loss of 0.2500 in the
+run below is made of.
+
 On its own, stacking neurons in layers doesn't help either. As chapter 1
 showed, `(X·W)·v` equals `X·(W·v)`, so a stack of linear steps of any depth
 collapses into one. What breaks the collapse is a **nonlinear** function between
@@ -202,6 +244,62 @@ start equal, they compute the same thing, get the same gradient and stay equal
 forever: four neurons doing the work of one. Random starting values break the
 tie. (Exercise 2 starts `W` and `v` at zero and asks you to explain what
 happens.)
+
+That claim can be tried. The program builds a network like the one above, with
+sigmoid hidden neurons (the engine has them already), and trains it twice with
+the same loop: once from four hidden neurons that start out equal, and once
+from four random ones. Save it as `python/mine/twins.py`:
+
+```python
+import numpy as np
+from leangrad import Tape, cpu, grad
+
+X = np.array([[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 1]], dtype=float)   # last column: always 1
+y = np.array([0, 1, 1, 0], dtype=float)
+B, H = 4, 4
+
+t = Tape()
+Xv, yv = t.input("X", (B, 3)), t.input("y", (B,))
+W, v, b = t.param("W", (3, H)), t.param("v", (H,)), t.param("b", ())
+h = t.sigmoid(t.matmul(Xv, W))
+p = t.sigmoid(t.add(t.matvec(h, v), t.expand(b, (B,))))
+d = t.sub(p, yv)
+loss = t.scale(1 / B, t.sum(t.mul(d, d)))
+grads = grad(t, loss, [W, v, b])
+
+def train(values, steps=2000):
+    losses = []
+    for _ in range(steps + 1):
+        out = cpu.run(t, {"X": X, "y": y, **values})
+        losses.append(out[loss])
+        values = {name: values[name] - 2.0 * out[g] for (name, _), g in zip(values.items(), grads)}
+    return values, losses
+
+def starts():
+    rng = np.random.default_rng(0)
+    column = rng.standard_normal((3, 1))
+    return {"four equal neurons": {"W": np.repeat(column, H, axis=1), "v": np.full(H, 0.5), "b": np.array(0.0)},
+            "four random neurons": {"W": rng.standard_normal((3, H)), "v": rng.standard_normal(H), "b": np.array(0.0)}}
+
+if __name__ == "__main__":
+    for name, start in starts().items():
+        end, losses = train(start)
+        print(f"{name:20} loss at step 0, 500, 2000: {losses[0]:.4f} {losses[500]:.4f} {losses[2000]:.4f}"
+              f"   hidden neurons still equal: {np.allclose(end['W'], end['W'][:, :1])}")
+```
+
+```
+$ uv run mine/twins.py
+four equal neurons   loss at step 0, 500, 2000: 0.3326 0.2500 0.2500   hidden neurons still equal: True
+four random neurons  loss at step 0, 500, 2000: 0.2625 0.0070 0.0008   hidden neurons still equal: False
+```
+
+<!-- figure: c07-twins | The loss over 2,000 steps from four equal hidden neurons (heavy) and from four random ones, same loop and same learning rate. The equal neurons stay one neuron, and stall where a single neuron does. -->
+
+From equal neurons the loss goes to 0.2500 and stays there, the value of the
+single neuron in the runs above: after 2,000 steps the four hidden neurons are
+still equal, so they are one neuron copied four times. From random ones the
+same loop reaches 0.0008.
 
 ## The end of Part I
 

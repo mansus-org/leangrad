@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 350" width="680" height="350" role="img" aria-label="Bandwidth against reads in flight for a memory with 500 ns latency">
+<title>Bandwidth against reads in flight for a memory with 500 ns latency</title>
+<defs><marker id="c09-little-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid"/></marker><marker id="c09-little-grad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-grad"/></marker><marker id="c09-little-thin" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="solid-muted"/></marker></defs>
+<line x1="70" y1="20" x2="70" y2="300" class="rule"/>
+<text x="70" y="318" class="small" text-anchor="middle">1</text>
+<line x1="215" y1="20" x2="215" y2="300" class="rule"/>
+<text x="215" y="318" class="small" text-anchor="middle">10</text>
+<line x1="360" y1="20" x2="360" y2="300" class="rule"/>
+<text x="360" y="318" class="small" text-anchor="middle">100</text>
+<line x1="505" y1="20" x2="505" y2="300" class="rule"/>
+<text x="505" y="318" class="small" text-anchor="middle">1,000</text>
+<line x1="650" y1="20" x2="650" y2="300" class="rule"/>
+<text x="650" y="318" class="small" text-anchor="middle">10,000</text>
+<line x1="70" y1="300" x2="650" y2="300" class="rule"/>
+<text x="62" y="304" class="small" text-anchor="end">0.1</text>
+<line x1="70" y1="220" x2="650" y2="220" class="rule"/>
+<text x="62" y="224" class="small" text-anchor="end">1</text>
+<line x1="70" y1="140" x2="650" y2="140" class="rule"/>
+<text x="62" y="144" class="small" text-anchor="end">10</text>
+<line x1="70" y1="60" x2="650" y2="60" class="rule"/>
+<text x="62" y="64" class="small" text-anchor="end">100</text>
+<text x="360" y="340" class="small" text-anchor="middle">64-byte reads in flight</text>
+<text x="16" y="160" class="small" text-anchor="middle" transform="rotate(-90 16 160)">GB/s</text>
+<polyline points="70.0,291.4 77.2,287.4 84.5,283.4 91.8,279.4 99.0,275.4 106.2,271.4 113.5,267.4 120.8,263.4 128.0,259.4 135.2,255.4 142.5,251.4 149.8,247.4 157.0,243.4 164.2,239.4 171.5,235.4 178.8,231.4 186.0,227.4 193.2,223.4 200.5,219.4 207.8,215.4 215.0,211.4 222.2,207.4 229.5,203.4 236.8,199.4 244.0,195.4 251.2,191.4 258.5,187.4 265.8,183.4 273.0,179.4 280.2,175.4 287.5,171.4 294.8,167.4 302.0,163.4 309.2,159.4 316.5,155.4 323.8,151.4 331.0,147.4 338.2,143.4 345.5,139.4 352.8,135.4 360.0,131.4 367.2,127.4 374.5,123.4 381.8,119.4 389.0,115.4 396.2,111.4 403.5,107.4 410.8,103.4 418.0,99.4 425.2,95.4 432.5,91.4 439.8,87.4 447.0,83.4 454.2,79.4 461.5,75.4 468.8,71.4 476.0,67.4 483.2,63.4 490.5,59.4 497.8,55.4 505.0,51.4 512.2,47.4 519.5,43.4 526.8,39.4 534.0,35.9 541.2,35.9 548.5,35.9 555.8,35.9 563.0,35.9 570.2,35.9 577.5,35.9 584.8,35.9 592.0,35.9 599.2,35.9 606.5,35.9 613.8,35.9 621.0,35.9 628.2,35.9 635.5,35.9 642.8,35.9 650.0,35.9" class="heavy"/>
+<circle cx="70.0" cy="291.4" r="4.5" class="hollow"/>
+<circle cx="331.9" cy="146.9" r="4.5" class="hollow"/>
+<circle cx="506.5" cy="50.6" r="4.5" class="hollow"/>
+<circle cx="533.1" cy="35.9" r="4.5" class="solid"/>
+<text x="76" y="263.423" class="small" text-anchor="start">0.1 GB/s</text>
+<text x="523.104" y="23.9176" class="small" text-anchor="end">1,563 reads: 200 GB/s</text>
+</svg>

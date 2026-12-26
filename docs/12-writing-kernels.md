@@ -37,6 +37,37 @@ threads per column. Float atomics (see *Races* below) could do it in one pass,
 but they add in an order that changes from run to run, which breaks determinism
 (chapter 6), and I'd rather pay for a second launch.
 
+The two passes are easy to try on a smaller matrix. Save this as
+`python/mine/twopass.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+rows, cols, chunk = 20_000, 16, 512
+A, y = rng.uniform(-1, 1, (rows, cols)), rng.uniform(-1, 1, rows)
+
+chunks = -(-rows // chunk)
+partial = np.zeros((chunks, cols))
+for c in range(chunks):                      # mattvec_partial: one workgroup per chunk of rows
+    partial[c] = y[c * chunk:(c + 1) * chunk] @ A[c * chunk:(c + 1) * chunk]
+result = partial.sum(axis=0)                 # segsum: add the chunks up, column by column
+
+print(f"{rows:,} x {cols}: {chunks} partial results per column, result equals A.T @ y: {np.allclose(result, A.T @ y)}")
+rows, cols = 131_072, 1024
+print(f"at {rows:,} x {cols:,}: {cols:,} threads with one per column, {-(-rows // chunk) * cols:,} with one per column and chunk")
+```
+
+```
+$ uv run mine/twopass.py
+20,000 x 16: 40 partial results per column, result equals A.T @ y: True
+at 131,072 x 1,024: 1,024 threads with one per column, 262,144 with one per column and chunk
+```
+
+The loop is `mattvec_partial`, one workgroup per chunk of 512 rows, and the line
+after it is `segsum`. At the size of the perceptron, the second pass changes
+1,024 threads into 262,144, which is 256 times as many reads under way.
+
 Some ops need a whole row at once: softmax needs the row's maximum and sum,
 RMSNorm its mean square. These row-wise kernels run one workgroup per row
 (`softmax.comp`, `rmsnorm.comp`, `cross_entropy.comp`).
@@ -78,6 +109,48 @@ in the last round thread 0 adds in thread 1's). Every read of
 round, and that is what the `barrier()` is for. Remove it and the kernel still
 runs and is sometimes right, which makes the bug much harder to find than a
 crash would be.
+
+You can run the kernel without a GPU by letting numpy do what the 256 threads do
+at once. The loops over `t` are the kernel's first loop, and each line of the
+second is one round of the halving. Save this as `python/mine/sumkernel.py`:
+
+```python
+import numpy as np
+
+a = np.random.default_rng(0).uniform(0, 1, 100_000)
+partial = np.zeros(256)
+for t in range(256):
+    for i in range(t, len(a), 256):          # my slice: t, t + 256, t + 512, ...
+        partial[t] += a[i]
+print(f"thread 3 adds {len(range(3, len(a), 256))} entries: 3, 259, 515, ...")
+
+print("stride   threads that add   what thread 3 does")
+for stride in (128, 64, 32, 16, 8, 4, 2, 1):
+    partial[:stride] += partial[stride:2 * stride]   # threads t < stride add partial[t + stride]
+    print(f"{stride:6d} {stride:18d}   {f'adds the total of thread {3 + stride}' if 3 < stride else 'waits'}")
+print(f"total {partial[0]:.6f}, numpy {a.sum():.6f}")
+```
+
+```
+$ uv run mine/sumkernel.py
+thread 3 adds 391 entries: 3, 259, 515, ...
+stride   threads that add   what thread 3 does
+   128                128   adds the total of thread 131
+    64                 64   adds the total of thread 67
+    32                 32   adds the total of thread 35
+    16                 16   adds the total of thread 19
+     8                  8   adds the total of thread 11
+     4                  4   adds the total of thread 7
+     2                  2   waits
+     1                  1   waits
+total 49957.426782, numpy 49957.426782
+```
+
+Thread 3 adds 391 entries and then, round by round, the totals of threads 131,
+67, 35, 19, 11 and 7, as the text followed it; in the last two rounds it waits.
+After 8 rounds `partial[0]` holds the sum, and numpy agrees. The line in the
+loop is what `barrier()` guarantees: when a round starts, every thread has
+finished the one before.
 
 And the loop of `matvec.comp`, where a whole subgroup shares a row:
 
@@ -152,6 +225,37 @@ interrupt. For integers the total is then right. For floats it is right up to
 rounding, but the order of the additions differs from run to run, and so do the
 last digits. And threads that all want the same address have to queue for it,
 so a hot atomic is as sequential as one thread.
+
+The order of float additions can be tried as well, in place of threads racing for
+an atomic. This program adds the same 10,000 numbers in 20 random orders, once as
+integers and once as float32. Save it as `python/mine/atomics.py`:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(0)
+floats = rng.uniform(-1, 1, 10_000).astype(np.float32)
+ints = rng.integers(-1000, 1000, 10_000)
+
+def totals(values):
+    """The total after adding the values one at a time, in 20 different random orders."""
+    return [np.cumsum(values[rng.permutation(len(values))])[-1] for _ in range(20)]
+
+for name, values in (("integers", ints), ("float32", floats)):
+    t = totals(values)
+    print(f"{name:8}: {len(set(t))} different totals in 20 orders, from {min(t):.4f} to {max(t):.4f}")
+```
+
+```
+$ uv run mine/atomics.py
+integers: 1 different totals in 20 orders, from -17989.0000 to -17989.0000
+float32 : 20 different totals in 20 orders, from -11.7869 to -11.7866
+```
+
+Integers give one total whatever the order. The float32 numbers give 20
+different totals in 20 orders, from -11.7869 to -11.7866: the digits that differ
+are the rounding of each addition, and no order is more right than another. A
+kernel that adds with `atomicAdd` gets a different one of these on every run.
 
 ## Kernel arguments
 

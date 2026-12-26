@@ -60,6 +60,50 @@ which is what chapter 15 does. The matrix product is limited by arithmetic
 instead, *if* each number is loaded only once, and that is a large if: the
 first version I write is far from it, and chapter 16 is about getting closer.
 
+The two divisions in that table can be done for any kernel whose bytes and
+operations you can count. Save this as `python/mine/bounds.py`:
+
+```python
+bandwidth, peak = 200e9, 14.8e12             # this machine: bytes per second in practice, FLOP/s at peak
+
+def matmul(n):
+    return 12 * n * n, 2 * n**3              # A, B and C once, in float32
+
+kernels = {
+    "sum of 10^8 floats": (4e8, 1e8),
+    "[8192, 8192] matrix times vector": (4 * 8192**2, 2 * 8192**2),
+    "matrix product, n = 64": matmul(64),
+    "matrix product, n = 512": matmul(512),
+    "matrix product, n = 4096": matmul(4096),
+}
+
+if __name__ == "__main__":
+    print(f"crossover at {peak / bandwidth:.0f} FLOP per byte")
+    print(f"{'kernel':34} {'FLOP/byte':>9} {'memory us':>10} {'compute us':>10}  limit")
+    for name, (moved, flops) in kernels.items():
+        memory, compute = moved / bandwidth, flops / peak
+        print(f"{name:34} {flops / moved:9.2f} {memory * 1e6:10.2f} {compute * 1e6:10.2f}  {'memory' if memory > compute else 'compute'}")
+```
+
+```
+$ uv run mine/bounds.py
+crossover at 74 FLOP per byte
+kernel                             FLOP/byte  memory us compute us  limit
+sum of 10^8 floats                      0.25    2000.00       6.76  memory
+[8192, 8192] matrix times vector        0.50    1342.18       9.07  memory
+matrix product, n = 64                 10.67       0.25       0.04  memory
+matrix product, n = 512                85.33      15.73      18.14  compute
+matrix product, n = 4096              682.67    1006.63    9286.42  compute
+```
+
+The sum and the matrix-vector product do one or two operations per number they
+read, so memory sets their time, 300 and 150 times over what the arithmetic
+needs. The matrix product changes sides as it grows, because it does n³
+operations on n² numbers: at n = 64 the bytes take 6 times longer than the
+arithmetic, at n = 512 the two are within 20% of each other (the crossover is 74
+FLOP per byte and this product is at 85), and at n = 4,096 the arithmetic takes
+9 times longer.
+
 LLM decoding (generating text one token at a time) is memory-bound like the
 perceptron: every weight is read once per token, for one multiply-add. So is
 most of training's work outside matrix products (norms, activations,
@@ -130,6 +174,49 @@ up to k = 16 every line is still read in full. Past 16, skipping saves whole
 lines, and the time finally drops (8 ms at k = 64). The machine charges you for
 the lines you touch, however few of their numbers you use, and that is why the
 order in which a kernel reads a matrix matters so much (chapters 10 and 16).
+
+The timings above belong to one machine and vary from run to run, but their
+cause can be counted. A float is 4 bytes and a line is 64, so an array that
+starts at a line boundary has floats 0 to 15 in line 0, 16 to 31 in line 1, and
+so on. This program counts the lines that the same additions read. Save it as
+`python/mine/lines.py`:
+
+```python
+import numpy as np
+
+line, n = 64, 2**20                          # bytes in a cache line; floats in x
+
+def lines_read(k):
+    """Cache lines touched when adding every k-th float of x."""
+    address = np.arange(0, n, k) * 4
+    return np.unique(address // line).size
+
+if __name__ == "__main__":
+    print("every k-th number   numbers added   lines read   bytes moved per byte used")
+    for k in (1, 2, 4, 8, 16, 32, 64):
+        added = len(range(0, n, k))
+        print(f"{k:17d}   {added:13,d}   {lines_read(k):10,d}   {lines_read(k) * line / (added * 4):25.1f}")
+```
+
+```
+$ uv run mine/lines.py
+every k-th number   numbers added   lines read   bytes moved per byte used
+                1       1,048,576       65,536                         1.0
+                2         524,288       65,536                         2.0
+                4         262,144       65,536                         4.0
+                8         131,072       65,536                         8.0
+               16          65,536       65,536                        16.0
+               32          32,768       32,768                        16.0
+               64          16,384       16,384                        16.0
+```
+
+<!-- figure: c08-lines | Skipping through an array of 2²⁰ floats, as a share of what k = 1 reads. The numbers added (hollow) fall with k, but the lines read (solid) stay where they are until k = 16, the number of floats in a line, and only then follow. -->
+
+Nothing is timed, so every machine prints the same. Up to k = 16 every line
+still holds a number you add: the numbers added fall 16 times, the lines read
+not at all, and each byte you use costs up to 16 bytes moved. Past 16 whole
+lines are skipped and the count falls again, which is the shape of the time
+column in `stride.py`.
 
 ## The memory wall
 

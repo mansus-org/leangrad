@@ -82,6 +82,54 @@ and i + 1 touch neighbouring addresses, so rule 1 holds here without any effort
 on our part; the matrix product of chapter 16 has to pick a thread layout for
 each of its loads to get the same.
 
+Rule 1 can be counted, as the lines were in chapter 8. This program asks how many
+128-byte cache lines the 64 lanes of a subgroup touch together when lane i
+reads `a[index(i)]`. Save it as `python/mine/coalesce.py`:
+
+```python
+import numpy as np
+
+line, lanes, n = 128, 64, 1 << 20            # bytes in a GPU cache line; lanes of a subgroup; floats in a
+i = np.arange(n)
+patterns = {
+    "a[i]": i,
+    "a[2 * i]": 2 * i % n,
+    "a[8 * i]": 8 * i % n,
+    "a[32 * i]": 32 * i % n,
+    "a[i * 1024 % n]": i * 1024 % n,
+    "a[random]": np.random.default_rng(0).permutation(n),
+}
+
+def lines_per_subgroup(index):
+    """Cache lines that the 64 lanes of a subgroup touch together, on average over the subgroups."""
+    lines = np.sort(index.reshape(-1, lanes) * 4 // line, axis=1)
+    return 1 + (np.diff(lines, axis=1) != 0).sum(axis=1).mean()
+
+if __name__ == "__main__":
+    print("lane i reads      lines per subgroup   share of the bytes moved that are used")
+    for name, index in patterns.items():
+        lines = lines_per_subgroup(index)
+        print(f"{name:16} {lines:19.1f} {lanes * 4 / (lines * line):38.1%}")
+```
+
+```
+$ uv run mine/coalesce.py
+lane i reads      lines per subgroup   share of the bytes moved that are used
+a[i]                             2.0                                 100.0%
+a[2 * i]                         4.0                                  50.0%
+a[8 * i]                        16.0                                  12.5%
+a[32 * i]                       64.0                                   3.1%
+a[i * 1024 % n]                 64.0                                   3.1%
+a[random]                       63.9                                   3.1%
+```
+
+Lane i reading `a[i]` touches 2 lines, which are the 256 bytes the subgroup
+asked for. Every doubling of the stride doubles the lines, and from a stride of
+32 floats (one line) on every lane has a line of its own: 64 lines moved for 256
+bytes wanted, 3.1% of the traffic used. `a[i * 1024 % n]` and a random order
+come to the same, so the order in which threads take their indices counts for
+as much as the arithmetic they do with them.
+
 ## The cost of divergence
 
 An `if` that splits a subgroup costs the sum of its two sides, and a loop is
@@ -168,6 +216,41 @@ subgroups, rounded down:
 | 32 | 16 | yes |
 | 60 | 8 | not quite |
 | 130 | 3 | no: idle more than two thirds of the time |
+
+The table is a division, and the share of time the unit computes is one more.
+Save this as `python/mine/occupancy.py`:
+
+```python
+wait, work = 500, 50                         # cycles until a read returns; cycles of arithmetic between reads
+registers = 512                              # vector registers of one compute unit (128 KB / 256 bytes)
+
+def busy(needs):
+    """Share of the time the unit computes when its subgroups each need `needs` registers."""
+    fit = registers // needs
+    return min(1, fit * work / (wait + work))
+
+if __name__ == "__main__":
+    print(f"hiding a wait of {wait} cycles behind {work} cycles of work takes {-(-(wait + work) // work)} subgroups")
+    for needs in (16, 32, 60, 130, 256):
+        print(f"{needs:4d} registers: {registers // needs:2d} subgroups fit, the unit is busy {busy(needs):4.0%} of the time")
+```
+
+```
+$ uv run mine/occupancy.py
+hiding a wait of 500 cycles behind 50 cycles of work takes 11 subgroups
+  16 registers: 32 subgroups fit, the unit is busy 100% of the time
+  32 registers: 16 subgroups fit, the unit is busy 100% of the time
+  60 registers:  8 subgroups fit, the unit is busy  73% of the time
+ 130 registers:  3 subgroups fit, the unit is busy  27% of the time
+ 256 registers:  2 subgroups fit, the unit is busy  18% of the time
+```
+
+<!-- figure: c10-occupancy | The share of the time a compute unit computes, against the registers a kernel needs, when a read takes 500 cycles and 50 cycles of arithmetic come between reads. The steps are the whole numbers of subgroups that fit. Up to 46 registers the 11 that are needed fit, and past it the unit starts to wait. -->
+
+The rows for 32, 60 and 130 registers are the table's, and the last column adds
+what the table only hinted at: 73% busy at 60 registers, 27% at 130. Below 32
+more subgroups fit than the wait needs, and the extra ones buy nothing, so a
+kernel that has 32 registers to spend loses nothing by using them.
 
 A variable you keep alive across a memory read therefore has a price, even
 though registers are the fastest memory there is, and the price is paid in

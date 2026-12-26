@@ -157,6 +157,52 @@ Open `python/src/leangrad/tape.py` next to yours. It has more operations, for
 the transformer of Part III, and its leaves come in two kinds: `input` for data
 and `param` for what we train.
 
+Here is chapter 1's neuron on the real tape, the same twelve nodes as yours
+with a shape on every line. Save it as `python/mine/realtape.py`:
+
+```python
+import numpy as np
+import neuron as n
+from leangrad import Tape, cpu
+
+def build(B, features):
+    t = Tape()
+    X, y = t.input("X", (B, features)), t.input("y", (B,))
+    w, b = t.param("w", (features,)), t.param("b", ())
+    z = t.add(t.matvec(X, w), t.expand(b, (B,)))
+    d = t.sub(t.sigmoid(z), y)
+    return t, t.scale(1 / B, t.sum(t.mul(d, d))), w, b
+
+if __name__ == "__main__":
+    t, loss, w, b = build(*n.X.shape)
+    print(t.pretty())
+    out = cpu.run(t, {"X": n.X, "y": n.y, "w": n.w, "b": np.array(n.b)})
+    print(f"loss {out[loss]:.6f}")
+```
+
+```
+$ uv run mine/realtape.py
+%0 = input X : [64, 3]
+%1 = input y : [64]
+%2 = param w : [3]
+%3 = param b : []
+%4 = matvec %0 %2 : [64]
+%5 = expand %3 : [64]
+%6 = add %4 %5 : [64]
+%7 = sigmoid %6 : [64]
+%8 = sub %7 %1 : [64]
+%9 = mul %8 %8 : [64]
+%10 = sum %9 : []
+%11 = scale 0.015625 %10 : []
+loss 0.091368
+```
+
+This is the listing from the start of the chapter, for 64 examples and 3
+features instead of 256 and 16. Where yours printed `expand %3 64`, the real
+tape prints the shape of the result, `[64]`, and it has checked every one of
+these shapes as the node was recorded. The loss that `cpu.run` computes from it
+is chapter 1's 0.091368.
+
 Every node in it also has a shape, checked by the builder. In yours, a wrong
 shape shows up as a numpy error when the tape runs, or worse, broadcasts into a
 wrong answer. In LeanGrad it is an error on the line that recorded the node, so
