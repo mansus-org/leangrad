@@ -47,8 +47,7 @@ REPO = SITE.parent
 DOCS = REPO / "docs"
 OUT = SITE / "public"
 REPO_URL = "https://github.com/mansus-org/leangrad"
-FONTS = ("https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,300..900"
-         "&family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800"
+FONTS = ("https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800"
          "&family=Atkinson+Hyperlegible+Mono:ital,wght@0,200..800;1,200..800&display=swap")
 FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
 

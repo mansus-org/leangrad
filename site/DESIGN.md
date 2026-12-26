@@ -5,7 +5,9 @@ language.** The reading stays what it was (one column of text, simple static
 diagrams, no motion beyond hover states, fast to read on a phone); the look
 is the one the other mansus-org sites share, (R)Evolution
 (`mansus-org/revolution`) and myself (`mansus-org/myself`): 1-bit e-ink, two
-inks, Anybody for titles, Atkinson Hyperlegible for everything people read.
+inks, Atkinson Hyperlegible for everything people read. The others set their
+titles and wordmarks in Anybody; this book uses Atkinson for those too (see
+Typography).
 
 Dial: ENERGY 2 / RHYTHM 1 / MOTION 1
 
@@ -59,11 +61,13 @@ dithered.
   rules above them, not by weight. Until December 2026 titles were Anybody at
   width 50, weight 900, as on revolution and myself; in a textbook with
   hundreds of headings that black condensed was too loud.
-- **Anybody** for the wordmark and the numbers set large. The wordmark
-  `leangrad` is Anybody width 150, weight 860, the cut of revolution's
-  `mansus` and myself's `myself`. Chapter numbers, on a chapter's head and in
-  the contents, are Anybody width 50, weight 700, like revolution's issue
-  numbers.
+- **Atkinson Hyperlegible Next** for the wordmark and the numbers set large
+  too: the wordmark `leangrad` at weight 700, chapter numbers (on a chapter's
+  head, set large like revolution's issue numbers, and in the contents) at
+  600 with tabular figures. Until December 2026 both were Anybody, the cut
+  revolution and myself use (width 150, weight 860 for the wordmark; width
+  50, weight 700 for the numbers); beside Atkinson titles they looked like
+  another book's. Anybody is no longer used.
 - **Atkinson Hyperlegible Next** for everything people read: text, captions,
   tables, navigation, buttons, stamps. The Braille Institute designed it so
   that similar letters stay distinct for low-vision readers, which serves
@@ -77,10 +81,9 @@ dithered.
   small 0.9375rem. Measure about 65 characters, left-aligned (no justifying:
   inline code would open gaps).
 
-The website loads the three families from Google Fonts, as revolution does.
+The website loads both families from Google Fonts, as revolution does.
 The PDF and the EPUB embed them from `fonts/` (Atkinson pinned at weights 400,
-600 and 700, Anybody at width 50, weight 700), and DejaVu Sans for mathematical
-signs Atkinson lacks.
+600 and 700), and DejaVu Sans for mathematical signs Atkinson lacks.
 
 ## Layout
 
@@ -145,7 +148,7 @@ signs Atkinson lacks.
 
 A lighter hand, because readers restyle them and paper wants white: ink on
 white pages, Atkinson semibold for titles (a chapter's number large above its
-title, in Anybody),
+title),
 the part in an outlined label, section heads under a 2 px rule, code and
 figures in 1 px frames, tables with dotted rows, links underlined in dots.
 The PDF's cover is the one page on paper colour, with the sign. Nothing in
