@@ -48,3 +48,30 @@ figure.edit-hover { outline-offset: 2px; }
 .rw-link { margin-left: 12px; vertical-align: middle; font: 700 0.8125rem/1 var(--text); letter-spacing: 0; text-decoration: none;
            border: 1px solid var(--ink); padding: 3px 6px; }
 .rw-link:hover { background: var(--ink); color: var(--paper); }
+
+/* Figures: their buttons, where a dragged one would go, and the panel with the function beside the drawing */
+.edit-handle .edit-add { font-size: 0.75rem; white-space: nowrap; }
+.edit-handle .edit-drag { cursor: grab; }
+.edit-drop { position: absolute; z-index: 35; height: 4px; background: var(--ink); pointer-events: none; }
+html.fig-open { overflow: hidden; }
+.fig-panel {
+  position: fixed; inset: 0; z-index: 60; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background: var(--paper); color: var(--ink);
+}
+.fig-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 20px; border-bottom: 2px solid var(--ink); }
+.fig-head strong { font-size: 1.0625rem; }
+.fig-where { font: 420 0.8125rem/1.2 var(--mono); }
+.fig-buttons { margin-left: auto; display: flex; gap: 8px; }
+.fig-buttons button { min-height: 36px; padding: 0 12px; font-size: 0.875rem; }
+.fig-caption { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--ink); font-weight: 700; font-size: 0.9375rem; }
+.fig-caption input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: 420 1rem/1.4 var(--text); }
+.fig-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+.fig-code { width: 100%; height: 100%; box-sizing: border-box; padding: 14px 18px; border: 0; border-right: 1px solid var(--ink); resize: none;
+            background: var(--paper); color: var(--ink); font: 400 0.875rem/1.5 var(--mono); white-space: pre; overflow: auto; tab-size: 4; }
+.fig-code:focus { outline: none; }
+.fig-view { overflow: auto; padding: 20px; }
+.fig.fig-drawing { margin: 0; border: 0; padding: 0; }  /* .fig: the drawings' classes, without the frame */
+.fig-drawing svg { display: block; width: 100%; min-width: 0; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--ink); }
+.fig-error { margin: 16px 0 0; padding: 10px 12px; border: 2px solid var(--ink); font: 400 0.8125rem/1.45 var(--mono); white-space: pre-wrap; }
+.fig-foot { margin: 0; padding: 8px 20px; border-top: 1px solid var(--ink); font-size: 0.8125rem; }
+@media (max-width: 900px) { .fig-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; } .fig-code { border-right: 0; border-bottom: 1px solid var(--ink); } }

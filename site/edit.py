@@ -21,6 +21,14 @@ same section as it was on the left (the version the rewrite started from, or
 the last commit), each chapter's progress as a bar, and a Done mark per
 section. docs/rewrite.toml keeps the progress (site/rewrite.py).
 
+Figures are Python functions (site/figures/). Double-click a figure, or press
+its "code" button: the function that draws it opens beside the drawing, and
+Ctrl+S saves it and redraws the figure. Drag a figure by its handle, or move it
+with its arrows, to put it elsewhere in the chapter; "+ figure" beside any text
+starts a new one after it, as an empty frame in its part's module, to draw in
+Python (site/figures_edit.py). Saving a figure module in nvim redraws its
+figures, and changing a program in a chapter redraws the figures drawn from it.
+
 The PDF and the EPUB are not built here; site/build.py builds them.
 """
 
@@ -44,6 +52,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import build
+import figures_edit
 import rewrite
 
 SITE = Path(__file__).resolve().parent
@@ -126,11 +135,12 @@ class Builder:
         self.changed = threading.Condition()
         self.lock = threading.Lock()
         self.seen = self.stamp()
+        self.programs = {p: figures_edit.programs_of(p) for p in rewrite.chapters()}
 
     def watched(self) -> list[Path]:
         files = list((REPO / "docs").rglob("*.md")) + [REPO / f for f in build.sources() if f.endswith(".md")]
         files += [SITE / n for n in ("text.toml", "style.css", "app.js", "edit.css", "edit.js", "build.py", "ebook.py")]
-        return files + list((SITE / "figures").glob("*.svg"))
+        return files + list((SITE / "figures").glob("*.svg")) + list((SITE / "figures").glob("*.py"))
 
     def stamp(self) -> dict[Path, float]:
         return {p: p.stat().st_mtime for p in self.watched() if p.exists()}
@@ -171,10 +181,33 @@ class Builder:
                 names = sorted({p.relative_to(REPO).as_posix() for p in set(now) | set(self.seen)
                                 if now.get(p) != self.seen.get(p)})
                 time.sleep(0.15)  # editors write in steps; let them finish
+                self.redraw({p for p in set(now) | set(self.seen) if now.get(p) != self.seen.get(p)})
                 self.rebuild(", ".join(names[:3]) + (" …" if len(names) > 3 else ""), if_changed=True)
+
+    def redraw(self, changed: set[Path]) -> None:
+        """Before a rebuild: redraw the figures whose module changed, and those
+        drawn from a chapter's programs, if they changed."""
+        names = set(figures_edit.drawn_by({p for p in changed if p.suffix == ".py" and p.parent == SITE / "figures"}))
+        for path in changed:
+            if path.parent == REPO / "docs" and path in self.programs and path.exists():
+                now = figures_edit.programs_of(path)
+                if now != self.programs[path]:
+                    self.programs[path] = now
+                    names |= set(figures_edit.of_chapter(int(path.name[:2])))
+        if names:
+            problem = figures_edit.draw(sorted(names))
+            print(f"redrew {len(names)} figure(s)" + (f": {problem.splitlines()[-1]}" if problem else ""), flush=True)
 
 
 # ---------------------------------------------------------------- the server
+
+def figure_view(name: str) -> dict:
+    """A figure for the editor's figure panel: the function that draws it, and the drawing."""
+    module, first, last = figures_edit.locate(name)
+    svg = SITE / "figures" / f"{name}.svg"
+    return {"name": name, "file": module.relative_to(REPO).as_posix(), "lines": f"{first}-{last}",
+            "text": read_lines(module, first, last), "svg": svg.read_text() if svg.exists() else ""}
+
 
 def nvim_jump(path: Path, line: int) -> str:
     """Show `path` at `line` in the nvim listening on SOCKET; '' or what went wrong."""
@@ -273,6 +306,11 @@ def handler(builder: Builder):
                     return self.reply(200, section_view(q["file"], int(q["index"]), q.get("against", "original")))
                 except (KeyError, ValueError, IndexError) as e:
                     return self.reply(400, {"error": str(e) or "no such section"})
+            if url.path == "/__figure/source":
+                try:
+                    return self.reply(200, figure_view(parse_qs(url.query)["name"][0]))
+                except (KeyError, IndexError):
+                    return self.reply(404, {"error": "no figure by that name"})
             if url.path == "/__edit/source":
                 q = {k: v[0] for k, v in parse_qs(url.query).items()}
                 try:
@@ -293,6 +331,14 @@ def handler(builder: Builder):
                 return self.reply(400, {"error": str(e)})
             if url.path.startswith("/__rewrite/"):
                 return self.rewrite_post(url.path.removeprefix("/__rewrite/"), data)
+            if url.path.startswith("/__figure/"):
+                return self.figure_post(url.path.removeprefix("/__figure/"), data)
+            if url.path == "/__edit/nvim" and str(data.get("file", "")).startswith("site/figures/"):
+                try:
+                    problem = nvim_jump(figures_edit.writable(data["file"]), int(data.get("line", 1)))
+                except ValueError as e:
+                    problem = str(e)
+                return self.reply(409 if problem else 200, {"error": problem} if problem else {"ok": True})
             try:
                 path = editable(data["file"])
             except (KeyError, ValueError) as e:
@@ -314,6 +360,48 @@ def handler(builder: Builder):
             if url.path == "/__edit/nvim":
                 problem = nvim_jump(path, int(data.get("line", 1)))
                 return self.reply(409 if problem else 200, {"error": problem} if problem else {"ok": True})
+            return self.reply(404, {"error": "no such action"})
+
+        def figure_post(self, action: str, data: dict) -> None:
+            try:
+                if action == "save":  # the function: save it, redraw the figure, and rebuild behind
+                    module = figures_edit.writable(data["file"])
+                    first, last = map(int, data["lines"].split("-"))
+                    text = module.read_text()
+                    out = replace_lines(text, first, last, data["old"], data["text"])
+                    if out != text:
+                        module.write_text(out)
+                        builder.seen[module] = module.stat().st_mtime  # drawn here: the watcher needn't redraw it
+                    started = time.perf_counter()
+                    problem = figures_edit.draw([data["name"]])
+                    if not problem:
+                        threading.Thread(target=builder.rebuild, args=(f"figure: drew {data['name']}",), daemon=True).start()
+                    view = figure_view(data["name"]) if data["name"] in figures_edit.registry() else {}
+                    return self.reply(200, {**view, "error": problem, "seconds": round(time.perf_counter() - started, 1)})
+                chapter_path = chapter(data["file"].removeprefix("docs/"))
+                if action == "move":
+                    first, last = map(int, data["target"].split("-"))
+                    text = chapter_path.read_text()
+                    lines = text.split("\n")
+                    marker = figures_edit.MARKER.match(lines[int(data["line"]) - 1]) if int(data["line"]) <= len(lines) else None
+                    if not marker or marker.group(1) != data["name"]:
+                        raise ValueError("the file changed since this page was built")
+                    out = figures_edit.move(text, int(data["line"]), first, last, data["where"])
+                    if out != text:
+                        chapter_path.write_text(out)
+                        builder.seen[chapter_path] = chapter_path.stat().st_mtime
+                        builder.rebuild(f"figure: moved in {chapter_path.name}")
+                    return self.reply(200, {"ok": True})
+                if action == "new":
+                    first, last = map(int, data["after"].split("-"))
+                    name, module = figures_edit.create(chapter_path, first, last, data["name"], data.get("caption", ""))
+                    for written in (chapter_path, module):
+                        builder.seen[written] = written.stat().st_mtime
+                    problem = figures_edit.draw([name])
+                    builder.rebuild(f"figure: started {name}")
+                    return self.reply(200, {"name": name, "file": module.relative_to(REPO).as_posix(), "error": problem})
+            except (KeyError, ValueError) as e:
+                return self.reply(409 if "changed" in str(e) else 400, {"error": str(e) or "no such figure"})
             return self.reply(404, {"error": "no such action"})
 
         def rewrite_post(self, action: str, data: dict) -> None:

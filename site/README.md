@@ -58,6 +58,25 @@ uv run --group site ../site/edit.py --open --nvim   # the same, with nvim open i
   on the book's contents, and under each chapter's title, where each section
   heading also gets a link into the rewrite view. Progress is counted in
   words, of sections marked done.
+- **Figures, beside the text.** A figure is a Python function in
+  `site/figures/` that returns SVG, placed by a marker line in its chapter
+  (`<!-- figure: name | caption -->`).
+  - **Tweak:** double-click a figure (or press its **code** button) to open
+    the function that draws it beside the drawing, with the caption above.
+    **Ctrl+S** saves the function, redraws the figure (about a second) and
+    shows it; the page catches up behind and the panel stays open. If the
+    function fails, its error shows under the drawing.
+  - **Move:** drag a figure by its **⠿** handle, or move it with **↑** and
+    **↓**, to put it elsewhere in its chapter. Only its marker line moves.
+  - **Create:** **+ figure** beside any text starts a new figure after it:
+    a function in the module of the chapter's part (`part1.py` for chapters
+    1 to 7, and so on, started if the part has none yet) that draws an empty
+    frame, for you to write in Python, and its marker.
+  - **In nvim:** saving a module in `site/figures/` redraws its figures, and
+    changing a program a chapter prints redraws the figures drawn from it.
+    `site/figures_edit.py` holds the logic; `python/tests/test_figures.py`
+    checks that every marker's function is found and that figures redraw
+    byte for byte.
 - **Where progress lives.** `docs/rewrite.toml` holds the baseline (the commit
   the rewrite started from, written the first time the editor runs) and the
   sections marked done. Commit it with your text, so your progress travels
@@ -86,12 +105,13 @@ The sources here:
 | `text.toml` | the strings around the text: the book's title and subtitle, buttons, navigation, view titles, the footer |
 | `edit.py`, `edit.js`, `edit.css` | the book editor: a local server, the editing on the page, and its look |
 | `rewrite.py`, `rewrite.html`, `rewrite.js`, `rewrite.css` | its rewrite view: sections, the version beside yours, progress |
+| `figures_edit.py` | its figures: finding the function that draws one, redrawing, moving a marker, starting a figure |
 | `ebook.py` | the PDF (WeasyPrint) and the EPUB, from the sections `build.py` renders |
 | `book.css`, `print.css` | the styles of both, and those of paper only |
 | `fonts/` | the fonts both embed, from google/fonts and dejavu-fonts, with their licences |
 | `style.css` | the styles; the two inks are tokens on `:root`, swapped for the dark theme |
 | `app.js` | the menu and the theme, the tab title, focus after navigation, old `#lesson-N` addresses, keyboard scrolling of wide boxes |
-| `figures/make.py` | draws the data figures from measurements and real outputs |
+| `figures/make.py` | draws every figure (`make.py [name ...]`); its own are the data figures, from measurements and real outputs |
 | `figures/diagrams.py` | draws the conceptual diagrams |
 | `figures/part1.py` to `part3.py` | draw what the programs you type compute, by part |
 | `figures/programs.py` | reads those programs out of `docs/`, for the figures and for `python/tests/test_programs.py` |

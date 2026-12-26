@@ -401,7 +401,8 @@ def chapter_html(v: View, site: Site) -> str:
         pieces.append(render(v.body[last:m.start()], site, (v.id, v.label),
                              where=(v.file, v.first + v.body.count("\n", 0, last))))
         pieces.append(figure(m.group(1), m.group(2), f"Figure {v.number}.{count}", site, (v.id, v.label),
-                             src(v.file, v.first + v.body.count("\n", 0, m.start()))))
+                             src(v.file, v.first + v.body.count("\n", 0, m.start())) +
+                             (f' data-figure="{m.group(1)}"' if EDIT else "")))
         last = m.end()
     pieces.append(render(v.body[last:], site, (v.id, v.label), where=(v.file, v.first + v.body.count("\n", 0, last))))
     return "".join(pieces)

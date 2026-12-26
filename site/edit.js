@@ -6,6 +6,8 @@
 (function () {
   "use strict";
   var KEEP = "leangrad-edit-place";
+  var FIGURE = "leangrad-edit-figure"; // a figure panel to open again after a reload
+  var figure = null; // the figure panel that is open: {name, el, panel, old, file, lines, dirty}
   var open = null; // the editor that is open: {el, box, dirty}
   var pendingReload = false;
   var nvim = false;
@@ -28,8 +30,9 @@
   }
 
   function reload(el) {
-    var target = el || topmost();
+    var target = el || (figure && figure.el) || topmost();
     sessionStorage.setItem(KEEP, JSON.stringify({ y: scrollY, place: target ? placeOf(target) : null }));
+    if (figure) sessionStorage.setItem(FIGURE, figure.name); // the panel opens again after the reload
     location.reload();
   }
 
@@ -54,7 +57,10 @@
   }
 
   function changed() {
-    if (open && open.dirty) { // never throw away typing: reload when the editor closes
+    if (figure && figure.dirty) {
+      pendingReload = true;
+      figureNote("The book changed on disk. It reloads when you save or close this.");
+    } else if (open && open.dirty) { // never throw away typing: reload when the editor closes
       pendingReload = true;
       say(open.box, "The book changed on disk. It reloads when you save or cancel.");
     } else {
@@ -180,13 +186,198 @@
       .then(function (d) { if (d.error) alert(d.error); });
   }
 
+  // ------------------------------------------------------------ figures
+
+  function post(path, body) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (d) { d.status = r.status; return d; }); });
+  }
+
+  function blockOf(el) { // a top-level block of a chapter's text (the only places a figure can go)
+    return el && el.hasAttribute("data-lines") && /^docs\/\d\d-/.test(el.getAttribute("data-src") || "") &&
+      el.parentElement && el.parentElement.classList.contains("view") ? el : null;
+  }
+  function blocks(el) {
+    return Array.prototype.filter.call(el.parentElement.children, function (b) { return !!blockOf(b); });
+  }
+
+  function moveFigure(fig, target, where) {
+    var line = +fig.getAttribute("data-lines").split("-")[0];
+    status("Moving the figure…");
+    post("/__figure/move", { file: fig.getAttribute("data-src"), name: fig.getAttribute("data-figure"), line: line,
+                             target: target.getAttribute("data-lines"), where: where })
+      .then(function (d) { if (d.status !== 200) { alert(d.error); status("Editing"); } else reload(fig); });
+  }
+
+  function step(fig, by) {
+    var all = blocks(fig), i = all.indexOf(fig), next = all[i + by];
+    if (next) moveFigure(fig, next, by < 0 ? "before" : "after");
+  }
+
+  function newFigure(el) {
+    var name = prompt("The new figure's name (lowercase letters, digits and hyphens; the chapter's number is added):", "");
+    if (!name) return;
+    var caption = prompt("Its caption:", "") || "";
+    status("Starting the figure…");
+    post("/__figure/new", { file: el.getAttribute("data-src"), after: el.getAttribute("data-lines"), name: name, caption: caption })
+      .then(function (d) {
+        if (d.status !== 200) { alert(d.error); status("Editing"); return; }
+        sessionStorage.setItem(FIGURE, d.name);
+        reload(el);
+      });
+  }
+
+  // Dragging a figure by its handle: a line shows where it would go.
+  var dragged = null, mark = document.createElement("div");
+  mark.className = "edit-drop";
+  mark.hidden = true;
+  document.body.appendChild(mark);
+  document.addEventListener("dragstart", function (e) { // the handle's ⠿, made further down
+    if (!e.target.closest || !e.target.closest(".edit-drag")) return;
+    dragged = hovered;
+    e.dataTransfer.setData("text/plain", dragged.getAttribute("data-figure"));
+    e.dataTransfer.effectAllowed = "move";
+  });
+  function dropAt(e) {
+    var target = blockOf(e.target.closest ? e.target.closest("[data-lines]") : null);
+    if (!dragged || !target || target === dragged || target.parentElement !== dragged.parentElement) return null;
+    var r = target.getBoundingClientRect();
+    return { target: target, where: e.clientY < r.top + r.height / 2 ? "before" : "after", rect: r };
+  }
+  document.addEventListener("dragover", function (e) {
+    var at = dropAt(e);
+    if (!at) { mark.hidden = true; return; }
+    e.preventDefault();
+    mark.hidden = false;
+    mark.style.left = (scrollX + at.rect.left) + "px";
+    mark.style.width = at.rect.width + "px";
+    mark.style.top = (scrollY + (at.where === "before" ? at.rect.top - 10 : at.rect.bottom + 6)) + "px";
+  });
+  document.addEventListener("drop", function (e) {
+    var at = dropAt(e);
+    mark.hidden = true;
+    if (!at) return;
+    e.preventDefault();
+    moveFigure(dragged, at.target, at.where);
+  });
+  document.addEventListener("dragend", function () { mark.hidden = true; dragged = null; });
+
+  // The figure panel: the function beside its drawing; Ctrl+S saves and redraws.
+  function figureNote(text, isError) {
+    if (!figure) return;
+    var n = figure.panel.querySelector(".fig-note");
+    n.textContent = text;
+    n.classList.toggle("edit-error", !!isError);
+  }
+
+  function openFigure(name) {
+    if (figure) return;
+    var el = document.querySelector('[data-figure="' + name + '"]');
+    Promise.all([
+      fetch("/__figure/source?name=" + encodeURIComponent(name)).then(function (r) { return r.json(); }),
+      el ? fetch("/__edit/source?file=" + encodeURIComponent(el.getAttribute("data-src")) + "&lines=" + el.getAttribute("data-lines"))
+             .then(function (r) { return r.json(); }) : Promise.resolve({ text: "" })
+    ]).then(function (res) {
+      var d = res[0], marker = res[1].text || "";
+      if (d.error) { alert(d.error); return; }
+      var panel = document.createElement("div");
+      panel.className = "fig-panel";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "Figure " + name);
+      var label = el ? el.querySelector(".fig-label").textContent : name;
+      panel.innerHTML = '<div class="fig-head"><strong></strong> <code class="fig-where"></code>' +
+        '<span class="fig-buttons"><button type="button" class="fig-save">Save and redraw</button>' +
+        (nvim ? '<button type="button" class="fig-nvim">nvim</button>' : "") +
+        '<button type="button" class="fig-close">Close</button></span></div>' +
+        '<label class="fig-caption"><span>Caption</span><input type="text"></label>' +
+        '<div class="fig-body"><textarea class="fig-code" spellcheck="false" aria-label="The Python function that draws the figure"></textarea>' +
+        '<div class="fig-view"><div class="fig fig-drawing"></div><pre class="fig-error" hidden></pre></div></div>' +
+        '<p class="fig-foot"><span class="fig-note">Ctrl+S saves and redraws · Esc closes · Tab indents</span></p>';
+      panel.querySelector("strong").textContent = label + " · " + name;
+      panel.querySelector(".fig-where").textContent = d.file + ":" + d.lines;
+      var m = /^<!-- figure: \S+ \| (.*) -->$/.exec(marker);
+      var caption = panel.querySelector(".fig-caption input");
+      caption.value = m ? m[1] : "";
+      var code = panel.querySelector(".fig-code");
+      code.value = d.text;
+      panel.querySelector(".fig-drawing").innerHTML = d.svg;
+      document.body.appendChild(panel);
+      document.documentElement.classList.add("fig-open");
+      figure = { name: name, el: el, panel: panel, old: d.text, file: d.file, lines: d.lines, dirty: false,
+                 marker: marker, captionOld: caption.value };
+      handle.hidden = true;
+      code.addEventListener("input", function () { figure.dirty = code.value !== figure.old || caption.value !== figure.captionOld; });
+      caption.addEventListener("input", function () { figure.dirty = code.value !== figure.old || caption.value !== figure.captionOld; });
+      panel.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveFigure(); }
+        else if (e.key === "Escape") { e.preventDefault(); closeFigure(); }
+        else if (e.key === "Tab" && e.target === code) { // four spaces, as the modules are written
+          e.preventDefault();
+          var a = code.selectionStart;
+          code.setRangeText("    ", a, code.selectionEnd, "end");
+          code.dispatchEvent(new Event("input"));
+        }
+      });
+      panel.querySelector(".fig-save").addEventListener("click", saveFigure);
+      panel.querySelector(".fig-close").addEventListener("click", closeFigure);
+      var nv = panel.querySelector(".fig-nvim");
+      if (nv) nv.addEventListener("click", function () {
+        post("/__edit/nvim", { file: figure.file, line: +figure.lines.split("-")[0] }).then(function (r) { if (r.error) alert(r.error); });
+      });
+      code.focus();
+    });
+  }
+
+  function saveFigure() {
+    var f = figure, code = f.panel.querySelector(".fig-code"), caption = f.panel.querySelector(".fig-caption input");
+    var captionChanged = caption.value.trim() !== f.captionOld.trim() && f.el;
+    figureNote("Drawing…");
+    var drawn = code.value === f.old ? Promise.resolve(null) :
+      post("/__figure/save", { name: f.name, file: f.file, lines: f.lines, old: f.old, text: code.value });
+    drawn.then(function (d) {
+      if (d) {
+        var err = f.panel.querySelector(".fig-error");
+        if (d.status !== 200) { figureNote(d.error, true); return Promise.reject(); }
+        if (d.lines) { f.old = d.text; f.lines = d.lines; f.panel.querySelector(".fig-where").textContent = d.file + ":" + d.lines; }
+        else f.old = code.value;
+        err.hidden = !d.error;
+        err.textContent = d.error || "";
+        if (d.svg && !d.error) f.panel.querySelector(".fig-drawing").innerHTML = d.svg;
+        figureNote(d.error ? "Saved, but it didn't draw: see below." : "Drawn in " + d.seconds + " s. The page catches up behind.", !!d.error);
+      }
+      if (!captionChanged) return null;
+      var marker = "<!-- figure: " + f.name + " | " + caption.value.trim() + " -->";
+      return post("/__edit/save", { file: f.el.getAttribute("data-src"), lines: f.el.getAttribute("data-lines"), old: f.marker, text: marker });
+    }).then(function (d) {
+      f.dirty = code.value !== f.old;
+      if (d && d.status === 200) { f.captionOld = caption.value; f.dirty = false; reload(f.el); }
+      else if (d) figureNote(d.error, true);
+    }, function () { /* shown already */ });
+  }
+
+  function closeFigure() {
+    if (!figure) return;
+    if (figure.dirty && !confirm("Throw away your changes to this figure?")) return;
+    figure.panel.remove();
+    document.documentElement.classList.remove("fig-open");
+    var el = figure.el;
+    figure = null;
+    sessionStorage.removeItem(FIGURE);
+    if (pendingReload) reload(el);
+  }
+
   // ------------------------------------------------------------ finding texts
 
   var handle = document.createElement("div");
   handle.className = "edit-handle";
   handle.hidden = true;
   handle.innerHTML = '<button type="button" class="edit-pen" title="Edit this text (or double-click it)">✎</button>' +
-                     '<button type="button" class="edit-jump" title="Show this text in nvim" hidden>nvim</button>';
+                     '<button type="button" class="edit-jump" title="Show this text in nvim" hidden>nvim</button>' +
+                     '<button type="button" class="edit-code" title="The Python function that draws this figure (or double-click it)" hidden>code</button>' +
+                     '<button type="button" class="edit-up" title="Move this figure above the text before it" hidden>↑</button>' +
+                     '<button type="button" class="edit-drag" title="Drag this figure to another place in the chapter" draggable="true" hidden>⠿</button>' +
+                     '<button type="button" class="edit-down" title="Move this figure below the text after it" hidden>↓</button>' +
+                     '<button type="button" class="edit-add" title="Start a new figure after this text" hidden>+ figure</button>';
   document.body.appendChild(handle);
   var hovered = null;
 
@@ -199,11 +390,15 @@
     if (hovered === el) return;
     if (hovered) hovered.classList.remove("edit-hover");
     hovered = el;
-    if (!el || open) { handle.hidden = true; return; }
+    if (!el || open || figure) { handle.hidden = true; return; }
     el.classList.add("edit-hover");
     var r = el.getBoundingClientRect();
     handle.hidden = false;
+    var isFigure = el.hasAttribute("data-figure"), inChapter = !!blockOf(el);
     handle.querySelector(".edit-jump").hidden = !(nvim && el.hasAttribute("data-lines"));
+    handle.querySelector(".edit-pen").hidden = isFigure;
+    ["edit-code", "edit-up", "edit-drag", "edit-down"].forEach(function (c) { handle.querySelector("." + c).hidden = !isFigure; });
+    handle.querySelector(".edit-add").hidden = !inChapter;
     handle.style.top = (scrollY + r.top) + "px";
     handle.style.left = Math.max(4, scrollX + r.left - handle.offsetWidth - 10) + "px";
   }
@@ -214,12 +409,17 @@
   });
   document.addEventListener("dblclick", function (e) {
     var el = textAt(e.target);
-    if (!el || open) return;
+    if (!el || open || figure) return;
     e.preventDefault();
     getSelection().removeAllRanges();
-    edit(el);
+    if (el.hasAttribute("data-figure")) openFigure(el.getAttribute("data-figure"));
+    else edit(el);
   });
   handle.querySelector(".edit-pen").addEventListener("click", function () { if (hovered) edit(hovered); });
+  handle.querySelector(".edit-code").addEventListener("click", function () { if (hovered) openFigure(hovered.getAttribute("data-figure")); });
+  handle.querySelector(".edit-up").addEventListener("click", function () { if (hovered) step(hovered, -1); });
+  handle.querySelector(".edit-down").addEventListener("click", function () { if (hovered) step(hovered, 1); });
+  handle.querySelector(".edit-add").addEventListener("click", function () { if (hovered) newFigure(hovered); });
   handle.querySelector(".edit-jump").addEventListener("click", function () { if (hovered) jump(hovered); });
 
   var bar = document.createElement("div");
@@ -282,6 +482,9 @@
     });
   });
 
-  addEventListener("load", restore);
-  if (document.readyState === "complete") restore();
+  addEventListener("load", function () {
+    restore();
+    var again = sessionStorage.getItem(FIGURE);
+    if (again) { sessionStorage.removeItem(FIGURE); openFigure(again); }
+  });
 })();
