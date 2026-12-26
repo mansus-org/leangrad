@@ -1,0 +1,13 @@
+# This repository is a book: the book editor (mansus-org/books) edits it.
+title = "The LeanGrad Book"
+chapters = "docs/[0-9][0-9]-*.md"   # the pages, in name order
+intro = "docs/README.md"            # the introduction, and the parts
+progress = "docs/rewrite.toml"      # the rewrite's progress
+text = "site/text.toml"             # the strings around the text
+figures = "site/figures"            # a Python function per figure
+
+[build]
+# The book, marked for editing, into {out}: the editor shows it and edits it.
+command = "cd python && uv run --frozen --group site python ../site/build.py --edit --no-books --out {out}"
+# The figures named in {names}, redrawn.
+draw = "cd python && uv run --frozen python ../site/figures/make.py {names}"

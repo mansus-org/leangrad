@@ -5,7 +5,7 @@
 With names, only those figures are drawn. Every figure is a Python function
 that returns SVG: here, in diagrams.py, or in a part*.py module (one per part
 of the book, every part*.py found is drawn). A marker in a chapter places it:
-<!-- figure: name | caption -->. The book editor (site/edit.py) edits, moves
+<!-- figure: name | caption -->. The book editor (mansus-org/books) edits, moves
 and starts figures from the page.
 
 Data figures are drawn here from measurements and real model outputs: every

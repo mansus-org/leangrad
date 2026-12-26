@@ -1,6 +1,6 @@
-"""The book editor (site/edit.py): every text the page shows names the file and
-lines it comes from, so it can be edited on the page, and an edit replaces
-exactly those lines.
+"""The site built for the book editor (build.py --edit; the editor is
+mansus-org/books): every text the page shows names the file and lines it
+comes from, so it can be edited on the page.
 
     uv run --group site --group test pytest tests/test_edit.py
 """
@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "site"))
 pytest.importorskip("markdown_it")  # the site group
 import build  # noqa: E402
-import edit  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -77,30 +76,3 @@ def test_every_string_comes_from_text_toml(page):
 def test_the_published_site_names_no_sources():
     build.EDIT = False
     assert build.src("docs/01-models-data-loss.md", 1) == "" and build.key_src("nav.book") == ""
-
-
-def test_an_edit_replaces_its_lines():
-    text = "# Title\n\nOne.\n\nTwo,\nthree.\n\nFour.\n"
-    assert edit.replace_lines(text, 5, 6, "Two,\nthree.", "Two and three.") == "# Title\n\nOne.\n\nTwo and three.\n\nFour.\n"
-    assert edit.replace_lines(text, 3, 3, "One.", "One.\n\nOne and a half.\n") == \
-        "# Title\n\nOne.\n\nOne and a half.\n\nTwo,\nthree.\n\nFour.\n"
-    assert edit.replace_lines(text, 3, 3, "One.", "") == "# Title\n\nTwo,\nthree.\n\nFour.\n"  # no double blank
-    with pytest.raises(ValueError, match="changed"):
-        edit.replace_lines(text, 3, 3, "Uno.", "One!")  # someone changed the file meanwhile
-
-
-def test_a_string_edit_keeps_the_rest_of_text_toml():
-    text = '# A comment\n[book]\ntitle = "The Book"\n\n[nav]\n# Nav\ntitle = "Home"\nback = "Back"\n'
-    out = edit.set_key(text, "nav.title", "Home", 'The "home" page')
-    assert out == '# A comment\n[book]\ntitle = "The Book"\n\n[nav]\n# Nav\ntitle = "The \\"home\\" page"\nback = "Back"\n'
-    assert tomllib.loads(out)["nav"]["title"] == 'The "home" page'
-    with pytest.raises(ValueError, match="changed"):
-        edit.set_key(text, "book.title", "Another Book", "X")
-
-
-def test_the_editor_changes_only_texts():
-    assert edit.editable("docs/README.md").name == "README.md"
-    assert edit.editable("site/text.toml").name == "text.toml"
-    for wrong in ("site/build.py", "../outside.md", ".git/HEAD", "docs/no-such-chapter.md"):
-        with pytest.raises(ValueError):
-            edit.editable(wrong)

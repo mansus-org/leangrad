@@ -1,6 +1,6 @@
 # The text of the website, the PDF and the EPUB that isn't in docs/: titles,
 # buttons, navigation, the footer. site/build.py and site/ebook.py read it.
-# Edit it here, or on the page itself with the book editor (site/edit.py).
+# Edit it here, or on the page itself with the book editor (mansus-org/books).
 # Values marked "inline Markdown" may hold **bold**, `code` and [links](url).
 
 [book]

@@ -19,8 +19,9 @@ The text comes from docs/ (README.md for the introduction and the parts,
 NN-*.md for the chapters, answers.md, glossary.md, verification.md), the few
 strings around it (titles, buttons, the footer) from site/text.toml, and the
 code from the repository itself, so the site matches all three: rebuild after
-changing any. site/edit.py builds the same site for editing, where every text
-names the file and lines it comes from.
+changing any. With --edit it writes the same site for the book editor
+(mansus-org/books; book.toml says how), where every text names the file and
+lines it comes from:  build.py --edit --no-books --out <folder>
 Inside the text, a file name in `backticks` links to its code page, "chapter 3"
 links to its view, and a figure marker
     <!-- figure: tape | The perceptron's tape, forward and backward -->
@@ -57,7 +58,7 @@ FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
 
 TEXT: dict[str, dict[str, str]] = {}  # site/text.toml, read by build()
 MENU: list[tuple[int, str, str]] = []  # the chapters, for every page's menu: (number, title, part), set by build()
-EDIT = False  # the editor's build (site/edit.py): every text says where it comes from
+EDIT = False  # the editor's build (mansus-org/books): every text says where it comes from
 
 
 def text(key: str) -> str:
@@ -658,7 +659,7 @@ def code_page(path: str, site: Site) -> str:
 
 def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
     """Write the site to `out`, and return what was built. `edit` makes the
-    editor's build (site/edit.py); `books` writes the PDF and the EPUB too."""
+    editor's build (mansus-org/books); `books` writes the PDF and the EPUB too."""
     global EDIT, TEXT
     EDIT = edit
     TEXT = tomllib.loads((SITE / "text.toml").read_text())
@@ -688,7 +689,7 @@ def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
     if out.exists():
         shutil.rmtree(out)
     (out / "code").mkdir(parents=True)
-    for name in ("style.css", "app.js") + (("edit.css", "edit.js") if edit else ()):
+    for name in ("style.css", "app.js"):  # the edit build refers to edit.css and edit.js too: the editor serves them
         shutil.copy(SITE / name, out / name)
     (out / "favicon.svg").write_text(favicon())
     main_html = ('<main id="main" tabindex="-1">\n<p class="missing" id="missing" hidden>'
@@ -717,7 +718,13 @@ def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
 
 
 def main() -> int:
-    print(build())
+    import argparse
+    args = argparse.ArgumentParser(description="Build the LeanGrad website (and its PDF and EPUB).")
+    args.add_argument("--edit", action="store_true", help="for the book editor: every text names where it comes from")
+    args.add_argument("--out", type=Path, default=OUT, help="where to write it (default site/public)")
+    args.add_argument("--no-books", action="store_true", help="skip the PDF and the EPUB")
+    opts = args.parse_args()
+    print(build(opts.out.resolve(), edit=opts.edit, books=not opts.no_books))
     return 0
 
 
