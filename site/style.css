@@ -39,13 +39,13 @@ a, button, summary { cursor: pointer; }
 ::selection { background: var(--ink); color: var(--paper); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Display type: Anybody, condensed and black, for titles and section heads only */
+/* Titles and section heads: the reading face, semibold, so they lead by size and rules,
+   not by weight. Anybody stays for the wordmark and the numbers set large */
 .title, .view h2, .part-head {
-  font-family: var(--display);
-  font-stretch: 50%;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  line-height: 0.92;
+  font-family: var(--text);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
 }
 
 /* A stamp: an ink label */
@@ -154,7 +154,7 @@ main > h1.title { margin-top: 40px; }
 .chapter-head { margin-bottom: 36px; padding-bottom: 20px; background: var(--sparse) 0 100% / 4px 4px repeat-x; }
 .chapter-head h2.title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px; margin: 16px 0 0; }
 .chapter-head .t { font-size: clamp(2.25rem, 6vw, 3.5rem); }
-.chapter-head .num { order: 2; font-size: clamp(4.5rem, 13vw, 7.5rem); line-height: 0.74; font-variant-numeric: tabular-nums; }
+.chapter-head .num { order: 2; font-family: var(--display); font-stretch: 50%; font-weight: 700; letter-spacing: 0.03em; font-size: clamp(4.5rem, 13vw, 7.5rem); line-height: 0.74; font-variant-numeric: tabular-nums; }
 
 /* Contents: the sign, the title, and the chapters as ruled strips */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; align-items: start; margin-bottom: 40px; }
@@ -177,7 +177,7 @@ main > h1.title { margin-top: 40px; }
   text-decoration: none;
 }
 .toc a:hover .t { text-decoration: underline; text-decoration-thickness: 2px; }
-.toc .num { order: 3; text-align: right; font-family: var(--display); font-stretch: 50%; font-weight: 900; font-size: 2rem; line-height: 0.8; font-variant-numeric: tabular-nums; }
+.toc .num { order: 3; text-align: right; font-family: var(--display); font-stretch: 50%; font-weight: 700; letter-spacing: 0.03em; font-size: 2rem; line-height: 0.8; font-variant-numeric: tabular-nums; }
 .toc .leader { order: 2; height: 4px; background: var(--sparse) 0 -2px / 4px 4px repeat-x; }
 .toc.plain a { grid-template-columns: minmax(0, 1fr); padding: 12px 0 10px; background: var(--sparse) 0 100% / 4px 4px repeat-x; font-weight: 420; }
 .toc.plain a .t { font-weight: 700; }

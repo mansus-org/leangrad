@@ -10,7 +10,7 @@ tr { break-inside: avoid; }
 .cover h1, .chapter h3 { bookmark-level: none; }
 .cover a, .toc a { text-decoration: none; }
 .toc { break-before: page; }
-.toc h3 { margin: 1.1em 0 0.3em; font-family: Display, Book, sans-serif; font-weight: 900; font-size: 1.25em; letter-spacing: 0.03em; bookmark-level: none; }
+.toc h3 { margin: 1.1em 0 0.3em; font-family: Book, sans-serif; font-weight: 600; font-size: 1.25em; letter-spacing: -0.01em; bookmark-level: none; }
 .toc p { margin: 0.15em 0; }
 .toc a::after { content: leader(". ") target-counter(attr(href), page); }
 .chapter { page: chapter; break-before: page; }

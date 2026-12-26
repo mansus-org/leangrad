@@ -39,12 +39,13 @@ BOOK_ID = "https://leangrad.mansus.org/leangrad.epub"
 # (CSS family, weight, style, file, where to pin the variable font's axes)
 FONTS = [
     ("Book", 400, "normal", "AtkinsonHyperlegibleNext.ttf", {"wght": 400}),
+    ("Book", 600, "normal", "AtkinsonHyperlegibleNext.ttf", {"wght": 600}),
     ("Book", 700, "normal", "AtkinsonHyperlegibleNext.ttf", {"wght": 700}),
     ("Book", 400, "italic", "AtkinsonHyperlegibleNext-Italic.ttf", {"wght": 400}),
     ("Code", 400, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 400}),
     ("Code", 700, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 700}),
     ("Code", 400, "italic", "AtkinsonHyperlegibleMono-Italic.ttf", {"wght": 400}),
-    ("Display", 900, "normal", "Anybody.ttf", {"wdth": 50, "wght": 900}),
+    ("Display", 700, "normal", "Anybody.ttf", {"wdth": 50, "wght": 700}),
     ("Signs", 400, "normal", "DejaVuSans.ttf", None),
     ("CodeSigns", 400, "normal", "DejaVuSansMono.ttf", None),
 ]
