@@ -10,8 +10,8 @@ Both hold the contents, the chapters, the answers, the glossary and how the
 book was checked. Links between chapters stay inside the book; links to source
 files go to the website. Book readers know neither the site's stylesheet nor
 CSS variables, so every drawing carries its own resolved styles, and both
-files embed the fonts in site/fonts/ (Anybody for the titles, DejaVu for the
-mathematical signs that Atkinson Hyperlegible lacks).
+files embed the fonts in site/fonts/ (Atkinson Hyperlegible, and DejaVu for
+the mathematical signs that it lacks).
 """
 
 from __future__ import annotations
@@ -45,7 +45,6 @@ FONTS = [
     ("Code", 400, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 400}),
     ("Code", 700, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 700}),
     ("Code", 400, "italic", "AtkinsonHyperlegibleMono-Italic.ttf", {"wght": 400}),
-    ("Display", 700, "normal", "Anybody.ttf", {"wdth": 50, "wght": 700}),
     ("Signs", 400, "normal", "DejaVuSans.ttf", None),
     ("CodeSigns", 400, "normal", "DejaVuSansMono.ttf", None),
 ]

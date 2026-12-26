@@ -3,7 +3,6 @@
 :root {
   --paper: #e4e2db;
   --ink: #141414;
-  --display: "Anybody", "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Atkinson Hyperlegible Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --measure: 42rem;
@@ -40,7 +39,7 @@ a, button, summary { cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Titles and section heads: the reading face, semibold, so they lead by size and rules,
-   not by weight. Anybody stays for the wordmark and the numbers set large */
+   not by weight. One family for everything, the wordmark and the numbers set large included */
 .title, .view h2, .part-head {
   font-family: var(--text);
   font-weight: 600;
@@ -108,12 +107,11 @@ header.chrome {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-family: var(--display);
-  font-stretch: 150%;
-  font-weight: 860;
+  font-family: var(--text);
+  font-weight: 700;
   font-size: 1.5rem;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   text-decoration: none;
 }
 header.chrome nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin-left: auto; font-weight: 700; font-size: 1rem; }
@@ -154,7 +152,7 @@ main > h1.title { margin-top: 40px; }
 .chapter-head { margin-bottom: 36px; padding-bottom: 20px; background: var(--sparse) 0 100% / 4px 4px repeat-x; }
 .chapter-head h2.title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px; margin: 16px 0 0; }
 .chapter-head .t { font-size: clamp(2.25rem, 6vw, 3.5rem); }
-.chapter-head .num { order: 2; font-family: var(--display); font-stretch: 50%; font-weight: 700; letter-spacing: 0.03em; font-size: clamp(4.5rem, 13vw, 7.5rem); line-height: 0.74; font-variant-numeric: tabular-nums; }
+.chapter-head .num { order: 2; font-family: var(--text); font-weight: 600; letter-spacing: -0.03em; font-size: clamp(4.5rem, 13vw, 7.5rem); line-height: 0.8; font-variant-numeric: tabular-nums; }
 
 /* Contents: the sign, the title, and the chapters as ruled strips */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; align-items: start; margin-bottom: 40px; }
@@ -169,7 +167,7 @@ main > h1.title { margin-top: 40px; }
 .toc li { margin: 0; }
 .toc a {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(24px, 1fr) 3ch;
+  grid-template-columns: minmax(0, auto) minmax(24px, 1fr) minmax(2.75rem, auto);  /* room for two figures: the leaders end together */
   align-items: baseline;
   gap: 14px;
   padding: 8px 0;
@@ -177,7 +175,7 @@ main > h1.title { margin-top: 40px; }
   text-decoration: none;
 }
 .toc a:hover .t { text-decoration: underline; text-decoration-thickness: 2px; }
-.toc .num { order: 3; text-align: right; font-family: var(--display); font-stretch: 50%; font-weight: 700; letter-spacing: 0.03em; font-size: 2rem; line-height: 0.8; font-variant-numeric: tabular-nums; }
+.toc .num { order: 3; text-align: right; white-space: nowrap; font-family: var(--text); font-weight: 600; letter-spacing: -0.02em; font-size: 2rem; line-height: 0.85; font-variant-numeric: tabular-nums; }
 .toc .leader { order: 2; height: 4px; background: var(--sparse) 0 -2px / 4px 4px repeat-x; }
 .toc.plain a { grid-template-columns: minmax(0, 1fr); padding: 12px 0 10px; background: var(--sparse) 0 100% / 4px 4px repeat-x; font-weight: 420; }
 .toc.plain a .t { font-weight: 700; }
@@ -248,7 +246,7 @@ footer.site {
 .dirs a { display: inline-flex; min-height: 36px; align-items: center; }
 .dir { border-top: 3px solid var(--ink); margin-top: 2.6rem; padding-top: 4px; }
 .dir h3 { margin-top: 0.6rem; font-family: var(--mono); }
-.view .readme h2, .readme h2 { font-size: 1.25rem; margin-block: 1.6rem 0.5rem; padding-top: 0; border-top: 0; font-family: var(--text); font-stretch: normal; letter-spacing: 0; line-height: 1.2; }
+.view .readme h2, .readme h2 { font-size: 1.25rem; margin-block: 1.6rem 0.5rem; padding-top: 0; border-top: 0; font-family: var(--text); letter-spacing: 0; line-height: 1.2; }
 .readme h3 { font-size: 1.1rem; margin-block: 1.2rem 0.4rem; }
 .files { list-style: none; padding-left: 0; }
 .files li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; margin: 0; background: var(--sparse) 0 100% / 4px 4px repeat-x; }
@@ -283,4 +281,7 @@ main.code-page { max-width: calc(64rem + 32px); }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .hero .sign { grid-column: 1; grid-row: auto; order: -1; margin-bottom: 20px; width: 96px; }
   .toc .leader { visibility: hidden; }
+  /* A chapter's number goes above its title, as in the PDF: the title keeps the width */
+  .chapter-head h2.title { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .chapter-head .num { order: -1; font-size: 3.5rem; }
 }
