@@ -88,5 +88,7 @@ some_pass = "{passed} of {total} checks pass."
 exercise = "**Fill in the code.** Replace each `___`, press Run to try it, and Check to test it."
 # The same, in the PDF and the EPUB. Inline Markdown; {file} becomes the file's name.
 exercise_print = "**Fill in the code.** Replace each `___` and save it as {file}; save the checks below beside it as a test file, and run pytest on that (on the website, Run and Check do it for you)."
-gpu = "This one needs a GPU (Vulkan): run it on your machine."
+gpu = "This one runs on a GPU, through WebGPU, which this browser can't do here (it needs WebGPU and JSPI: Chrome or Edge). Run it on your machine."
+run_here = "Run here"
+yours = "This one uses an operation you add to the engine yourself (chapter 7): run it on your machine, where your engine has it."
 elsewhere = "This one needs packages the browser doesn't have: run it on your machine."

@@ -11,6 +11,8 @@ const say = (key, values = {}) => (T[key] || key).replace(/\{(\w+)\}/g, (_, k) =
 const KEEP = "leangrad-run:";
 
 let worker = null, nextId = 1, running = null; // running: {id, ui}
+// The GPU in the page is WebGPU, and Python waits for it with JSPI: both, or no GPU runs.
+const GPU = "gpu" in navigator && typeof WebAssembly.Suspending === "function";
 
 function hash(s) { // FNV-1a: an edit's key when the block saves no file
   let h = 0x811c9dc5;
@@ -128,27 +130,7 @@ function block(pre, exercise) {
   if (exercise || kept !== null) openEditor(kept ?? original(pre));
   if (kept !== null) reset.hidden = false;
 
-  const ui = {
-    message(m) {
-      if (m.type === "status") {
-        status.textContent = m.text === "loading" ? say("loading") : m.text === "running" ? (ui.checking ? say("checking") : "") : "";
-      } else if (m.type === "out") {
-        text.hidden = false;
-        text.append(m.stream === "err" ? el("span", { className: "err", textContent: m.text }) : m.text);
-      } else if (m.type === "done") {
-        go.textContent = say("run");
-        go.classList.remove("is-running");
-        if (m.unavailable) status.textContent = say("unavailable", { error: m.unavailable });
-        else if (m.stopped) status.textContent = say("stopped");
-        else if (m.blank) status.textContent = say("blank", { line: m.blank });
-        else if (m.results) report(m.results);
-        else if (m.error) status.textContent = m.error;
-        else status.textContent = say(m.ok ? "ran" : "failed", { seconds: m.seconds }) +
-                                  (file && !exercise && m.ok ? " " + say("saved", { file }) : "");
-        if (!text.textContent) text.hidden = true;
-      }
-    },
-  };
+  const ui = messages(go, status, text, report, () => (file && !exercise ? " " + say("saved", { file }) : ""));
   function report(list) {
     const passed = list.filter((r) => r.passed).length;
     status.textContent = list.length ? say(passed === list.length ? "all_pass" : "some_pass", { passed, total: list.length }) : "";
@@ -190,9 +172,64 @@ function block(pre, exercise) {
   });
 }
 
+// What a run says back, shown in its output box. `idle` is the Run button's
+// label; `after` adds to the status of a run that went well.
+function messages(go, status, text, report, after = () => "", idle = say("run")) {
+  const ui = {
+    message(m) {
+      if (m.type === "status") {
+        status.textContent = m.text === "loading" ? say("loading") : m.text === "running" ? (ui.checking ? say("checking") : "") : "";
+      } else if (m.type === "out") {
+        text.hidden = false;
+        text.append(m.stream === "err" ? el("span", { className: "err", textContent: m.text }) : m.text);
+      } else if (m.type === "done") {
+        go.textContent = idle;
+        go.classList.remove("is-running");
+        if (m.unavailable) status.textContent = say("unavailable", { error: m.unavailable });
+        else if (m.stopped) status.textContent = say("stopped");
+        else if (m.blank) status.textContent = say("blank", { line: m.blank });
+        else if (m.results) report(m.results);
+        else if (m.error) status.textContent = m.error;
+        else status.textContent = say(m.ok ? "ran" : "failed", { seconds: m.seconds }) + (m.ok ? after() : "");
+        if (!text.textContent) text.hidden = true;
+      }
+    },
+  };
+  return ui;
+}
+
+// A command in the text that runs one of the repository's programs
+// (`uv run examples/perceptron.py --no-fuse`): a Run here button after it,
+// its output under the paragraph. They all use the GPU.
+function command(code) {
+  const go = el("button", { type: "button", className: "run-cmd", textContent: say("run_here") });
+  code.after(go);
+  const status = el("p", { className: "run-status" });
+  const text = el("pre", { className: "run-text" });
+  const out = el("div", { className: "run-out", hidden: true }, status, text);
+  out.setAttribute("role", "status");
+  out.setAttribute("aria-live", "polite");
+  (code.closest("p, li") || code).after(out);
+  [go, out].forEach((n) => n.addEventListener("dblclick", (e) => e.stopPropagation()));
+  const ui = messages(go, status, text, null, () => "", say("run_here"));
+  go.addEventListener("click", () => {
+    if (running && running.ui === ui) { stop(); return; }
+    out.hidden = false;
+    text.replaceChildren(); text.hidden = true;
+    status.textContent = "";
+    go.textContent = say("stop");
+    go.classList.add("is-running");
+    send(ui, { type: "run", path: code.dataset.command, args: JSON.parse(code.dataset.args || "[]"), book: {} });
+  });
+}
+
 // ------------------------------------------------------------ the page
 
-document.querySelectorAll("pre.hl[data-run]").forEach((pre) => block(pre, null));
+document.querySelectorAll("pre.hl[data-run]").forEach((pre) => {
+  if (pre.hasAttribute("data-gpu") && !GPU) pre.after(el("p", { className: "run-note", textContent: say("gpu") }));
+  else block(pre, null);
+});
+if (GPU) document.querySelectorAll("code[data-command]").forEach(command);
 document.querySelectorAll(".exercise").forEach((ex) => block(ex.querySelector("pre"), ex));
 document.querySelectorAll(".exercise-checks").forEach((box) => {
   const code = box.querySelector("pre");

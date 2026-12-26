@@ -8,6 +8,7 @@ import { loadPyodide } from "./pyodide/pyodide.mjs";
 
 const here = (path) => new URL(path, self.location).href;
 let py = null;   // Pyodide, once started
+const JSPI = typeof WebAssembly.Suspending === "function";
 let current = 0; // the id of the run in progress, for its output
 
 const DRIVER = `
@@ -54,10 +55,11 @@ def explain(e, path):
     print(text, file=sys.stderr, end="")
     return None
 
-def run(code, file, args, book_files):
+def run(code, file, args, book_files, existing=""):
     prepare(book_files)
-    path = place(code, file)
-    sys.argv = [file or "block.py", *args]
+    path = existing or place(code, file)      # existing: a file of the repository (/python/examples/...)
+    sys.path.insert(0, os.path.dirname(path))  # as \`python file.py\` does: its folder first
+    sys.argv = [existing.removeprefix("/python/") if existing else file or "block.py", *args]
     start, blank, ok = time.perf_counter(), None, True
     try:
         runpy.run_path(path, run_name="__main__")
@@ -113,8 +115,10 @@ async function start(data) {
   const engine = await (await fetch(here("./run/leangrad.zip"))).arrayBuffer();
   py.FS.mkdirTree("/book/book_mine");
   py.unpackArchive(engine, "zip", { extractDir: "/book" });
-  const docs = await (await fetch(here("./run/docs.zip"))).arrayBuffer();   // the chapters, at ../docs from /book
-  py.unpackArchive(docs, "zip", { extractDir: "/" });
+  const repo = await (await fetch(here("./run/repo.zip"))).arrayBuffer();   // /docs, /LeanGrad, /python/examples
+  py.unpackArchive(repo, "zip", { extractDir: "/" });
+  const gpu = await (await fetch(here("./run/gpu.zip"))).arrayBuffer();     // /gpu/wgsl/, /book/tests/test_engine.py
+  py.unpackArchive(gpu, "zip", { extractDir: "/" });
   py.FS.mkdirTree("/book/mine");
   py.FS.mount(py.FS.filesystems.IDBFS, {}, "/book/mine");
   await sync(true);
@@ -132,6 +136,16 @@ def _mirrored(url, *args, **kwargs):
     return _urlopen(url, *args, **kwargs)
 urllib.request.urlopen = _mirrored
 del MIRROR
+
+# The GPU here is WebGPU: the book's "from leangrad.gpu import vulkan" gets the WebGPU backend.
+import os, sys
+sys.path.insert(0, "/book")
+import leangrad.gpu
+os.environ["LEANGRAD_WGSL_DIR"] = "/gpu/wgsl"
+from leangrad.gpu import webgpu
+for _name in ("vulkan", "kompute"):
+    sys.modules["leangrad.gpu." + _name] = webgpu
+    setattr(leangrad.gpu, _name, webgpu)
 ` + DRIVER);
 }
 
@@ -157,11 +171,13 @@ self.onmessage = async ({ data: m }) => {
   const book = py.toPy(m.book || {}), args = py.toPy(m.args || []);
   try {
     let result;
+    // With JSPI, Python can wait for the GPU (pyodide.ffi.run_sync): call it so.
+    const call = (name, ...a) => (JSPI ? py.globals.get(name).callPromising(...a) : py.globals.get(name)(...a));
     if (m.type === "check") {
       await py.loadPackage(["pytest"], { messageCallback: () => {} });
-      result = py.globals.get("check")(m.code, m.file || "", m.checks, m.name, book);
+      result = await call("check", m.code, m.file || "", m.checks, m.name, book);
     } else {
-      result = py.globals.get("run")(m.code, m.file || "", args, book);
+      result = await call("run", m.code || "", m.file || "", args, book, m.path ? "/" + m.path : "");
     }
     await sync(false);
     post({ type: "done", id: m.id, ...JSON.parse(result) });

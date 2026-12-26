@@ -417,7 +417,7 @@ def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = 
 
     # Only outside links and code blocks: <pre> blocks and existing <a>s stay as they are.
     pieces = re.split(r"(<pre[ >].*?</pre>|<a [^>]*>.*?</a>)", out, flags=re.DOTALL)
-    return reference_lines(breakable_paths("".join(p if i % 2 else link_code(p) for i, p in enumerate(pieces))))
+    return reference_lines(breakable_paths(run.commands("".join(p if i % 2 else link_code(p) for i, p in enumerate(pieces)))))
 
 
 def reference_lines(out: str) -> str:
@@ -775,6 +775,7 @@ def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
     TEXT = tomllib.loads((SITE / "text.toml").read_text())
     MINE.clear()
     MINE.update(run.saved_modules(sorted(DOCS.glob("*.md"))))
+    run.yours(sorted(DOCS.glob("[0-9][0-9]-*.md")), MINE)
     site = Site(sources())
     if missing_twins := [f for pair in TWINS.items() for f in pair if f not in site.files]:
         sys.exit(f"TWINS names files that don't exist: {missing_twins}")
