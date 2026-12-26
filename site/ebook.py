@@ -43,6 +43,7 @@ FONTS = [
     ("Book", 700, "normal", "AtkinsonHyperlegibleNext.ttf", {"wght": 700}),
     ("Book", 400, "italic", "AtkinsonHyperlegibleNext-Italic.ttf", {"wght": 400}),
     ("Code", 400, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 400}),
+    ("Code", 500, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 500}),  # inline code in the text
     ("Code", 700, "normal", "AtkinsonHyperlegibleMono.ttf", {"wght": 700}),
     ("Code", 400, "italic", "AtkinsonHyperlegibleMono-Italic.ttf", {"wght": 400}),
     ("Signs", 400, "normal", "DejaVuSans.ttf", None),

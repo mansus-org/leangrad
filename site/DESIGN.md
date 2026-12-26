@@ -148,9 +148,16 @@ The PDF and the EPUB embed them from `fonts/` (Atkinson pinned at weights 400,
 ## Code
 
 - Highlighted at build time (Pygments), so pages need no script to read.
-- Syntax is weight and slant only, nothing new: comments italic, keywords
-  bold. Line numbers are light, unselectable, behind a pixel rule, and link
-  to their line (`#L-42`).
+- Syntax is two faces, weight and slant, nothing new. The code is in the
+  mono; its comments are in the text face, in italic, so they read as the book
+  talking beside the code. A comment that lines things up with its own spaces
+  (two or more inside it) stays in the mono, and so do docstrings, which
+  often hold aligned tables. Keywords and the names a line defines are bold,
+  strings and docstrings italic. A shell session (a block starting with
+  `$ `) is highlighted too: the command bold, its output as it is.
+- Inline code in the text is a shade heavier than the text (500).
+- Line numbers are light, unselectable, behind a pixel rule, and link to
+  their line (`#L-42`).
 
 ## The PDF and the EPUB
 

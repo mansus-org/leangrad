@@ -83,7 +83,8 @@ ol > li::marker { font-weight: 700; }
 
 /* Code: the mono of the same family, framed when it is a block */
 code, pre, kbd { font-family: var(--mono); }
-code { font-size: 0.9em; overflow-wrap: anywhere; }
+code { font-size: 0.9em; overflow-wrap: anywhere; -webkit-hyphens: manual; hyphens: manual; } /* a name is never hyphenated */
+:is(p, li, td, dd, figcaption, blockquote) code:not(pre code) { font-weight: 500; } /* in the text: a shade heavier than it */
 pre {
   border: 1px solid var(--ink);
   padding: 12px 16px;
@@ -301,9 +302,16 @@ main.code-page { max-width: calc(64rem + 32px); }
 .hltable pre::before { content: none; }
 .hltable td.linenos a { color: inherit; font-weight: 300; text-decoration: none; }
 .hltable td.linenos a:hover { font-weight: 700; }
-/* Syntax: weight and slant only, nothing new: comments italic, keywords bold */
-.hl .c, .hl .c1, .hl .cm, .hl .cs, .hl .ch, .hl .cd, .hl .sd { font-style: italic; }
-.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .kt, .hl .ow { font-weight: 700; }
+/* Syntax in two faces: the code in the mono, its comments in the text face,
+   in italic, so they read as the book talking beside the code (a comment that
+   lines things up with its own spaces stays in the mono: .aligned). Keywords
+   and the names a line defines bold, strings and docstrings italic; in a shell
+   session the command bold and its output as it is. */
+.hl .c, .hl .c1, .hl .cm, .hl .cs, .hl .cd { font-family: var(--text); font-style: italic; font-weight: 420; }
+.hl .aligned { font-family: var(--mono); font-weight: 400; }
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .kt, .hl .ow, .hl .nf, .hl .nc, .hl .cmd { font-weight: 700; }
+.hl .s, .hl .s1, .hl .s2, .hl .sa, .hl .sb, .hl .sc, .hl .se, .hl .dl, .hl .sd { font-style: italic; }
+.hl .si { font-style: normal; }
 .hl .gi { font-weight: 700; }
 .hl .gd { text-decoration: line-through; }
 .hl .gh, .hl .gu { font-weight: 700; }
