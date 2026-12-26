@@ -16,8 +16,11 @@ Writes site/public/, which the Dockerfile serves as it is:
   favicon.svg         the sign, for the browser's tab
 
 The text comes from docs/ (README.md for the introduction and the parts,
-NN-*.md for the chapters, answers.md, glossary.md, verification.md) and the code from the
-repository itself, so the site matches both: rebuild after changing either.
+NN-*.md for the chapters, answers.md, glossary.md, verification.md), the few
+strings around it (titles, buttons, the footer) from site/text.toml, and the
+code from the repository itself, so the site matches all three: rebuild after
+changing any. site/edit.py builds the same site for editing, where every text
+names the file and lines it comes from.
 Inside the text, a file name in `backticks` links to its code page, "chapter 3"
 links to its view, and a figure marker
     <!-- figure: tape | The perceptron's tape, forward and backward -->
@@ -31,6 +34,7 @@ import html
 import re
 import shutil
 import sys
+import tomllib
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,6 +55,35 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,300
          "&family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800"
          "&family=Atkinson+Hyperlegible+Mono:ital,wght@0,200..800;1,200..800&display=swap")
 FIGURE = re.compile(r"^<!-- figure: (\S+) \| (.+?) -->$", re.MULTILINE)
+
+TEXT: dict[str, dict[str, str]] = {}  # site/text.toml, read by build()
+EDIT = False  # the editor's build (site/edit.py): every text says where it comes from
+
+
+def text(key: str) -> str:
+    """A string of site/text.toml, escaped for HTML: text("nav.book")."""
+    section, name = key.split(".")
+    return html.escape(TEXT[section][name])
+
+
+def inline(key: str, **html_for: str) -> str:
+    """A string of site/text.toml as inline Markdown, each {name} replaced by html_for[name]."""
+    section, name = key.split(".")
+    out = md.renderInline(TEXT[section][name])
+    for placeholder, value in html_for.items():
+        out = out.replace("{" + placeholder + "}", value)
+    return out
+
+
+def src(file: str, first: int, last: int | None = None) -> str:
+    """In the editor's build, the attributes that name lines `first` to `last` of
+    a file (counted from 1) as where a text comes from; elsewhere nothing."""
+    return f' data-src="{file}" data-lines="{first}-{last or first}"' if EDIT else ""
+
+
+def key_src(key: str) -> str:
+    """In the editor's build, the attributes that name a string of site/text.toml."""
+    return f' data-src="site/text.toml" data-key="{key}"' if EDIT else ""
 
 
 def highlight_block(code: str, language: str, _attrs: str) -> str:
@@ -207,9 +240,10 @@ def link_numbers(text: str) -> str:
     with a web address: in a reference, "chapter 6" is another book's."""
     def link(m: re.Match) -> str:
         word, numbers = m.group(1), m.group(2)
+        gap = m.group(0)[len(word)]  # a space or a line break: keep it, so lines keep their numbers
         if word.lower() == "chapter" and numbers.isdigit():
-            return f"[{word} {numbers}](#ch-{numbers})"
-        return word + " " + re.sub(r"\d+", lambda n: f"[{n.group()}](#ch-{n.group()})", numbers)
+            return f"[{word}{gap}{numbers}](#ch-{numbers})"
+        return word + gap + re.sub(r"\d+", lambda n: f"[{n.group()}](#ch-{n.group()})", numbers)
 
     parts = re.split(r"(^ *```.*?^ *```$|(?<=\n\n)(?: {4}[^\n]*\n?)+|^[^\n]*<http[^\n]*$|`[^`]*`)", text, flags=re.MULTILINE | re.DOTALL)
     for i in range(0, len(parts), 2):
@@ -233,11 +267,33 @@ def doc_anchor(path: str) -> str | None:
     return DOC_TARGETS.get(name)
 
 
-def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = "docs") -> str:
+def blocks(markdown: str, where: tuple[str, int]) -> str:
+    """md.render, each top-level block (paragraph, heading, list, table, code)
+    in a div naming its lines: the editor's build. `where` is the file and the
+    line number of the Markdown's first line in it."""
+    file, first = where
+    env: dict = {}
+    out, group = [], []
+    for token in md.parse(markdown, env):
+        group.append(token)
+        if token.level == 0 and token.nesting != 1:  # a top-level block ends here
+            html_ = md.renderer.render(group, md.options, env)
+            if group[0].map:
+                a, b = group[0].map
+                html_ = f'<div class="src"{src(file, first + a, first + b - 1)}>{html_}</div>\n'
+            out.append(html_)
+            group = []
+    return "".join(out)
+
+
+def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = "docs",
+           where: tuple[str, int] | None = None) -> str:
     """Markdown to HTML for a view of index.html. Tables scroll in their own
     box; links to the docs go to their views; links and `code` naming a
-    repository file go to its code page, and are recorded as mentions."""
-    out = md.render(link_numbers(markdown))
+    repository file go to its code page, and are recorded as mentions.
+    `where` (file, first line) lets the editor's build name each block's lines."""
+    markdown = link_numbers(markdown)
+    out = blocks(markdown, where) if EDIT and where else md.render(markdown)
     out = out.replace("<table>", '<div class="scroll" role="region" aria-label="Table"><table>')
     out = out.replace("</table>", "</table></div>")
 
@@ -278,14 +334,14 @@ def render(markdown: str, site: Site, view: tuple[str, str] | None, base: str = 
     return "".join(p if i % 2 else link_code(p) for i, p in enumerate(pieces))
 
 
-def figure(name: str, caption: str, label: str, site: Site, view: tuple[str, str]) -> str:
+def figure(name: str, caption: str, label: str, site: Site, view: tuple[str, str], attrs: str = "") -> str:
     """An SVG drawing with its caption. The drawing scales down to the column
     but never above its own size, and scrolls sideways on narrow screens."""
     svg = (SITE / "figures" / f"{name}.svg").read_text().strip()
     width = re.search(r'<svg[^>]* width="(\d+)"', svg).group(1)
     svg = svg.replace("<svg ", f'<svg style="max-width: {width}px" ', 1)
     caption_html = render(caption, site, view).strip().removeprefix("<p>").removesuffix("</p>")
-    return (f'<figure class="fig">\n<div class="scroll" role="region" aria-label="{label}">{svg}</div>\n'
+    return (f'<figure class="fig"{attrs}>\n<div class="scroll" role="region" aria-label="{label}">{svg}</div>\n'
             f'<figcaption><span class="fig-label">{label}</span> {caption_html}</figcaption>\n</figure>\n')
 
 
@@ -297,27 +353,42 @@ class View:
     part: str
     body: str  # Markdown, without the title line
     number: int = 0
+    file: str = ""  # where it comes from, from the repository's root
+    first: int = 0  # the line of the file where `body` starts, counted from 1
+    part_line: int = 0  # the line of docs/README.md that names its part
 
 
-def introduction() -> tuple[str, str, dict[int, str]]:
-    """From docs/README.md: the text before the contents, the text after them,
-    and the title of the part that starts at each chapter number."""
+def line_of(text: str, index: int) -> int:
+    """The line (counted from 1) of the character at `index`."""
+    return text.count("\n", 0, index) + 1
+
+
+def introduction() -> tuple[tuple[str, int], tuple[str, int], dict[int, tuple[str, int]]]:
+    """From docs/README.md: the text before the contents and the text after
+    them, each with the line it starts on, and for each chapter number that
+    starts a part, the part's title and its line."""
     text = (DOCS / "README.md").read_text()
     before, contents = text.split("\n## Contents\n")
+    start = len(before) + len("\n## Contents\n")
     list_end = contents.index("[Glossary](glossary.md)")
-    parts = {int(n): title for title, n in re.findall(r"^### (.+)\n+(\d+)\. ", contents[:list_end], re.MULTILINE)}
-    return (before[before.index("\n", before.index("### ")):].strip(),
-            contents[list_end:].split("\n", 1)[1].strip(), parts)
+    parts = {int(m.group(2)): (m.group(1), line_of(text, start + m.start()))
+             for m in re.finditer(r"^### (.+)\n+(\d+)\. ", contents[:list_end], re.MULTILINE)}
+    intro = before[before.index("\n", before.index("### ")):].strip()
+    after = contents[list_end:].split("\n", 1)[1].strip()
+    return (intro, line_of(text, text.index(intro))), (after, line_of(text, text.index(after))), parts
 
 
-def load_chapters(parts: dict[int, str]) -> list[View]:
-    found, part = [], ""
+def load_chapters(parts: dict[int, tuple[str, int]]) -> list[View]:
+    found, part = [], ("", 0)
     for path in sorted(DOCS.glob("[0-9][0-9]-*.md")):
         n = int(path.name[:2])
         part = parts.get(n, part)
-        heading, _, body = path.read_text().partition("\n")
+        heading, _, rest = path.read_text().partition("\n")
         title = heading.removeprefix(f"# {n}. ").strip()
-        found.append(View(f"ch-{n}", f"{n}. {title}", f"chapter {n}", part, body.strip(), n))
+        body = rest.strip()
+        first = 2 + rest.count("\n", 0, rest.index(body[0])) if body else 2
+        found.append(View(f"ch-{n}", f"{n}. {title}", f"chapter {n}", part[0], body, n,
+                          f"docs/{path.name}", first, part[1]))
     return found
 
 
@@ -326,42 +397,49 @@ def chapter_html(v: View, site: Site) -> str:
     pieces, count, last = [], 0, 0
     for m in FIGURE.finditer(v.body):
         count += 1
-        pieces.append(render(v.body[last:m.start()], site, (v.id, v.label)))
-        pieces.append(figure(m.group(1), m.group(2), f"Figure {v.number}.{count}", site, (v.id, v.label)))
+        pieces.append(render(v.body[last:m.start()], site, (v.id, v.label),
+                             where=(v.file, v.first + v.body.count("\n", 0, last))))
+        pieces.append(figure(m.group(1), m.group(2), f"Figure {v.number}.{count}", site, (v.id, v.label),
+                             src(v.file, v.first + v.body.count("\n", 0, m.start()))))
         last = m.end()
-    pieces.append(render(v.body[last:], site, (v.id, v.label)))
+    pieces.append(render(v.body[last:], site, (v.id, v.label), where=(v.file, v.first + v.body.count("\n", 0, last))))
     return "".join(pieces)
 
 
 def view_html(v: View, body_html: str, prev: View | None, next_: View | None, up: tuple[str, str]) -> str:
     pager = []
     if prev:
-        pager.append(f'<a class="prev" href="#{prev.id}"><span>Previous</span> {html.escape(prev.title)}</a>')
-    pager.append(f'<a class="up" href="#{up[0]}">{up[1]}</a>')
+        pager.append(f'<a class="prev" href="#{prev.id}"><span{key_src("nav.previous")}>{text("nav.previous")}</span> '
+                     f'{html.escape(prev.title)}</a>')
+    pager.append(f'<a class="up" href="#{up[0]}"{key_src(up[1])}>{text(up[1])}</a>')
     if next_:
-        pager.append(f'<a class="next" href="#{next_.id}"><span>Next</span> {html.escape(next_.title)}</a>')
+        pager.append(f'<a class="next" href="#{next_.id}"><span{key_src("nav.next")}>{text("nav.next")}</span> '
+                     f'{html.escape(next_.title)}</a>')
     return (f'<section class="view" id="{v.id}" aria-labelledby="{v.id}-title">\n'
-            f'<header class="chapter-head"><p class="part">{html.escape(v.part)}</p>\n'
+            f'<header class="chapter-head"><p class="part"{src("docs/README.md", v.part_line)}>{html.escape(v.part)}</p>\n'
             f'<h2 id="{v.id}-title" class="title" tabindex="-1">'
             f'<span class="num">{v.number}</span><span class="sr">. </span>'
-            f'<span class="t">{html.escape(v.title.split(". ", 1)[1])}</span></h2></header>\n' + body_html +
+            f'<span class="t"{src(v.file, 1)}>{html.escape(v.title.split(". ", 1)[1])}</span></h2></header>\n' + body_html +
             f'<nav class="pager" aria-label="Previous and next">{"".join(pager)}</nav>\n</section>\n')
 
 
-def simple_view(id_: str, title: str, body_html: str, back: tuple[str, str] = ("contents", "Contents")) -> str:
+def simple_view(id_: str, title_key: str, body_html: str, back: tuple[str, str] = ("contents", "nav.contents")) -> str:
     return (f'<section class="view" id="{id_}" aria-labelledby="{id_}-title">\n'
-            f'<h2 id="{id_}-title" class="title" tabindex="-1">{html.escape(title)}</h2>\n{body_html}'
-            f'<nav class="pager" aria-label="Back"><a class="up" href="#{back[0]}">{back[1]}</a></nav>\n</section>\n')
+            f'<h2 id="{id_}-title" class="title" tabindex="-1"{key_src(title_key)}>{text(title_key)}</h2>\n{body_html}'
+            f'<nav class="pager" aria-label="Back"><a class="up" href="#{back[0]}"{key_src(back[1])}>{text(back[1])}</a>'
+            '</nav>\n</section>\n')
 
 
-def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> str:
-    out = ['<div class="hero">\n<h2 id="contents-title" class="title" tabindex="-1">The LeanGrad Book</h2>\n'
-           '<p class="lede">Machine learning and GPU computing, from first principles.</p>\n'
-           '<p class="actions"><a class="btn btn--primary" href="#ch-1">Start with chapter 1</a>'
-           '<a class="btn" href="leangrad.pdf">Read the PDF</a>'
-           '<a class="btn" href="leangrad.epub">EPUB for e-readers</a></p>\n'
+def contents_html(intro: tuple[str, int], after: tuple[str, int], chapters: list[View], site: Site) -> str:
+    readme = "docs/README.md"
+    out = ['<div class="hero">\n'
+           f'<h2 id="contents-title" class="title" tabindex="-1"{key_src("book.title")}>{text("book.title")}</h2>\n'
+           f'<p class="lede"{key_src("book.subtitle")}>{text("book.subtitle")}.</p>\n'
+           f'<p class="actions"><a class="btn btn--primary" href="#ch-1"{key_src("contents.start")}>{text("contents.start")}</a>'
+           f'<a class="btn" href="leangrad.pdf"{key_src("contents.pdf")}>{text("contents.pdf")}</a>'
+           f'<a class="btn" href="leangrad.epub"{key_src("contents.epub")}>{text("contents.epub")}</a></p>\n'
            f'<div class="sign">{sign()}</div>\n</div>',
-           render(intro, site, None)]
+           render(intro[0], site, None, where=(readme, intro[1]))]
     part = None
     for ch in chapters:
         if ch.part != part:
@@ -369,34 +447,39 @@ def contents_html(intro: str, after: str, chapters: list[View], site: Site) -> s
                 out.append("</ol>")
             part = ch.part
             number, _, name = part.partition(": ")
-            out.append(f'<h3 class="part-head"><span class="kicker">{html.escape(number)}</span>'
+            out.append(f'<h3 class="part-head"{src(readme, ch.part_line)}><span class="kicker">{html.escape(number)}</span>'
                        f'<span class="sr">: </span>{html.escape(name)}</h3>\n<ol class="toc">')
         out.append(f'<li><a href="#{ch.id}"><span class="num">{ch.number}</span> '
-                   f'<span class="t">{html.escape(ch.title.split(". ", 1)[1])}</span>'
+                   f'<span class="t"{src(ch.file, 1)}>{html.escape(ch.title.split(". ", 1)[1])}</span>'
                    '<span class="leader"></span></a></li>')
     out.append("</ol>")
-    out.append('<h3 class="part-head">Also on this site</h3>\n<ul class="toc plain">'
-               '<li><a href="#code"><span class="t">The code</span>: every source file, with links to where the text '
-               'explains it</a></li>'
-               '<li><a href="#answers"><span class="t">Answers to the warm-ups</span></a></li>'
-               '<li><a href="#glossary"><span class="t">Glossary</span></a></li>'
-               '<li><a href="#checked"><span class="t">Checking this book</span></a></li></ul>')
-    out.append(render(after, site, None))
+    out.append(f'<h3 class="part-head"{key_src("contents.also")}>{text("contents.also")}</h3>\n<ul class="toc plain">'
+               f'<li><a href="#code"><span class="t"{key_src("contents.code")}>{text("contents.code")}</span>: '
+               f'<span{key_src("contents.code_note")}>{text("contents.code_note")}</span></a></li>'
+               f'<li><a href="#answers"><span class="t"{key_src("contents.answers")}>{text("contents.answers")}</span></a></li>'
+               f'<li><a href="#glossary"><span class="t"{key_src("contents.glossary")}>{text("contents.glossary")}</span></a></li>'
+               f'<li><a href="#checked"><span class="t"{key_src("contents.checked")}>{text("contents.checked")}</span></a></li></ul>')
+    out.append(render(after[0], site, None, where=(readme, after[1])))
     return ('<section class="view" id="contents" aria-labelledby="contents-title">\n' + "\n".join(out) +
             "\n</section>\n")
 
 
 def glossary_html(glossary: str) -> str:
-    entries = re.findall(r"^- \*\*(.+?)\*\*: (.+?)(?=\n- \*\*|\Z)", glossary, re.MULTILINE | re.DOTALL)
-    items = "\n".join(f"<dt>{md.renderInline(term)}</dt><dd>{md.renderInline(' '.join(text.split()))}</dd>"
-                      for term, text in entries)
+    items = []
+    for m in re.finditer(r"^- \*\*(.+?)\*\*: (.+?)(?=\n- \*\*|\Z)", glossary, re.MULTILINE | re.DOTALL):
+        entry = f"<dt>{md.renderInline(m.group(1))}</dt><dd>{md.renderInline(' '.join(m.group(2).split()))}</dd>"
+        if EDIT:  # a div may group a term with its description
+            first = line_of(glossary, m.start())
+            entry = f'<div{src("docs/glossary.md", first, first + m.group(0).rstrip().count(chr(10)))}>{entry}</div>'
+        items.append(entry)
+    items = "\n".join(items)
     return f'<dl class="glossary">\n{items}\n</dl>\n'
 
 
 def answers_html(text: str, site: Site) -> str:
     """The answers. Each "Chapter 5" heading links to its chapter, and gets an
     id, because the chapter's warm-ups link to it."""
-    body = render(re.sub(r"\A# .*\n", "", text), site, None)
+    body = render(re.sub(r"\A# .*\n", "", text), site, None, where=("docs/answers.md", 2))
     return re.sub(r'<h2>(<a href="#ch-(\d+)">)', r'<h2 id="answers-\2">\1', body)
 
 
@@ -407,9 +490,8 @@ def code_index_html(site: Site) -> str:
     for f in site.files:
         by_dir[f.rsplit("/", 1)[0] if "/" in f else ""].append(f)
     order = [d for d in DIRECTORY_ORDER if d in by_dir] + sorted(d for d in by_dir if d not in DIRECTORY_ORDER)
-    out = ['<p>Every source file of the repository, as of this build. Each page has line numbers and '
-           'lists the chapters that explain the file. To run the code, clone '
-           f'<a href="{REPO_URL}">{REPO_URL.removeprefix("https://")}</a>; each chapter says what to run.</p>',
+    repo = f'<a href="{REPO_URL}">{REPO_URL.removeprefix("https://")}</a>'
+    out = [f'<p{key_src("code.intro")}>{inline("code.intro", repo=repo)}</p>',
            '<nav aria-label="Directories"><ul class="dirs">' +
            "".join(f'<li><a href="#code-{slug(d)}"><code>{html.escape(d or "/")}</code></a></li>' for d in order) +
            "</ul></nav>"]
@@ -419,18 +501,18 @@ def code_index_html(site: Site) -> str:
         out.append(f'<section class="dir" id="code-{slug(d)}" aria-labelledby="code-{slug(d)}-title">'
                    f'<h3 id="code-{slug(d)}-title"><code>{html.escape(d or "/")}</code></h3>')
         if readme:
-            text = re.sub(r"\A# .*\n", "", (REPO / readme).read_text())  # its title repeats the directory
-            out.append(f'<div class="readme">{render(text, site, None, base=d)}</div>')
+            body = re.sub(r"\A# .*\n", "", (REPO / readme).read_text())  # its title repeats the directory
+            out.append(f'<div class="readme">{render(body, site, None, base=d, where=(readme, 2))}</div>')
         listed = [f for f in files if f != readme]
         if listed:
             out.append('<ul class="files">')
             for f in listed:
                 lines = (REPO / f).read_text(errors="replace").count("\n")
                 out.append(f'<li><a href="{page_path(f)}"><code>{html.escape(f.rsplit("/", 1)[-1])}</code></a> '
-                           f'<span class="meta">{lines:,} lines</span></li>')
+                           f'<span class="meta">{lines:,} {text("code.lines")}</span></li>')
             out.append("</ul>")
         out.append("</section>")
-    return simple_view("code", "The code", "\n".join(out))
+    return simple_view("code", "code.title", "\n".join(out))
 
 
 # ---------------------------------------------------------------- pages
@@ -464,13 +546,13 @@ def favicon() -> str:
 
 def header(depth: int) -> str:
     home = "../" * depth + "index.html" if depth else ""
-    return f"""<a class="skip" href="#main">Skip to the text</a>
+    return f"""<a class="skip" href="#main"{key_src("nav.skip")}>{text("nav.skip")}</a>
 <header class="chrome">
 <a class="wordmark" href="{home}#contents">leangrad</a>
 <nav aria-label="Site">
-<a href="{home}#contents">Book</a>
-<a href="{home}#code">Code</a>
-<a href="{home}#glossary">Glossary</a>
+<a href="{home}#contents"{key_src("nav.book")}>{text("nav.book")}</a>
+<a href="{home}#code"{key_src("nav.code")}>{text("nav.code")}</a>
+<a href="{home}#glossary"{key_src("nav.glossary")}>{text("nav.glossary")}</a>
 </nav>
 <button type="button" id="theme">Theme: system</button>
 </header>
@@ -479,6 +561,9 @@ def header(depth: int) -> str:
 
 def document(title: str, body: str, depth: int) -> str:
     up = "../" * depth
+    repo = f'<a href="{REPO_URL}">{REPO_URL.removeprefix("https://")}</a>'
+    checked = f'<a href="{up}index.html#checked">{text("footer.checked")}</a>'
+    editor = (f'<link rel="stylesheet" href="{up}edit.css">\n', f'<script src="{up}edit.js"></script>\n') if EDIT else ("", "")
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -490,15 +575,13 @@ def document(title: str, body: str, depth: int) -> str:
 <link rel="stylesheet" href="{FONTS}">
 <link rel="stylesheet" href="{up}style.css">
 <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
-</head>
+{editor[0]}</head>
 <body>
 {header(depth)}{body}<footer class="site">
-<p>The LeanGrad book and every source file of the repository, generated from
-<a href="{REPO_URL}">{REPO_URL.removeprefix("https://")}</a>. Every measurement was made on the machine the
-book describes (a Radeon 8060S); <a href="{up}index.html#checked">how this book was checked</a>.</p>
+<p{key_src("footer.text")}>{inline("footer.text", repo=repo, checked=checked)}</p>
 </footer>
 <script src="{up}app.js"></script>
-</body>
+{editor[1]}</body>
 </html>
 """
 
@@ -506,11 +589,11 @@ book describes (a Radeon 8060S); <a href="{up}index.html#checked">how this book 
 def code_page(path: str, site: Site) -> str:
     depth = page_path(path).count("/")
     up = "../" * depth
-    text = (REPO / path).read_text(errors="replace")
+    source = (REPO / path).read_text(errors="replace")
     name = path.rsplit("/", 1)[-1]
     directory = path.rsplit("/", 1)[0] if "/" in path else ""
     if path.endswith(".md"):
-        content = render(text, site, None, base=directory)
+        content = render(source, site, None, base=directory, where=(path, 1))
         # This page sits deeper than index.html: point its links there.
         content = re.sub(r'href="(#[^"]*)"', rf'href="{up}index.html\1"', content)
         content = re.sub(r'href="(code/[^"]*)"', rf'href="{up}\1"', content)
@@ -518,7 +601,7 @@ def code_page(path: str, site: Site) -> str:
     else:
         lexer = get_lexer_by_name(NAMED.get(name) or LANGUAGE.get(Path(name).suffix, "text"), stripnl=False)
         formatter = HtmlFormatter(linenos="table", lineanchors="L", anchorlinenos=True, cssclass="hl", wrapcode=True)
-        code = highlight(text, lexer, formatter)
+        code = highlight(source, lexer, formatter)
         # Line numbers link to their line, but stay out of the tab order:
         # tabbing through hundreds of them would bury the rest of the page.
         code = code.replace('<a href="#L-', '<a tabindex="-1" href="#L-')
@@ -530,10 +613,10 @@ def code_page(path: str, site: Site) -> str:
     if explained:
         links = ", ".join(f'<a href="{up}index.html#{vid}">{html.escape(label)}</a>'
                           for vid, label in sorted(explained.items(), key=lambda e: int(e[0].removeprefix("ch-"))))
-        refs = f'<p class="refs">Explained in {links}.</p>'
+        refs = f'<p class="refs">{text("code.explained")} {links}.</p>'
     if path in OTHER_LANGUAGE:
         language, twin = OTHER_LANGUAGE[path]
-        refs += (f'<p class="refs">The same in {language}: '
+        refs += (f'<p class="refs">{text("code.same_in")} {language}: '
                  f'<a href="{site.href(twin, depth)}"><code>{html.escape(twin)}</code></a>.</p>')
     crumbs = [f'<a href="{up}index.html#code">Code</a>']
     if directory:
@@ -542,12 +625,18 @@ def code_page(path: str, site: Site) -> str:
                    for i, p in enumerate(parts)]
     body = (f'<main id="main" tabindex="-1" class="code-page">\n<p class="crumbs">{" / ".join(crumbs)}</p>\n'
             f'<h1 class="file">{html.escape(name)}</h1>\n'
-            f'<p class="meta">{text.count(chr(10)):,} lines · <a href="{REPO_URL}/blob/main/{path}">on GitHub</a></p>\n'
+            f'<p class="meta">{source.count(chr(10)):,} {text("code.lines")} · '
+            f'<a href="{REPO_URL}/blob/main/{path}">{text("code.on_github")}</a></p>\n'
             f'{refs}\n{content}\n</main>\n')
-    return document(f"{path} · The LeanGrad Book", body, depth)
+    return document(f"{path} · {TEXT['book']['title']}", body, depth)
 
 
-def main() -> int:
+def build(out: Path = OUT, edit: bool = False, books: bool = True) -> str:
+    """Write the site to `out`, and return what was built. `edit` makes the
+    editor's build (site/edit.py); `books` writes the PDF and the EPUB too."""
+    global EDIT, TEXT
+    EDIT = edit
+    TEXT = tomllib.loads((SITE / "text.toml").read_text())
     site = Site(sources())
     if missing_twins := [f for pair in TWINS.items() for f in pair if f not in site.files]:
         sys.exit(f"TWINS names files that don't exist: {missing_twins}")
@@ -555,51 +644,54 @@ def main() -> int:
     chapters = load_chapters(parts)
     views = [contents_html(intro, after, chapters, site)]
     # The PDF and the EPUB hold the same sections as the site, without the code.
-    book = [ebook.Section("about", "About this book", render(f"{intro}\n\n{after}", site, None))]
+    book = [ebook.Section("about", "About this book", render(f"{intro[0]}\n\n{after[0]}", site, None))]
     for i, ch in enumerate(chapters):
         body = chapter_html(ch, site)
         book.append(ebook.Section(ch.id, ch.title, body, ch.part))
         views.append(view_html(ch, body, chapters[i - 1] if i else None,
-                               chapters[i + 1] if i + 1 < len(chapters) else None, ("contents", "Contents")))
+                               chapters[i + 1] if i + 1 < len(chapters) else None, ("contents", "nav.contents")))
     checked = re.sub(r"\A# .*\n", "", (DOCS / "verification.md").read_text())
-    for id_, title, body in (
-            ("answers", "Answers to the warm-ups", answers_html((DOCS / "answers.md").read_text(), site)),
-            ("glossary", "Glossary", glossary_html((DOCS / "glossary.md").read_text())),
-            ("checked", "Checking this book", render(checked, site, None))):
-        book.append(ebook.Section(id_, title, body))
-        views.append(simple_view(id_, title, body))
+    for id_, key, body in (
+            ("answers", "contents.answers", answers_html((DOCS / "answers.md").read_text(), site)),
+            ("glossary", "contents.glossary", glossary_html((DOCS / "glossary.md").read_text())),
+            ("checked", "contents.checked", render(checked, site, None, where=("docs/verification.md", 2)))):
+        book.append(ebook.Section(id_, TEXT["contents"][key.split(".")[1]], body))
+        views.append(simple_view(id_, key, body))
     views.append(code_index_html(site))
 
-    if OUT.exists():
-        shutil.rmtree(OUT)
-    (OUT / "code").mkdir(parents=True)
-    shutil.copy(SITE / "style.css", OUT / "style.css")
-    shutil.copy(SITE / "app.js", OUT / "app.js")
-    (OUT / "favicon.svg").write_text(favicon())
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "code").mkdir(parents=True)
+    for name in ("style.css", "app.js") + (("edit.css", "edit.js") if edit else ()):
+        shutil.copy(SITE / name, out / name)
+    (out / "favicon.svg").write_text(favicon())
     main_html = ('<main id="main" tabindex="-1">\n<p class="missing" id="missing" hidden>'
-                 'There is no page at that address. Here are the contents.</p>\n' + "".join(views) + "</main>\n")
-    (OUT / "index.html").write_text(document("The LeanGrad Book", main_html, 0))
+                 f'{text("contents.missing")}</p>\n' + "".join(views) + "</main>\n")
+    (out / "index.html").write_text(document(TEXT["book"]["title"], main_html, 0))
     # The server's page for an unknown address (Dockerfile: E404 in httpd.conf).
     # Its links are absolute, because it answers at any depth.
-    missing = document("Not found · The LeanGrad Book",
-                       '<main id="main" tabindex="-1">\n<h1 class="title">No page here</h1>\n'
-                       '<p>There is no page at this address. The book starts at the '
-                       '<a href="/index.html#contents">contents</a>; every source file is listed in '
-                       '<a href="/index.html#code">the code</a>.</p>\n</main>\n', 0)
+    links = {"contents": f'<a href="/index.html#contents">{text("not_found.contents")}</a>',
+             "code": f'<a href="/index.html#code">{text("not_found.code")}</a>'}
+    missing = document(f"{TEXT['not_found']['page']} · {TEXT['book']['title']}",
+                       f'<main id="main" tabindex="-1">\n<h1 class="title">{text("not_found.title")}</h1>\n'
+                       f'<p>{inline("not_found.text", **links)}</p>\n</main>\n', 0)
     missing = missing.replace('href="style.css"', 'href="/style.css"').replace('src="app.js"', 'src="/app.js"')
     missing = missing.replace('href="favicon.svg"', 'href="/favicon.svg"')
     missing = missing.replace('href="#', 'href="/index.html#').replace('href="/index.html#main"', 'href="#main"')
-    (OUT / "404.html").write_text(missing)
+    (out / "404.html").write_text(missing)
     for path in site.files:
-        target = OUT / page_path(path)
+        target = out / page_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(code_page(path, site))
-    books = ebook.write(book, OUT, sign())
-    size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
+    written = ebook.write(book, out, sign()) if books else "no PDF or EPUB"
+    size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     figures = sum(len(FIGURE.findall(c.body)) for c in chapters)
-    print(f"site/public: {len(chapters)} chapters, {figures} figures, "
-          f"{len(site.files)} code pages, {size / 1024:.0f} KB")
-    print(books)
+    return (f"{out.relative_to(REPO) if out.is_relative_to(REPO) else out}: {len(chapters)} chapters, {figures} figures, "
+            f"{len(site.files)} code pages, {size / 1024:.0f} KB\n{written}")
+
+
+def main() -> int:
+    print(build())
     return 0
 
 

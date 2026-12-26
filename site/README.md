@@ -2,8 +2,9 @@
 
 The website is the main document of this project: the book and every
 source file, readable without the repository. Live at
-**https://leangrad.mansus.org**. It is generated from `docs/` and from the
-code itself, so it always matches both.
+**https://leangrad.mansus.org**. It is generated from `docs/`, from the few
+strings in `site/text.toml` and from the code itself, so it always matches
+them.
 
 ```sh
 cd python
@@ -11,6 +12,39 @@ uv run ../site/figures/make.py           # redraw the figures (CPU only)
 uv run --group site ../site/build.py     # write site/public/
 python3 -m http.server 8765 --bind 127.0.0.1 --directory ../site/public   # then open http://127.0.0.1:8765
 ```
+
+## Editing the book
+
+```sh
+cd python
+uv run --group site ../site/edit.py --open          # the book, for editing, at http://127.0.0.1:8000
+uv run --group site ../site/edit.py --open --nvim   # the same, with nvim open in this terminal
+```
+
+- **On the page.** Double-click any text, or press the ✎ that appears beside
+  it, and it turns into the Markdown it comes from, in place. **Ctrl+Enter**
+  (or Ctrl+S) saves it into its file, the site rebuilds (about 4 s), and the
+  page reloads where you were; **Esc** cancels. Paragraphs, headings, lists,
+  tables, code, figure captions, glossary entries, chapter titles and part
+  names edit as Markdown lines of `docs/`. The titles, buttons, navigation and
+  footer edit as strings of `site/text.toml`. The READMEs shown in the code
+  index edit the same way.
+- **Safe edits.** A save replaces exactly the lines the text was opened from,
+  and is refused if the file changed on disk in between: copy your text,
+  cancel, and the page reloads with the new file. If you remove a blank line
+  between two blocks, they become one paragraph, as in any Markdown.
+- **nvim, or any editor.** The server watches `docs/`, the READMEs,
+  `site/text.toml` and the site's own CSS, JS and figures. Every save reloads
+  the page, keeping your place. With `--nvim`, nvim opens on `docs/`, listening
+  on `/tmp/leangrad-nvim.sock`, and the **nvim** button beside each text jumps
+  it to that text's lines. Any nvim started as `nvim --listen
+  /tmp/leangrad-nvim.sock` works the same way (`LEANGRAD_NVIM` changes the
+  path).
+- **Only for editing.** The editor's build marks every text with its file and
+  lines (`data-src`, `data-lines`, `data-key`) and adds `edit.js` and
+  `edit.css`; the published site has none of it. The editor doesn't build the
+  PDF and the EPUB: `build.py` does. `python/tests/test_edit.py` checks that
+  every line of every chapter can be edited on the page.
 
 What `site/public/` holds:
 
@@ -27,6 +61,8 @@ The sources here:
 |---|---|
 | `DESIGN.md` | the look, and the reason for each choice |
 | `build.py` | the generator: turns each chapter into a view, renders Markdown (markdown-it-py) and code (Pygments), links file names to code pages and chapter numbers to their views, places the figures |
+| `text.toml` | the strings around the text: the book's title and subtitle, buttons, navigation, view titles, the footer |
+| `edit.py`, `edit.js`, `edit.css` | the book editor: a local server, the editing on the page, and its look |
 | `ebook.py` | the PDF (WeasyPrint) and the EPUB, from the sections `build.py` renders |
 | `book.css`, `print.css` | the styles of both, and those of paper only |
 | `fonts/` | the fonts both embed, from google/fonts and dejavu-fonts, with their licences |

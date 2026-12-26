@@ -1,0 +1,302 @@
+"""The book editor: the website, built for editing, at http://127.0.0.1:8000.
+
+    cd python && uv run --group site ../site/edit.py [--port 8000] [--open] [--nvim]
+
+Double-click any text on the page (or press the ✎ beside it): it turns into
+the Markdown it comes from, in place. Ctrl+Enter (or Ctrl+S) saves it into its
+file (a chapter in docs/, a README, or site/text.toml for the titles, buttons
+and footer), the site rebuilds, and the page reloads where you were. Esc
+cancels. Edits replace exactly the lines they were opened from, and a save is
+refused if the file changed on disk in between.
+
+Any other editor works too: the server watches docs/, the READMEs,
+site/text.toml and the site's own files, and every save reloads the page.
+With --nvim, nvim opens in this terminal, listening on a socket, and the
+"nvim" button beside each text jumps it to that text's lines. Without --nvim,
+the button works with any nvim started as  nvim --listen /tmp/leangrad-nvim.sock
+
+The PDF and the EPUB are not built here; site/build.py builds them.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import tomllib
+import webbrowser
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import build
+
+SITE = Path(__file__).resolve().parent
+REPO = SITE.parent
+SOCKET = os.environ.get("LEANGRAD_NVIM", "/tmp/leangrad-nvim.sock")
+
+
+# ---------------------------------------------------------------- editing files
+
+def editable(file: str) -> Path:
+    """The path of a text the editor may change: Markdown in the repository, or
+    site/text.toml. Anything else raises ValueError."""
+    path = (REPO / file).resolve()
+    if not path.is_relative_to(REPO) or any(p.startswith(".") for p in path.relative_to(REPO).parts):
+        raise ValueError(f"not in the repository: {file}")
+    if path.suffix != ".md" and path != SITE / "text.toml":
+        raise ValueError(f"not a text the editor changes: {file}")
+    if not path.is_file():
+        raise ValueError(f"no such file: {file}")
+    return path
+
+
+def read_lines(path: Path, first: int, last: int) -> str:
+    """Lines `first` to `last` of a file, counted from 1."""
+    return "\n".join(path.read_text().split("\n")[first - 1:last])
+
+
+def replace_lines(text: str, first: int, last: int, old: str, new: str) -> str:
+    """`text` with lines `first` to `last` replaced by `new`. Raises
+    ValueError if those lines are no longer `old` (the file changed since the
+    editor read them). An empty `new` deletes the lines, with a blank line
+    they leave doubled."""
+    lines = text.split("\n")
+    if not 1 <= first <= last <= len(lines) or "\n".join(lines[first - 1:last]) != old:
+        raise ValueError("the file changed since this text was opened")
+    replacement = new.rstrip("\n").split("\n") if new.strip() else []
+    lines[first - 1:last] = replacement
+    if not replacement and 1 < first <= len(lines) and lines[first - 2] == "" and lines[first - 1] == "":
+        del lines[first - 1]
+    return "\n".join(lines)
+
+
+def get_key(text: str, key: str) -> str:
+    section, name = key.split(".")
+    return tomllib.loads(text)[section][name]
+
+
+def set_key(text: str, key: str, old: str, new: str) -> str:
+    """site/text.toml with `key` (section.name) set to `new`, the rest of the
+    file as it was. Raises ValueError if its value is no longer `old`."""
+    if get_key(text, key) != old:
+        raise ValueError("the file changed since this text was opened")
+    section, name = key.split(".")
+    lines, current = text.split("\n"), None
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            current = stripped[1:-1].strip()
+        elif current == section and stripped.split("=", 1)[0].strip() == name and "=" in stripped:
+            lines[i] = f"{name} = {json.dumps(new.strip(), ensure_ascii=False)}"  # a JSON string is a TOML basic string
+            out = "\n".join(lines)
+            if get_key(out, key) != new.strip():
+                raise ValueError("that value can't be written on one line")
+            return out
+    raise ValueError(f"no {key} in site/text.toml")
+
+
+# ---------------------------------------------------------------- building and watching
+
+class Builder:
+    """Builds the editor's site into a fresh directory, swaps it in, and
+    counts versions, so pages know when to reload."""
+
+    def __init__(self) -> None:
+        self.root = Path(tempfile.mkdtemp(prefix="leangrad-edit-"))
+        self.version = 0
+        self.error = ""
+        self.changed = threading.Condition()
+        self.lock = threading.Lock()
+        self.seen = self.stamp()
+
+    def watched(self) -> list[Path]:
+        files = list((REPO / "docs").rglob("*.md")) + [REPO / f for f in build.sources() if f.endswith(".md")]
+        files += [SITE / n for n in ("text.toml", "style.css", "app.js", "edit.css", "edit.js", "build.py", "ebook.py")]
+        return files + list((SITE / "figures").glob("*.svg"))
+
+    def stamp(self) -> dict[Path, float]:
+        return {p: p.stat().st_mtime for p in self.watched() if p.exists()}
+
+    def rebuild(self, reason: str, if_changed: bool = False) -> None:
+        with self.lock:
+            files = self.stamp()  # before building: a change made while it builds starts another build
+            if if_changed and files == self.seen:  # someone else's build already took it in
+                return
+            started = time.perf_counter()
+            if any(p.name in ("build.py", "ebook.py") and self.seen.get(p) != t for p, t in files.items()):
+                importlib.reload(build.ebook)
+                importlib.reload(build)
+            new = Path(tempfile.mkdtemp(prefix="leangrad-edit-"))
+            try:
+                build.build(new, edit=True, books=False)
+                self.error = ""
+            except Exception as e:  # a typo in a file shouldn't stop the editor: say it, keep the last good site
+                self.error = f"{type(e).__name__}: {e}"
+                shutil.rmtree(new, ignore_errors=True)
+                print(f"build failed ({reason}): {self.error}", flush=True)
+            else:
+                old, self.root = self.root, new
+                shutil.rmtree(old, ignore_errors=True)
+                print(f"rebuilt in {time.perf_counter() - started:.1f} s ({reason})", flush=True)
+            self.seen = files
+            with self.changed:
+                self.version += 1
+                self.changed.notify_all()
+
+    def watch(self) -> None:
+        while True:
+            time.sleep(0.4)
+            now = self.stamp()
+            if now != self.seen:
+                names = sorted({p.relative_to(REPO).as_posix() for p in set(now) | set(self.seen)
+                                if now.get(p) != self.seen.get(p)})
+                time.sleep(0.15)  # editors write in steps; let them finish
+                self.rebuild(", ".join(names[:3]) + (" …" if len(names) > 3 else ""), if_changed=True)
+
+
+# ---------------------------------------------------------------- the server
+
+def nvim_jump(path: Path, line: int) -> str:
+    """Show `path` at `line` in the nvim listening on SOCKET; '' or what went wrong."""
+    if not os.path.exists(SOCKET):
+        return f"no nvim is listening on {SOCKET}. Start one with:  nvim --listen {SOCKET}"
+    keys = f"<C-\\><C-N>:drop +{line} {path}<CR>zz"
+    done = subprocess.run(["nvim", "--server", SOCKET, "--remote-send", keys], capture_output=True, text=True)
+    return done.stderr.strip()
+
+
+def handler(builder: Builder):
+    class Handler(SimpleHTTPRequestHandler):
+        def translate_path(self, path: str) -> str:
+            self.directory = str(builder.root)  # the current build, whichever directory that is
+            return super().translate_path(path)
+
+        def end_headers(self) -> None:
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def log_message(self, *args) -> None:  # quiet: the console is for builds
+            pass
+
+        def reply(self, status: int, data: dict) -> None:
+            body = json.dumps(data).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            url = urlparse(self.path)
+            if url.path == "/__edit/events":
+                return self.events()
+            if url.path == "/__edit/status":
+                return self.reply(200, {"nvim": os.path.exists(SOCKET), "socket": SOCKET, "error": builder.error})
+            if url.path == "/__edit/source":
+                q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                try:
+                    path = editable(q["file"])
+                    if "key" in q:
+                        return self.reply(200, {"text": get_key(path.read_text(), q["key"])})
+                    first, last = map(int, q["lines"].split("-"))
+                    return self.reply(200, {"text": read_lines(path, first, last)})
+                except (KeyError, ValueError) as e:
+                    return self.reply(400, {"error": str(e)})
+            return super().do_GET()
+
+        def do_POST(self) -> None:
+            url = urlparse(self.path)
+            try:
+                data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+                path = editable(data["file"])
+            except (KeyError, ValueError) as e:
+                return self.reply(400, {"error": str(e)})
+            if url.path == "/__edit/save":
+                text = path.read_text()
+                try:
+                    if "key" in data:
+                        out = set_key(text, data["key"], data["old"], data["text"])
+                    else:
+                        first, last = map(int, data["lines"].split("-"))
+                        out = replace_lines(text, first, last, data["old"], data["text"])
+                except ValueError as e:
+                    return self.reply(409 if "changed" in str(e) else 400, {"error": str(e)})
+                if out != text:
+                    path.write_text(out)
+                    builder.rebuild(f"saved {data['file']}")
+                return self.reply(200, {"ok": True, "version": builder.version, "error": builder.error})
+            if url.path == "/__edit/nvim":
+                problem = nvim_jump(path, int(data.get("line", 1)))
+                return self.reply(409 if problem else 200, {"error": problem} if problem else {"ok": True})
+            return self.reply(404, {"error": "no such action"})
+
+        def events(self) -> None:
+            """Server-sent events: the build's version now, then each new one."""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            sent = None
+            try:
+                while True:
+                    with builder.changed:
+                        if sent == builder.version:
+                            builder.changed.wait(timeout=15)
+                    if sent != builder.version:
+                        sent = builder.version
+                        self.wfile.write(f"event: version\ndata: {sent}\n\n".encode())
+                    else:
+                        self.wfile.write(b": still here\n\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    return Handler
+
+
+def main() -> int:
+    args = argparse.ArgumentParser(description="Edit the book on the page, or in nvim, with the page reloading.")
+    args.add_argument("--port", type=int, default=8000)
+    args.add_argument("--open", action="store_true", help="open the book in the browser")
+    args.add_argument("--nvim", action="store_true", help=f"open nvim here, listening on {SOCKET}")
+    opts = args.parse_args()
+
+    builder = Builder()
+    builder.rebuild("start")
+    if builder.error:
+        return 1
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", opts.port), handler(builder))
+    except OSError as e:
+        sys.exit(f"port {opts.port}: {e.strerror}. Try --port {opts.port + 1}.")
+    server.daemon_threads = True
+    url = f"http://127.0.0.1:{opts.port}/"
+    threading.Thread(target=builder.watch, daemon=True).start()
+    print(f"the book, for editing: {url}  (Ctrl+C stops)", flush=True)
+    if opts.open:
+        webbrowser.open(url)
+    try:
+        if opts.nvim:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            if os.path.exists(SOCKET):
+                os.remove(SOCKET)  # left by an nvim that didn't close cleanly
+            subprocess.run(["nvim", "--listen", SOCKET, str(REPO / "docs")])
+        else:
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.shutdown()
+        shutil.rmtree(builder.root, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,55 @@
+# The text of the website, the PDF and the EPUB that isn't in docs/: titles,
+# buttons, navigation, the footer. site/build.py and site/ebook.py read it.
+# Edit it here, or on the page itself with the book editor (site/edit.py).
+# Values marked "inline Markdown" may hold **bold**, `code` and [links](url).
+
+[book]
+title = "The LeanGrad Book"
+# Under the title on the contents, on the PDF's cover and in the EPUB's metadata.
+subtitle = "Machine learning and GPU computing, from first principles"
+author = "The LeanGrad authors"
+
+[nav]
+skip = "Skip to the text"
+book = "Book"
+code = "Code"
+glossary = "Glossary"
+previous = "Previous"
+next = "Next"
+contents = "Contents"
+back = "Back"
+
+[contents]
+start = "Start with chapter 1"
+pdf = "Read the PDF"
+epub = "EPUB for e-readers"
+also = "Also on this site"
+code = "The code"
+code_note = "every source file, with links to where the text explains it"
+answers = "Answers to the warm-ups"
+glossary = "Glossary"
+checked = "Checking this book"
+missing = "There is no page at that address. Here are the contents."
+
+[code]
+title = "The code"
+# Inline Markdown. {repo} becomes the link to the repository.
+intro = "Every source file of the repository, as of this build. Each page has line numbers and lists the chapters that explain the file. To run the code, clone {repo}; each chapter says what to run."
+explained = "Explained in"
+same_in = "The same in"
+lines = "lines"
+on_github = "on GitHub"
+
+[footer]
+# Inline Markdown. {repo} becomes the link to the repository, {checked} the link to "Checking this book".
+text = "The LeanGrad book and every source file of the repository, generated from {repo}. Every measurement was made on the machine the book describes (a Radeon 8060S); {checked}."
+checked = "how this book was checked"
+
+[not_found]
+# The browser tab's title.
+page = "Not found"
+title = "No page here"
+# Inline Markdown. {contents} and {code} become links.
+text = "There is no page at this address. The book starts at the {contents}; every source file is listed in {code}."
+contents = "contents"
+code = "the code"
